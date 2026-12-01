@@ -1,6 +1,18 @@
 import type { GameSettings, UpgradeId, WeaponId } from '../../../native/protocol';
 import { BUILD, VERSION, config, haptic, openUrl, privacyUrl, send } from '../core/bridge';
-import { QUIZ_TIME, UPGRADES, WEAPONS, computeStats, upgradeCost, type ShipStats } from '../core/balance';
+import {
+  QUIZ_TIME,
+  UPGRADES,
+  WEAPONS,
+  WEAPON_MAX_LEVEL,
+  chargeMul,
+  computeStats,
+  raySpec,
+  upgradeCost,
+  weaponUpgradeCost,
+  type ShipStats,
+  type WeaponDef,
+} from '../core/balance';
 import { T, fmt } from '../core/i18n';
 import type { Layout } from '../core/layout';
 import { iconCanvas } from '../render/sprites';
@@ -133,7 +145,14 @@ export class Overlay {
       const lvl = d.upgrades[u.id] ?? 0;
       if (lvl < u.max && upgradeCost(u, lvl) <= d.talents) return true;
     }
-    for (const w of WEAPONS) if (!d.weapons.owned.includes(w.id) && w.cost <= d.talents) return true;
+    for (const w of WEAPONS) {
+      if (!d.weapons.owned.includes(w.id)) {
+        if (w.cost <= d.talents) return true;
+      } else {
+        const lvl = this.g.save.weaponLevel(w.id);
+        if (lvl < WEAPON_MAX_LEVEL && weaponUpgradeCost(w, lvl) <= d.talents) return true;
+      }
+    }
     return false;
   }
 
@@ -282,7 +301,9 @@ export class Overlay {
     if (res.correct) {
       const reward = res.upgrade
         ? `${this.icon(res.upgrade, 28)}${esc(T.quizReward(T.upgrades[res.upgrade].name))}`
-        : esc(T.quizRewardTalents(res.talents ?? 0));
+        : res.weapon
+          ? `${this.icon(res.weapon, 28)}${esc(T.quizReward(T.weapons[res.weapon].name))}`
+          : esc(T.quizRewardTalents(res.talents ?? 0));
       html = `<b>${esc(T.quizRight)}</b><span class="reward">${reward}</span>`;
     } else {
       html = `<b>${esc(i < 0 ? T.quizTimeUp : T.quizWrong)}</b><span>${esc(T.quizAnswerWas(st.round.answers[st.round.correct]))}</span><span class="pen">${esc(T.quizPenalty)}</span>`;
@@ -502,6 +523,25 @@ export class Overlay {
     return `<div class="stat">${T.upgrades[id].stat}: <b>${f(a)}</b>${b ? ` → <b class="next">${f(b)}</b>` : ''}</div>`;
   }
 
+  /** What the next weapon level brings: charge power, and for the Ray its reach. */
+  private weaponStats(w: WeaponDef, lvl: number): string {
+    const max = lvl >= WEAPON_MAX_LEVEL;
+    const step = (a: string, b: string): string => `<b>${a}</b>${max || a === b ? '' : ` → <b class="next">${b}</b>`}`;
+    const pct = (l: number): string => `${Math.round(chargeMul(w, l) * 100)}%`;
+    let html = `<div class="stat">${T.chargeStat}: ${step(pct(lvl), pct(lvl + 1))}</div>`;
+    if (w.id === 'laser') {
+      const a = raySpec(lvl);
+      const b = raySpec(lvl + 1);
+      const pierce = (n: number): string => (Number.isFinite(n) ? `${n}` : T.pierceAll);
+      const sec = (n: number): string => {
+        const v = Number.isInteger(n) ? n.toFixed(1) : String(Math.round(n * 100) / 100);
+        return `${T.locale === 'de' ? v.replace('.', ',') : v} s`;
+      };
+      html += `<div class="stat">${T.pierces}: ${step(pierce(a.pierce), pierce(b.pierce))} · ${step(sec(a.dur), sec(b.dur))}</div>`;
+    }
+    return html;
+  }
+
   private renderArmory(animate: boolean, flashId?: string): void {
     const d = this.g.save.data;
     const scrollEl = this.screenEl.querySelector('.list') as HTMLElement | null;
@@ -536,16 +576,33 @@ export class Overlay {
         const owned = d.weapons.owned.includes(w.id);
         const eq = d.weapons.equipped === w.id;
         const tr = T.weapons[w.id];
+        let info: string;
         let action: string;
-        if (eq) action = `<div class="maxed eq">${T.equipped}</div>`;
-        else if (owned) action = `<button class="buy equip" data-act="equip" data-id="${w.id}">${T.equip}</button>`;
-        else action = `<button class="buy ${w.cost > d.talents ? 'poor' : ''}" data-act="buyw" data-id="${w.id}">${this.coin(16)}${fmt(w.cost)}</button>`;
+        if (owned) {
+          // bought: upgrade it level by level, equip it
+          const lvl = this.g.save.weaponLevel(w.id);
+          const cost = weaponUpgradeCost(w, lvl);
+          const pips = Array.from({ length: WEAPON_MAX_LEVEL }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+          info = `${this.weaponStats(w, lvl)}<div class="pips">${pips}</div>`;
+          const up =
+            lvl >= WEAPON_MAX_LEVEL
+              ? `<div class="maxed">${T.max}</div>`
+              : `<button class="buy ${cost > d.talents ? 'poor' : ''}" data-act="upw" data-id="${w.id}">${this.coin(16)}${fmt(cost)}</button>`;
+          const eqBtn = eq
+            ? `<div class="maxed eq">${T.equipped}</div>`
+            : `<button class="buy equip" data-act="equip" data-id="${w.id}">${T.equip}</button>`;
+          action = `<div class="acts">${up}${eqBtn}</div>`;
+        } else {
+          info = `<div class="stat">${esc(T.weaponUnlockHint)}</div>`;
+          action = `<button class="buy ${w.cost > d.talents ? 'poor' : ''}" data-act="buyw" data-id="${w.id}">${this.coin(16)}${fmt(w.cost)}</button>`;
+        }
         cards += `<div class="item ${flashId === w.id ? 'flash' : ''} ${eq ? 'equipped' : ''}">
           ${this.icon(w.id, 44)}
           <div class="info">
             <div class="name">${esc(tr.name)}</div>
             <div class="desc">${esc(tr.desc)}</div>
             <div class="stat">${esc(tr.charge)}</div>
+            ${info}
           </div>
           ${action}
         </div>`;
@@ -665,6 +722,9 @@ export class Overlay {
       case 'buyw':
         this.buyWeapon(el.dataset.id as WeaponId, el);
         break;
+      case 'upw':
+        this.upgradeWeapon(el.dataset.id as WeaponId, el);
+        break;
       case 'equip': {
         const w = el.dataset.id as WeaponId;
         g.save.data.weapons.equipped = w;
@@ -738,6 +798,23 @@ export class Overlay {
       if (id === 'oil') p.energy = p.stats.maxEnergy;
       if (id === 'trumpets') p.burst = p.maxBurst;
     }
+    g.audio.play('uiBuy');
+    haptic('success');
+    this.renderArmory(false, id);
+  }
+
+  private upgradeWeapon(id: WeaponId, el: HTMLElement): void {
+    const g = this.g;
+    const d = g.save.data;
+    const def = WEAPONS.find((w) => w.id === id);
+    if (!def || !d.weapons.owned.includes(id)) return;
+    const lvl = g.save.weaponLevel(id);
+    if (lvl >= WEAPON_MAX_LEVEL) return;
+    const cost = weaponUpgradeCost(def, lvl);
+    if (cost > d.talents) return this.deny(el);
+    d.talents -= cost;
+    g.save.setWeaponLevel(id, lvl + 1);
+    g.save.commit();
     g.audio.play('uiBuy');
     haptic('success');
     this.renderArmory(false, id);

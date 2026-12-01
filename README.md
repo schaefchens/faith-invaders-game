@@ -151,11 +151,11 @@ The cleanup never removes `.env`, `.deploy/`, the shipped builds (`dist/faith-in
 
 **Weapons**:
 - Light Bolts (missiles). Charged: a piercing Glory Orb.
-- Ray of Glory (laser). Charged: a sweeping beam.
+- Ray of Glory (laser). Charged: a holy beam that pierces more enemies with every upgrade.
 - Dove Seekers (homing). Charged: a flock.
 - Sower's Seeds (spread). Charged: a harvest burst.
 
-Weapons can be bought in the Armory. Weapon capsules that fall during play let you try them for one life.
+Weapons can be bought in the Armory, then upgraded there in 4 levels: a fresh weapon charges at reduced power, the top level at full strength. Weapon capsules that fall during play let you try them for one life.
 
 **Pickups** fall from the top every 14–22 s ("manna from heaven"). Golden "blessed" enemies, the Golden Calf and bosses drop them too. Catch them before they leave the screen, and don't shoot them: your own shots destroy falling powerups and Talent coins.
 

@@ -176,7 +176,7 @@ const SCENES = {
     p.vx = 0;
     p.invuln = 0;
     p.weapon = p.equipped = 'laser';
-    p.beam = { t: 0.3, dur: 3, dps: 2.5, w: 18 };
+    p.beam = { t: 0.3, dur: 3, dps: 2.5, w: 18, pierce: Infinity, slow: 1 };
     g.darts.push({ kind: 'dart', x: 96, y: 262, vx: 0, vy: 140, r: 4, t: 0, alive: true });
     g.darts.push({ kind: 'dart', x: 262, y: 300, vx: -18, vy: 140, r: 4, t: 0, alive: true });
     g.pickups.push({ kind: 'manna', x: 296, y: 236, vx: 0, vy: 60, t: 1, ph: 0, alive: true, vacuum: false });

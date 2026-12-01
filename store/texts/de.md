@@ -69,7 +69,7 @@ Die erste Version: willkommen an Bord! Leg die Waffen des Lichts an und flieg di
 ```
 
 ### Description  
-<sub>1821 / 4000 characters</sub>
+<sub>1841 / 4000 characters</sub>
 
 ```text
 Leg die Waffen des Lichts an!
@@ -85,7 +85,7 @@ SO WIRD GESPIELT
 
 WERDE STÄRKER
 • Sammle Talente und rüste dich in der Rüstkammer mit der Waffenrüstung Gottes aus: Schild des Glaubens, Panzer der Gerechtigkeit, Schuhe des Friedens, das zweischneidige Schwert und mehr
-• Schalte vier Waffen frei: Lichtpfeile, Saat des Sämanns, Taubenschwarm und Strahl der Herrlichkeit
+• Schalte vier Waffen frei und verbessere jede: Lichtpfeile, Saat des Sämanns, Taubenschwarm und Strahl der Herrlichkeit
 • Schieß das Goldene Kalb ab und empfange einen bleibenden Segen
 
 EINE REISE DURCH DIE SCHRIFT
@@ -122,7 +122,7 @@ Arcade-Shooter mit Bibelversen, Bosskämpfen und Quiz. Waffen des Lichts!
 ```
 
 ### Full description  
-<sub>1821 / 4000 characters</sub>
+<sub>1841 / 4000 characters</sub>
 
 ```text
 Leg die Waffen des Lichts an!
@@ -138,7 +138,7 @@ SO WIRD GESPIELT
 
 WERDE STÄRKER
 • Sammle Talente und rüste dich in der Rüstkammer mit der Waffenrüstung Gottes aus: Schild des Glaubens, Panzer der Gerechtigkeit, Schuhe des Friedens, das zweischneidige Schwert und mehr
-• Schalte vier Waffen frei: Lichtpfeile, Saat des Sämanns, Taubenschwarm und Strahl der Herrlichkeit
+• Schalte vier Waffen frei und verbessere jede: Lichtpfeile, Saat des Sämanns, Taubenschwarm und Strahl der Herrlichkeit
 • Schieß das Goldene Kalb ab und empfange einen bleibenden Segen
 
 EINE REISE DURCH DIE SCHRIFT

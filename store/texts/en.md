@@ -69,7 +69,7 @@ First release: welcome aboard! Put on the armour of light and fly the Dove throu
 ```
 
 ### Description  
-<sub>1642 / 4000 characters</sub>
+<sub>1663 / 4000 characters</sub>
 
 ```text
 Put on the armour of light!
@@ -85,7 +85,7 @@ HOW TO PLAY
 
 GROW STRONGER
 • Collect Talents and spend them in the Armory on the armour of God: Shield of Faith, Breastplate of Righteousness, Sandals of Peace, the Two-Edged Sword and more
-• Unlock four weapons: Light Bolts, Sower's Seeds, Dove Seekers and the Ray of Glory
+• Unlock four weapons and upgrade each one: Light Bolts, Sower's Seeds, Dove Seekers and the Ray of Glory
 • Shoot down the Golden Calf for a lasting blessing
 
 A JOURNEY THROUGH SCRIPTURE
@@ -122,7 +122,7 @@ Arcade shooter with Bible verses, boss battles and a quiz. Armour of light!
 ```
 
 ### Full description  
-<sub>1642 / 4000 characters</sub>
+<sub>1663 / 4000 characters</sub>
 
 ```text
 Put on the armour of light!
@@ -138,7 +138,7 @@ HOW TO PLAY
 
 GROW STRONGER
 • Collect Talents and spend them in the Armory on the armour of God: Shield of Faith, Breastplate of Righteousness, Sandals of Peace, the Two-Edged Sword and more
-• Unlock four weapons: Light Bolts, Sower's Seeds, Dove Seekers and the Ray of Glory
+• Unlock four weapons and upgrade each one: Light Bolts, Sower's Seeds, Dove Seekers and the Ray of Glory
 • Shoot down the Golden Calf for a lasting blessing
 
 A JOURNEY THROUGH SCRIPTURE

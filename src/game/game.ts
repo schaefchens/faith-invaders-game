@@ -1,7 +1,7 @@
 import type { GameSettings, UpgradeId, WeaponId } from '../../native/protocol';
 import { AudioEngine } from './audio';
 import { config, haptic, send, setHapticsEnabled } from './core/bridge';
-import { LASER_CAPSULE_TIME, UPGRADES, WAVE_LONG, WORLD_W, computeStats, type ShipStats } from './core/balance';
+import { LASER_CAPSULE_TIME, UPGRADES, WAVE_LONG, WEAPON_MAX_LEVEL, WORLD_W, computeStats, type ShipStats } from './core/balance';
 import { T } from './core/i18n';
 import type { Input } from './core/input';
 import type { Layout } from './core/layout';
@@ -167,6 +167,7 @@ export class Game {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     this.stats = computeStats(save.data.upgrades);
     this.player = new Player(this.stats);
+    this.player.levelOf = (w) => this.save.weaponLevel(w);
   }
 
   // -------------------------------------------------------------------------
@@ -434,19 +435,17 @@ export class Game {
   }
 
   /** The player picked an answer. Returns what happened so the quiz card can show it. */
-  answerQuiz(choice: number): { correct: boolean; upgrade?: UpgradeId; talents?: number } {
+  answerQuiz(choice: number): { correct: boolean; upgrade?: UpgradeId; weapon?: WeaponId; talents?: number } {
     const q = this.quiz;
     if (!q || this.phase !== 'quiz') return { correct: false };
     const correct = choice === q.correct;
     send({ type: 'quizAnswered', correct, question: q.question, timedOut: choice < 0 });
-    let result: { correct: boolean; upgrade?: UpgradeId; talents?: number };
+    let result: { correct: boolean; upgrade?: UpgradeId; weapon?: WeaponId; talents?: number };
     if (correct) {
-      const open = UPGRADES.filter((u) => (this.save.data.upgrades[u.id] ?? 0) < u.max);
-      if (open.length) {
-        const u = pick(open);
-        this.grantUpgrade(u.id);
-        result = { correct, upgrade: u.id };
-        this.tally!.quiz = { correct, text: T.quizRewardShort(T.upgrades[u.id].name) };
+      const b = this.grantBlessing();
+      if (b) {
+        result = { correct, upgrade: b.upgrade, weapon: b.weapon };
+        this.tally!.quiz = { correct, text: T.quizRewardShort(b.name) };
       } else {
         this.addTalents(50);
         this.tally!.talents += 50;
@@ -486,14 +485,34 @@ export class Game {
     if (id === 'armor') this.player.lives += 1;
   }
 
+  /**
+   * A random lasting blessing (quiz reward, Golden Calf): one level of an Armory upgrade that
+   * isn't maxed, or of the equipped weapon. `null` when everything is maxed.
+   */
+  private grantBlessing(): { upgrade?: UpgradeId; weapon?: WeaponId; name: string } | null {
+    const d = this.save.data;
+    const pool: ({ upgrade: UpgradeId } | { weapon: WeaponId })[] = UPGRADES.filter((u) => (d.upgrades[u.id] ?? 0) < u.max).map((u) => ({
+      upgrade: u.id,
+    }));
+    const w = d.weapons.equipped;
+    if (this.save.weaponLevel(w) < WEAPON_MAX_LEVEL) pool.push({ weapon: w });
+    if (!pool.length) return null;
+    const b = pick(pool);
+    if ('upgrade' in b) {
+      this.grantUpgrade(b.upgrade);
+      return { upgrade: b.upgrade, name: T.upgrades[b.upgrade].name };
+    }
+    this.save.setWeaponLevel(b.weapon, this.save.weaponLevel(b.weapon) + 1);
+    this.save.commit();
+    return { weapon: b.weapon, name: T.weapons[b.weapon].name };
+  }
+
   /** Standard mode: the fallen Golden Calf yields a permanent Armory upgrade. */
   private calfBlessing(x: number, y: number): void {
-    const open = UPGRADES.filter((u) => (this.save.data.upgrades[u.id] ?? 0) < u.max);
+    const b = this.grantBlessing();
     let text: string;
-    if (open.length) {
-      const u = pick(open);
-      this.grantUpgrade(u.id);
-      text = T.quizRewardShort(T.upgrades[u.id].name);
+    if (b) {
+      text = T.quizRewardShort(b.name);
     } else {
       this.addTalents(50);
       this.save.commit();

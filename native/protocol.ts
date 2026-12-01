@@ -43,7 +43,8 @@ export interface SaveData {
   highScore: number;
   bestWave: number;
   upgrades: Partial<Record<UpgradeId, number>>;
-  weapons: { owned: WeaponId[]; equipped: WeaponId };
+  /** `levels`: Armory upgrade level per owned weapon (0–4); missing means 0. */
+  weapons: { owned: WeaponId[]; equipped: WeaponId; levels?: Partial<Record<WeaponId, number>> };
   settings: GameSettings;
   stats: { gamesPlayed: number; redeemed: number };
   tutorialDone: boolean;

@@ -1,4 +1,4 @@
-import { WORLD_W, chargePower, weaponDef } from '../core/balance';
+import { WORLD_W, chargeMul, chargePower, raySpec, tapMul, weaponDef } from '../core/balance';
 import { circleRect, clamp, dist2, rand, wrapAngle } from '../core/math';
 import { S, blit, blitRot } from '../render/sprites';
 import type { Game } from '../game';
@@ -62,7 +62,7 @@ function shot(kind: ShotKind, x: number, y: number, vx: number, vy: number, r: n
 // ---------------------------------------------------------------------------
 
 export function fireTap(g: Game, p: Player): void {
-  const dmg = p.stats.damage * weaponDef(p.weapon).dmg;
+  const dmg = p.stats.damage * weaponDef(p.weapon).dmg * tapMul(p.weaponLevel);
   const loaves = p.buffs.loaves > 0;
   const y = p.y - 20;
   switch (p.weapon) {
@@ -103,7 +103,9 @@ export function fireTap(g: Game, p: Player): void {
 }
 
 export function fireCharged(g: Game, p: Player, charge: number): void {
-  const power = chargePower(p.stats.damage, p.maxBurst) * charge;
+  const level = p.weaponLevel;
+  const full = chargePower(p.stats.damage, p.maxBurst) * chargeMul(weaponDef(p.weapon), level);
+  const power = full * charge;
   const y = p.y - 22;
   g.rings.add(p.x, y, 6, 40 + 30 * charge, 0.45, 'rgba(255,236,180,1)', 4);
   g.shakeIt(3 + charge * 4);
@@ -118,11 +120,16 @@ export function fireCharged(g: Game, p: Player, charge: number): void {
       break;
     }
     case 'laser': {
+      // the Ray's reach grows with its Armory level: how many it pierces, how long, how wide,
+      // and how freely the Dove can move (sweep) while it burns
+      const ray = raySpec(level);
       p.beam = {
         t: 0,
-        dur: 0.45 + 1.25 * charge,
-        dps: chargePower(p.stats.damage, p.maxBurst) * 1.25,
-        w: 9 + 11 * charge,
+        dur: 0.3 + (ray.dur - 0.3) * charge,
+        dps: full * 1.25,
+        w: ray.width * (0.45 + 0.55 * charge),
+        pierce: ray.pierce,
+        slow: ray.slow,
       };
       g.audio.beamStart();
       g.flashIt(0.12 * charge, '200,250,255');
@@ -404,6 +411,8 @@ export function updateBeam(g: Game, dt: number): void {
   const y0 = p.y - 20;
   let top = -20;
   const dmg = b.dps * dt;
+  // what the beam can strike, nearest first: it burns through `pierce` of them, then stops
+  const targets: { bottom: number; stop: number; hit: () => void }[] = [];
   const rock = g.bunkers.rayUp(x, hw * 0.6, y0);
   if (rock) {
     top = rock.y;
@@ -416,18 +425,24 @@ export function updateBeam(g: Game, dt: number): void {
         top = r.y;
         if (Math.random() < 0.4) g.bossBlock(x, r.y, true);
       } else {
-        g.hitBoss(dmg, x, r.y, true);
+        targets.push({ bottom: r.y, stop: r.y, hit: () => g.hitBoss(dmg, x, r.y, true) });
       }
     }
   }
   for (const e of g.enemies) {
     if (!e.alive || e.state === 'enter') continue;
     if (Math.abs(e.x - x) < e.hw + hw && e.y < y0 && e.y + e.hh > top) {
-      g.hitEnemy(e, dmg, x + rand(-hw, hw) * 0.5, e.y + e.hh * 0.5, true);
+      targets.push({ bottom: e.y + e.hh, stop: e.y, hit: () => g.hitEnemy(e, dmg, x + rand(-hw, hw) * 0.5, e.y + e.hh * 0.5, true) });
     }
   }
   const c = g.calf;
-  if (c && c.alive && Math.abs(c.x - x) < c.hw + hw && c.y + c.hh > top) g.hitCalf(dmg, x, c.y, true);
+  if (c && c.alive && Math.abs(c.x - x) < c.hw + hw && c.y + c.hh > top) {
+    targets.push({ bottom: c.y + c.hh, stop: c.y, hit: () => g.hitCalf(dmg, x, c.y, true) });
+  }
+  targets.sort((m, n) => n.bottom - m.bottom);
+  const n = Math.min(targets.length, Math.max(1, b.pierce));
+  for (let i = 0; i < n; i++) targets[i].hit();
+  if (n > 0 && n < targets.length) top = Math.max(top, targets[n - 1].stop);
   for (const d of g.darts) {
     if (d.alive && Math.abs(d.x - x) < d.r + hw && d.y < y0 && d.y > top) g.quenchDart(d);
   }

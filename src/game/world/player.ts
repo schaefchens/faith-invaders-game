@@ -18,6 +18,10 @@ export interface SustainedBeam {
   dur: number;
   dps: number;
   w: number;
+  /** Enemies the beam passes through before it stops (Infinity: the whole column). */
+  pierce: number;
+  /** Ship speed multiplier while it burns. */
+  slow: number;
 }
 
 const HOLD_TO_CHARGE = 0.2;
@@ -47,6 +51,8 @@ export class Player {
   weapon: WeaponId = 'bolt';
   equipped: WeaponId = 'bolt';
   beam: SustainedBeam | null = null;
+  /** Armory upgrade level of a weapon (wired to the save by the game). */
+  levelOf: (w: WeaponId) => number = () => 0;
   visible = true;
   private flapT = 0;
   private trailT = 0;
@@ -87,6 +93,10 @@ export class Player {
     this.beam = null;
   }
 
+  /** Upgrade level of the weapon in hand (a picked-up capsule of an unowned weapon is level 0). */
+  get weaponLevel(): number {
+    return this.levelOf(this.weapon);
+  }
   get maxBurst(): number {
     return this.stats.maxBurst + (this.buffs.fire > 0 ? 2 : 0);
   }
@@ -137,7 +147,7 @@ export class Player {
 
     // --- movement: acceleration follows how far the stick is pushed
     const inp = controls ? g.input.moveValue : 0;
-    const maxSp = this.maxSpeed;
+    const maxSp = this.maxSpeed * (this.beam ? this.beam.slow : 1);
     const target = inp * maxSp;
     let a: number;
     if (Math.abs(inp) > 0.01) {

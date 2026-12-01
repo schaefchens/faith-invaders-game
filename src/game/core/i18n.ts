@@ -54,6 +54,11 @@ export interface Strings {
   chargeLabel: string;
   owned: string;
   weapons: Record<WeaponId, NamedDesc & { charge: string }>;
+  /** Armory, weapons tab. */
+  chargeStat: string;
+  pierces: string;
+  pierceAll: string;
+  weaponUnlockHint: string;
   pickups: Record<PickupKind, string>;
   noLight: string;
   darknessAdvances: string;
@@ -178,10 +183,14 @@ const en: Strings = {
   },
   weapons: {
     bolt: { name: 'Light Bolts', desc: 'Swift bolts of light.', charge: 'Charge: piercing Glory Orb' },
-    laser: { name: 'Ray of Glory', desc: 'An instant beam of light.', charge: 'Charge: sweeping holy beam' },
+    laser: { name: 'Ray of Glory', desc: 'An instant beam of light.', charge: 'Charge: holy beam that pierces the ranks' },
     seekers: { name: 'Dove Seekers', desc: 'Doves that seek out the darkness.', charge: 'Charge: a whole flock' },
     scatter: { name: "Sower's Seeds", desc: 'Scatters seeds in a fan.', charge: 'Charge: a wide harvest burst' },
   },
+  chargeStat: 'Charge power',
+  pierces: 'Pierces',
+  pierceAll: 'all',
+  weaponUnlockHint: 'Buy it to unlock 4 upgrades',
   pickups: {
     manna: 'MANNA',
     shield: 'SHIELD +1',
@@ -357,10 +366,14 @@ const de: Strings = {
   },
   weapons: {
     bolt: { name: 'Lichtpfeile', desc: 'Schnelle Geschosse aus Licht.', charge: 'Laden: durchschlagende Glanzkugel' },
-    laser: { name: 'Strahl der Herrlichkeit', desc: 'Ein sofortiger Lichtstrahl.', charge: 'Laden: anhaltender heiliger Strahl' },
+    laser: { name: 'Strahl der Herrlichkeit', desc: 'Ein sofortiger Lichtstrahl.', charge: 'Laden: heiliger Strahl, der die Reihen durchdringt' },
     seekers: { name: 'Taubenschwarm', desc: 'Tauben, die die Finsternis aufspüren.', charge: 'Laden: ein ganzer Schwarm' },
     scatter: { name: 'Saat des Sämanns', desc: 'Streut Samen im Fächer.', charge: 'Laden: weiter Erntestoß' },
   },
+  chargeStat: 'Ladekraft',
+  pierces: 'Durchdringt',
+  pierceAll: 'alle',
+  weaponUnlockHint: 'Kaufen schaltet 4 Verbesserungen frei',
   pickups: {
     manna: 'MANNA',
     shield: 'SCHILD +1',

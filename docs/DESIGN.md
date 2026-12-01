@@ -23,7 +23,7 @@ Chosen at start-up: `?mode=arcade` on the web, `mode="arcade"` for React Native,
 | Weapon capsules | until the end of the wave | until a life is lost |
 | Laser capsule (Ray of Glory) | **10 s** | **10 s** |
 | Grace (+1 life) | for that wave only: lives are capped to the permanent maximum at the next wave | persists |
-| Golden Calf | grants a **permanent** Armory upgrade (+50 Talents if everything is maxed) | drops coins and a gift |
+| Golden Calf | grants a **permanent** Armory upgrade or a level of the equipped weapon (+50 Talents if everything is maxed) | drops coins and a gift |
 
 Permanent progress always comes from the Armory (Talents), the Golden Calf (standard) and the Scroll of Wisdom. The title screen shows an "Arcade mode" badge in arcade mode.
 
@@ -51,8 +51,8 @@ Keyboard (desktop testing): ←/→ or A/D to move, Space or K to fire (hold to 
 
 **Overcharge:** holding a full charge is only safe for **1.5 s**. Then a **1 s warning** starts: the ship shakes harder and harder, the charge glow and the fire-button ring turn red, alarm beeps speed up and the phone vibrates in pulses (a strong buzz at the start, then heavy ticks). Still holding when the warning ends, the ship **explodes and the game is over**, regardless of lives and shields. The timings are `OVERCHARGE_SAFE` and `OVERCHARGE_WARN` in `src/game/core/balance.ts`.
 
-**Charge-shot power** depends on how much rapid fire the ship can do:
-`power = damage × (2.5 + 1.25 × maxConsecutiveShots) × charge`.
+**Charge-shot power** depends on how much rapid fire the ship can do and on the weapon's Armory level:
+`power = damage × (2.5 + 1.25 × maxConsecutiveShots) × weaponChargeMul(level) × charge`.
 A full charge costs `shotCost × (1.5 + maxConsecutiveShots)` Light. Charging stops growing when Light runs out.
 
 ## Rocks of Refuge (bunkers)
@@ -71,7 +71,7 @@ All weapons share Light, consecutive shots, damage and charge. Weapons are bough
 | Weapon | Tap | Charged release |
 |---|---|---|
 | **Light Bolts** (default, missiles) | Fast bolt, 1× damage | **Glory Orb**: a large piercing orb with a damage pool that it spends on every enemy it passes through. It also quenches darts. |
-| **Ray of Glory** (laser) | Instant beam up the column that hits the first enemy (0.9× damage, 1.3× Light cost) | **Sustained beam**: a wide piercing beam that follows the ship for 0.5–1.7 s and deals damage per second. |
+| **Ray of Glory** (laser) | Instant beam up the column that hits the first enemy (0.9× damage, 1.3× Light cost) | **Sustained beam**: follows the ship and deals damage per second to the nearest enemies in its column. How many it pierces, how long and wide it burns, and how freely the Dove moves meanwhile depend on the weapon level (table below). |
 | **Dove Seekers** (homing) | Slower homing dove (0.8× damage) | **Flock**: 3 + burst doves, each homing on a different target |
 | **Sower's Seeds** (spread) | 3 seeds in a fan (0.5× damage each) | **Scatter**: a wide fan of 7 + 2×burst seeds |
 
@@ -90,6 +90,29 @@ Talents (Matthew 25:14–30) are collected in play and **kept even after Game Ov
 | Shepherd's Crook | Ps 23:4 | Larger pickup radius & magnet pull | 5 |
 
 Weapons: Sower's Seeds 60, Dove Seekers 90, Ray of Glory 120 Talents.
+
+### Weapon upgrades
+
+Once a weapon is bought, the Armory's weapons tab sells **4 upgrade levels** for it (Light Bolts, the starter, can be upgraded right away). Cost: `round(up × 1.7^level)`. A fresh weapon charges at reduced power, so a just-bought Ray of Glory can't clear the early waves on its own; the top level is the full strength. Each level also adds **+6 % tap damage**. All numbers are in `WEAPONS`, `chargeMul` and `RAY` in `src/game/core/balance.ts`.
+
+| Weapon | Upgrade costs | Charge power, level 0 → 4 |
+|---|---|---|
+| Light Bolts | 20, 34, 58, 98 | 100 % → 135 % |
+| Sower's Seeds | 40, 68, 116, 197 | 65 % → 100 % |
+| Dove Seekers | 55, 94, 159, 270 | 65 % → 100 % |
+| Ray of Glory | 80, 136, 231, 393 | 55 % → 100 % |
+
+The charged **Ray of Glory** grows with its level:
+
+| Level | Pierces | Duration (full charge) | Width | Ship speed while burning |
+|---|---|---|---|---|
+| 0 | 2 enemies | 0.8 s | 12 | 45 % |
+| 1 | 3 | 1.0 s | 14 | 55 % |
+| 2 | 4 | 1.2 s | 16 | 65 % |
+| 3 | 6 | 1.45 s | 18 | 75 % |
+| 4 | the whole column | 1.7 s | 20 | 85 % |
+
+A picked-up capsule of a weapon you don't own fires at level 0. The Scroll of Wisdom and the Golden Calf can also grant a level of the equipped weapon.
 
 These upgrades support different play styles: *tanky* (Shield + Breastplate), *speedy* (Sandals + Crook), *max damage* (Sword + Trumpets + Oil).
 
@@ -122,7 +145,7 @@ Once per wave, including boss waves, a glowing **Scroll of Wisdom** flutters acr
 
 When the wave is cleared, a **quiz** with 4 shuffled answers appears before the tally. A **timer bar runs down in 7 s** (`QUIZ_TIME`), turns red at the end, and ticks in the last seconds. **No answer in time counts as a wrong answer** ("Time's up"). The countdown only runs while the game is visible. There are 34 questions in English (KJV names) and German (Luther 1912), and none repeats within a run.
 
-- **Right answer:** a blessing, a free **permanent +1 level** of a random Armory upgrade that isn't maxed yet. If everything is maxed, you get +50 Talents instead.
+- **Right answer:** a blessing, a free **permanent +1 level** of a random Armory upgrade that isn't maxed yet, or of the equipped weapon. If everything is maxed, you get +50 Talents instead.
 - **Wrong answer:** the correct answer and its reference are shown, and **the next wave is played without any shield**. It starts at 0 and shield pickups don't restore it, so the first hit costs a life. A red banner hint announces it, and the tally shows the outcome.
 
 The game sends `{ type: 'quizAnswered', correct, question, timedOut }` to the host app. Questions live in `src/game/core/quiz.ts`.

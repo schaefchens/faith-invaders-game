@@ -885,6 +885,22 @@ h1 .l2 {
   color: var(--gold);
 }
 
+.acts {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.acts .buy {
+  padding: 9px 10px;
+}
+
+.acts .maxed {
+  padding: 4px 0;
+}
+
 .maxed.eq {
   font-size: 10px;
   letter-spacing: 0.08em;

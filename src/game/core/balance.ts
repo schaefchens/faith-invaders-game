@@ -30,16 +30,67 @@ export interface WeaponDef {
   dmg: number;
   /** Light cost multiplier. */
   cost_mul: number;
+  /** Price of the first weapon upgrade; each further level costs ×1.7. */
+  up: number;
+  /** Charge-shot power multiplier at level 0 and at WEAPON_MAX_LEVEL (linear in between). */
+  charge: readonly [number, number];
 }
 
+/**
+ * Weapons are bought in the Armory, then upgraded there level by level. A fresh weapon charges
+ * at reduced power; the top level is the full strength, so the early waves don't fall to a
+ * just-bought Ray of Glory. Light Bolts (the starter) only gain from their upgrades.
+ */
 export const WEAPONS: readonly WeaponDef[] = [
-  { id: 'bolt', cost: 0, dmg: 1, cost_mul: 1 },
-  { id: 'scatter', cost: 60, dmg: 0.5, cost_mul: 1.1 },
-  { id: 'seekers', cost: 90, dmg: 0.8, cost_mul: 1.15 },
-  { id: 'laser', cost: 120, dmg: 0.9, cost_mul: 1.3 },
+  { id: 'bolt', cost: 0, dmg: 1, cost_mul: 1, up: 20, charge: [1, 1.35] },
+  { id: 'scatter', cost: 60, dmg: 0.5, cost_mul: 1.1, up: 40, charge: [0.65, 1] },
+  { id: 'seekers', cost: 90, dmg: 0.8, cost_mul: 1.15, up: 55, charge: [0.65, 1] },
+  { id: 'laser', cost: 120, dmg: 0.9, cost_mul: 1.3, up: 80, charge: [0.55, 1] },
 ];
 
 export const weaponDef = (id: WeaponId): WeaponDef => WEAPONS.find((w) => w.id === id) ?? WEAPONS[0];
+
+/** Upgrade levels per weapon (on top of the bought weapon, level 0). */
+export const WEAPON_MAX_LEVEL = 4;
+
+export function weaponUpgradeCost(def: WeaponDef, level: number): number {
+  return Math.round(def.up * Math.pow(1.7, level));
+}
+
+/** Tap-shot damage multiplier of a weapon level: +6 % per level. */
+export function tapMul(level: number): number {
+  return 1 + 0.06 * level;
+}
+
+/** Charge-shot power multiplier of a weapon level. */
+export function chargeMul(def: WeaponDef, level: number): number {
+  const f = Math.max(0, Math.min(1, level / WEAPON_MAX_LEVEL));
+  return def.charge[0] + (def.charge[1] - def.charge[0]) * f;
+}
+
+export interface RaySpec {
+  /** Enemies the charged beam passes through before it stops (Infinity: the whole column). */
+  pierce: number;
+  /** Beam duration at full charge (s). */
+  dur: number;
+  /** Beam width at full charge (world units). */
+  width: number;
+  /** Ship speed multiplier while the beam burns: a weak Ray can't sweep the formation. */
+  slow: number;
+}
+
+const RAY: readonly RaySpec[] = [
+  { pierce: 2, dur: 0.8, width: 12, slow: 0.45 },
+  { pierce: 3, dur: 1.0, width: 14, slow: 0.55 },
+  { pierce: 4, dur: 1.2, width: 16, slow: 0.65 },
+  { pierce: 6, dur: 1.45, width: 18, slow: 0.75 },
+  { pierce: Infinity, dur: 1.7, width: 20, slow: 0.85 },
+];
+
+/** The charged Ray of Glory of a weapon level. */
+export function raySpec(level: number): RaySpec {
+  return RAY[Math.max(0, Math.min(RAY.length - 1, Math.round(level)))];
+}
 
 export interface ShipStats {
   maxEnergy: number;

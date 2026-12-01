@@ -1,6 +1,6 @@
 import type { GameSettings, SaveData, UpgradeId, WeaponId } from '../../../native/protocol';
 import { config, send } from './bridge';
-import { UPGRADES, WEAPONS } from './balance';
+import { UPGRADES, WEAPONS, WEAPON_MAX_LEVEL } from './balance';
 
 const LS_KEY = 'faith-invaders:save:v1';
 
@@ -12,7 +12,7 @@ export function defaultSave(): SaveData {
     highScore: 0,
     bestWave: 0,
     upgrades: {},
-    weapons: { owned: ['bolt'], equipped: 'bolt' },
+    weapons: { owned: ['bolt'], equipped: 'bolt', levels: {} },
     settings: { sound: true, music: true, haptics: true },
     stats: { gamesPlayed: 0, redeemed: 0 },
     tutorialDone: false,
@@ -40,6 +40,12 @@ export function sanitizeSave(raw: unknown): SaveData {
     : [];
   if (!owned.includes('bolt')) owned.unshift('bolt');
   const equipped = owned.includes(wIn.equipped as WeaponId) ? (wIn.equipped as WeaponId) : 'bolt';
+  const lvIn = (wIn.levels && typeof wIn.levels === 'object' ? wIn.levels : {}) as Record<string, unknown>;
+  const levels: Partial<Record<WeaponId, number>> = {};
+  for (const id of owned) {
+    const lvl = Math.min(num(lvIn[id], 0), WEAPON_MAX_LEVEL);
+    if (lvl > 0) levels[id] = lvl;
+  }
   const sIn = (r.settings && typeof r.settings === 'object' ? r.settings : {}) as Record<string, unknown>;
   const stIn = (r.stats && typeof r.stats === 'object' ? r.stats : {}) as Record<string, unknown>;
   return {
@@ -49,7 +55,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     highScore: num(r.highScore, 0),
     bestWave: num(r.bestWave, 0),
     upgrades,
-    weapons: { owned: Array.from(new Set(owned)), equipped },
+    weapons: { owned: Array.from(new Set(owned)), equipped, levels },
     settings: {
       sound: bool(sIn.sound, true),
       music: bool(sIn.music, true),
@@ -99,6 +105,16 @@ export class SaveStore {
 
   level(id: UpgradeId): number {
     return this.data.upgrades[id] ?? 0;
+  }
+
+  /** Armory upgrade level of a weapon (0 when not owned or not upgraded). */
+  weaponLevel(id: WeaponId): number {
+    return this.data.weapons.owned.includes(id) ? (this.data.weapons.levels?.[id] ?? 0) : 0;
+  }
+
+  setWeaponLevel(id: WeaponId, level: number): void {
+    const w = this.data.weapons;
+    w.levels = { ...(w.levels ?? {}), [id]: Math.max(0, Math.min(WEAPON_MAX_LEVEL, level)) };
   }
 
   markDirty(): void {
