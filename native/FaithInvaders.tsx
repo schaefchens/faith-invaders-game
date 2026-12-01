@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Linking, StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
@@ -79,6 +79,16 @@ export interface FaithInvadersProps {
    * boosts and capsule weapons persist across waves. Read at boot.
    */
   mode?: GameMode;
+  /**
+   * Privacy notice linked on the title screen. Default: the game's own notice (EN/DE).
+   * Pass your app's policy URL instead, or `null` to hide the link. Read at boot.
+   */
+  privacyUrl?: string | null;
+  /**
+   * Called when the player taps a link in the game (the privacy notice). Default: `Linking.openURL`.
+   * Use it to open an in-app browser instead.
+   */
+  onOpenUrl?: (url: string) => void;
   /** Master switch for host-side haptics. Default `true`. */
   hapticsEnabled?: boolean;
   /** Custom haptic handler (e.g. `createExpoHaptics(Haptics)`). Defaults to the RN `Vibration` adapter. */
@@ -328,6 +338,7 @@ export const FaithInvaders = forwardRef<FaithInvadersHandle, FaithInvadersProps>
       mode: p.mode === 'arcade' ? 'arcade' : 'standard',
       bridge: 'react-native',
     };
+    if (p.privacyUrl !== undefined) config.privacyUrl = p.privacyUrl;
     return `window.${CONFIG_GLOBAL} = ${toJsLiteral(config)}; true;`;
     // Boot config is captured per (re)boot; later prop changes are sent as messages.
   }, [boot]);
@@ -460,6 +471,12 @@ export const FaithInvaders = forwardRef<FaithInvadersHandle, FaithInvadersProps>
           }
           case 'exit':
             p.onExit?.();
+            break;
+          case 'openUrl':
+            if (typeof msg.url === 'string' && /^(https?:|mailto:)/i.test(msg.url)) {
+              if (p.onOpenUrl) p.onOpenUrl(msg.url);
+              else Linking.openURL(msg.url).catch(() => {});
+            }
             break;
           case 'log':
             if (__DEV__) {

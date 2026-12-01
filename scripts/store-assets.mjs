@@ -7,9 +7,10 @@
  *   store/screenshots/      iPhone 6.9" (1290×2796), iPad 13" (2064×2752), Android phone (1080×1920),
  *                           7 scenes × en/de — the real game, staged and captured in headless Chromium,
  *                           framed with a headline
- *   store/texts/            en.md, de.md — ready-to-paste listing texts, checked against store limits
+ *   store/texts/            en.md, de.md — ready-to-paste listing texts, checked against store limits,
+ *                           plus the submission details (also written by `npm run build`)
  *
- * Source of all wording: store/texts.json.  Run:  npm run store
+ * Sources: store/texts.json (wording), publisher.config.mjs (copyright, URLs, ratings).  Run:  npm run store
  * Needs a Chromium: CHROME_PATH, the Playwright cache (~/Library/Caches/ms-playwright), or Chrome/Brave.
  */
 import { Resvg } from '@resvg/resvg-js';
@@ -21,67 +22,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 import { chromium } from 'playwright-core';
 import { svg as iconSvg } from './gen-icons.mjs';
+import { loadPublisher } from './lib/publisher.mjs';
+import { LANGS, readTexts, writeStoreTexts } from './lib/store-texts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const r = (...p) => path.join(ROOT, ...p);
 const STORE = r('store');
-const TEXTS = JSON.parse(fs.readFileSync(path.join(STORE, 'texts.json'), 'utf8'));
-const LANGS = ['en', 'de'];
+const TEXTS = readTexts();
 const only = process.argv.slice(2); // optional filters: device, language and/or scene prefix, e.g. `npm run store -- iphone en 05`
-
-// ---------------------------------------------------------------------------
-// texts: validate limits, write ready-to-paste pages
-// ---------------------------------------------------------------------------
-
-const LIMITS = {
-  appStore: { name: 30, subtitle: 30, promotionalText: 170, keywords: 100, whatsNew: 4000, description: 4000 },
-  googlePlay: { title: 30, shortDescription: 80, fullDescription: 4000 },
-};
-const LABEL = {
-  name: 'App name',
-  subtitle: 'Subtitle',
-  promotionalText: 'Promotional text',
-  keywords: 'Keywords',
-  whatsNew: "What's New",
-  description: 'Description',
-  title: 'Title',
-  shortDescription: 'Short description',
-  fullDescription: 'Full description',
-};
-
-function writeTexts() {
-  const problems = [];
-  fs.mkdirSync(path.join(STORE, 'texts'), { recursive: true });
-  for (const lang of LANGS) {
-    const as = TEXTS.appStore[lang];
-    const gp = { ...TEXTS.googlePlay[lang], fullDescription: as.description };
-    const block = (store, key, value) => {
-      const n = [...value].length;
-      const max = LIMITS[store][key];
-      if (n > max) problems.push(`${lang} ${store}.${key}: ${n} > ${max}`);
-      return `### ${LABEL[key]}  \n<sub>${n} / ${max} characters</sub>\n\n\`\`\`text\n${value}\n\`\`\`\n`;
-    };
-    const md = [
-      `# Store listing — ${lang === 'en' ? 'English' : 'Deutsch'}`,
-      '',
-      '> Generated from `store/texts.json` by `npm run store` — edit the JSON, not this file.',
-      '',
-      '## Apple App Store',
-      '',
-      ...Object.keys(LIMITS.appStore).map((k) => block('appStore', k, as[k])),
-      '## Google Play',
-      '',
-      ...Object.keys(LIMITS.googlePlay).map((k) => block('googlePlay', k, gp[k])),
-      '## Screenshot captions',
-      '',
-      ...TEXTS.screenshots.map((s) => `- **${s.id}** — ${s[lang].title} · _${s[lang].sub}_`),
-      '',
-    ].join('\n');
-    fs.writeFileSync(path.join(STORE, 'texts', `${lang}.md`), md);
-  }
-  if (problems.length) throw new Error(`store texts exceed limits:\n  ${problems.join('\n  ')}`);
-  console.log('✓ store/texts/en.md, de.md (all fields within limits)');
-}
 
 // ---------------------------------------------------------------------------
 // icons (opaque RGB PNG — App Store Connect rejects icons with an alpha channel)
@@ -455,7 +403,7 @@ async function writeFeatureGraphics(browser, shots) {
 
 // ---------------------------------------------------------------------------
 
-writeTexts();
+writeStoreTexts(await loadPublisher());
 writeIcons();
 execFileSync(process.execPath, [r('scripts/build.mjs'), '--debug-html'], { stdio: 'inherit' });
 const executablePath = findChromium();

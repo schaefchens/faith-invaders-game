@@ -446,6 +446,19 @@ h1 .l2 {
   color: rgba(244, 236, 255, 0.3);
 }
 
+.stamp-link {
+  font: inherit;
+  letter-spacing: inherit;
+  color: rgba(244, 236, 255, 0.55);
+  background: none;
+  border: 0;
+  padding: 6px 2px;
+  margin: -6px 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 .update-btn {
   border-color: rgba(126, 224, 160, 0.6);
   background: linear-gradient(180deg, rgba(40, 110, 70, 0.9), rgba(22, 70, 44, 0.95));

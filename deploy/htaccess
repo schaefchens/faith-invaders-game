@@ -19,9 +19,9 @@ AddCharset utf-8 .html .js .webmanifest .svg
 </IfModule>
 
 <IfModule mod_headers.c>
-  # The app shell must always be revalidated, so a new deploy reaches players
-  # (and installed PWAs) on their next visit.
-  <FilesMatch "^(index\.html|sw\.js|manifest\.webmanifest)$">
+  # The app shell and the pages (privacy notice) must always be revalidated, so a
+  # new deploy reaches players (and installed PWAs) on their next visit.
+  <FilesMatch "(\.html|^sw\.js|^manifest\.webmanifest)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
   # Icons change rarely; a week is plenty.

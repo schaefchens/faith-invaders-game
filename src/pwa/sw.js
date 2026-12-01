@@ -28,7 +28,12 @@ self.addEventListener('fetch', (event) => {
 
   // The game page: network first so a new version arrives as soon as you're online,
   // the cached copy when offline (query strings like ?autostart=1 share the same page).
+  // Other pages (privacy.html, datenschutz.html) are left to the network so they never
+  // overwrite the cached game.
   if (req.mode === 'navigate') {
+    const scope = new URL(self.registration.scope).pathname;
+    const page = new URL(req.url).pathname;
+    if (page !== scope && page !== `${scope}index.html`) return;
     event.respondWith(
       fetch(req)
         .then((res) => {

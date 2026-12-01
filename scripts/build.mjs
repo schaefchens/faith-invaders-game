@@ -3,8 +3,11 @@
  * Builds the game into ONE self-contained HTML file (JS, CSS and font inlined):
  *   dist/faith-invaders.html   – open in any browser / embed in an iframe
  *   native/gameHtml.ts         – the same HTML as a string for the React Native WebView
- *   dist/web/                  – the installable PWA (index.html + manifest + service worker + icons),
- *                                what `npm run deploy` uploads
+ *   dist/web/                  – the installable PWA (index.html + manifest + service worker + icons)
+ *                                and the privacy notice (privacy.html, datenschutz.html): what `npm run deploy` uploads
+ *   store/texts/*.md           – store listing sheets (see store/README.md)
+ *
+ * Publisher details (privacy notice, copyright, store URLs and ratings) come from publisher.config.mjs.
  *
  *   node scripts/build.mjs                 production build
  *   node scripts/build.mjs --watch --serve dev server with live reload (http://localhost:5173)
@@ -15,6 +18,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadPublisher } from './lib/publisher.mjs';
+import { renderPrivacy } from './lib/privacy.mjs';
+import { writeStoreTexts } from './lib/store-texts.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const r = (...p) => path.join(root, ...p);
@@ -24,6 +30,9 @@ const serve = args.has('--serve');
 // --debug-html: one dev build with the window.__fi debug handle, for scripted screenshots (scripts/store-assets.mjs)
 const debugHtml = args.has('--debug-html');
 const pkg = JSON.parse(fs.readFileSync(r('package.json'), 'utf8'));
+const pub = await loadPublisher();
+// the title screen links the privacy notice once publisher.config.mjs names who is responsible
+const PRIVACY_URL = pub.privacyReady ? { en: pub.privacyUrl.en, de: pub.privacyUrl.de } : null;
 
 const TARGETS = ['es2019', 'safari15', 'chrome80'];
 // shown on the title screen so you can tell which build is running (UTC)
@@ -90,7 +99,21 @@ function writeWeb(html) {
     .replace('__CACHE_VERSION__', () => `${pkg.version}-${hash}`)
     .replace('__SHELL__', () => JSON.stringify(PWA_SHELL));
   fs.writeFileSync(path.join(out, 'sw.js'), sw);
+  // privacy notice: static pages next to the game (not part of the offline shell)
+  if (pub.privacyReady) {
+    for (const lang of ['en', 'de']) {
+      const page = renderPrivacy(pub, lang, { fontFaceCss: fontFace() });
+      fs.writeFileSync(path.join(out, page.file), page.html);
+    }
+  }
   return hash;
+}
+
+function reportPublisher() {
+  if (pub.privacyReady) console.log('✓ dist/web/privacy.html, datenschutz.html (privacy notice)');
+  else console.warn('! privacy notice skipped: set publisher.name and publisher.email in publisher.config.mjs');
+  const rest = pub.todo.filter((k) => k !== 'publisher.name' && k !== 'publisher.email');
+  if (rest.length) console.warn(`! publisher.config.mjs still open: ${rest.join(', ')}`);
 }
 
 function writeNative(html) {
@@ -113,7 +136,12 @@ const buildOptions = (dev) => ({
   target: TARGETS,
   minify: !dev,
   sourcemap: dev ? 'inline' : false,
-  define: { __VERSION__: JSON.stringify(pkg.version), __BUILD__: JSON.stringify(BUILD), __DEV__: String(dev) },
+  define: {
+    __VERSION__: JSON.stringify(pkg.version),
+    __BUILD__: JSON.stringify(BUILD),
+    __DEV__: String(dev),
+    __PRIVACY_URL__: JSON.stringify(PRIVACY_URL),
+  },
   write: false,
   legalComments: 'none',
   logLevel: 'warning',
@@ -140,6 +168,9 @@ if (debugHtml) {
   const web = await assemble(res.outputFiles[0].text, { dev: false, pwa: true });
   const hash = writeWeb(web);
   console.log(`✓ dist/web/ (PWA, cache ${pkg.version}-${hash})`);
+  writeStoreTexts(pub, { quiet: true });
+  console.log('✓ store/texts/en.md, de.md');
+  reportPublisher();
 } else {
   const clients = new Set();
   let latest = '';

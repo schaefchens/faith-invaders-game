@@ -7,6 +7,7 @@ import type {
 
 declare const __VERSION__: string;
 declare const __BUILD__: string;
+declare const __PRIVACY_URL__: { en: string; de: string } | null;
 export const VERSION: string = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
 /** Build time (UTC), shown on the title screen. */
 export const BUILD: string = typeof __BUILD__ !== 'undefined' ? __BUILD__ : '';
@@ -84,6 +85,27 @@ window.addEventListener('message', (ev: MessageEvent) => {
     dispatch(data);
   }
 });
+
+/** The privacy notice for this locale: the host's `privacyUrl`, else the built-in one (or none). */
+export function privacyUrl(locale: 'en' | 'de'): string | null {
+  if (config.privacyUrl !== undefined) return config.privacyUrl || null;
+  const builtIn = typeof __PRIVACY_URL__ !== 'undefined' ? __PRIVACY_URL__ : null;
+  return builtIn ? builtIn[locale] : null;
+}
+
+/** Opens a link outside the game: the React Native host opens it, browsers get a new tab. */
+export function openUrl(url: string): void {
+  if (!/^(https?:|mailto:)/i.test(url)) return;
+  if (isRN()) {
+    send({ type: 'openUrl', url });
+    return;
+  }
+  try {
+    window.open(url, '_blank', 'noopener');
+  } catch {
+    /* ignore */
+  }
+}
 
 export function send(msg: GameToHostMessage): void {
   try {

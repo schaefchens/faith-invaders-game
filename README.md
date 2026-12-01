@@ -97,6 +97,7 @@ On the web, progress is saved in `localStorage`.
 - `index.html` with the manifest link, iOS meta tags and service-worker registration.
 - `manifest.webmanifest`.
 - `sw.js`, which caches the whole game for offline play. Its cache name changes with every build.
+- `privacy.html` and `datenschutz.html`, the privacy notice (EN/DE), linked from the title screen. They are generated from **`publisher.config.mjs`** and only once it names the publisher (name and email).
 
 **Updates:** a fresh start always loads the newest deploy (the page is fetched network-first).
 - An already-open game checks for a new version when it comes back to the foreground and every 30 minutes. Each check is one small request for `sw.js`, at most once every 10 minutes.
@@ -121,6 +122,8 @@ npm run deploy            # build, upload (icons → page → sw.js last), then 
 npm run deploy:verify     # only the HTTP checks
 bash scripts/deploy.sh --verify-only --url http://…   # check over plain http, e.g. while the TLS certificate is pending
 ```
+
+**`publisher.config.mjs`** is the one place for publisher details and store facts: name, address and contact email, copyright, website, support and privacy URLs, hosting provider, store categories and age ratings. Every `npm run build` picks it up for the privacy notice, the in-game **Privacy** link and the submission details in `store/texts/*.md`, and lists the fields still empty.
 
 The server config (`.htaccess`: no caching for the app shell, gzip, manifest MIME type, dotfiles denied) is a template in `deploy/htaccess` and is uploaded with every deploy.
 

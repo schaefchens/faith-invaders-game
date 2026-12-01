@@ -78,6 +78,12 @@ export interface GameConfig {
    * 'arcade': the classic rules — timed boosts and capsule weapons persist across waves.
    */
   mode?: GameMode;
+  /**
+   * Privacy notice linked on the title screen. Omitted: the game's own notice (from
+   * publisher.config.mjs, in the player's language). A URL: your app's policy. `null`: no link.
+   * The game never navigates away: in React Native the link arrives as an `openUrl` message.
+   */
+  privacyUrl?: string | null;
   /** Who receives messages. Auto-detected when omitted. */
   bridge?: 'react-native' | 'web';
 }
@@ -102,6 +108,8 @@ export type GameToHostMessage =
   /** The player answered a Scroll of Wisdom quiz question. */
   | { type: 'quizAnswered'; correct: boolean; question: string; timedOut?: boolean }
   | { type: 'exit' }
+  /** The player tapped a link (e.g. the privacy notice); open it in the browser. */
+  | { type: 'openUrl'; url: string }
   | { type: 'log'; level: 'info' | 'warn' | 'error'; message: string };
 
 export type HostToGameMessage =

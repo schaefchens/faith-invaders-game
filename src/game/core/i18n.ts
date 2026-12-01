@@ -97,6 +97,7 @@ export interface Strings {
   arcadeBadge: string;
   updateReady: string;
   imprint: string;
+  privacy: string;
   install: {
     title: string;
     checking: string;
@@ -267,6 +268,7 @@ const en: Strings = {
   arcadeBadge: 'Arcade mode',
   updateReady: '✨ New version available: tap to update',
   imprint: 'Made by the grace of God and AI · by a servant of the Lord',
+  privacy: 'Privacy',
   install: {
     title: 'Install the game',
     checking: 'One moment, getting the installer ready …',
@@ -445,6 +447,7 @@ const de: Strings = {
   arcadeBadge: 'Arcade-Modus',
   updateReady: '✨ Neue Version verfügbar: zum Aktualisieren tippen',
   imprint: 'Gemacht durch Gottes Gnade und KI · von einem Diener des Herrn',
+  privacy: 'Datenschutz',
   install: {
     title: 'Spiel installieren',
     checking: 'Moment, wir bereiten die Installation vor …',

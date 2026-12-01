@@ -193,6 +193,12 @@ verify() {
   fetch /icons/icon-512.png
   expect 200 "app icon"
 
+  # one page is enough: both privacy pages are uploaded together
+  if [ -f "$DIST/privacy.html" ]; then
+    fetch /privacy.html
+    expect 200 "privacy notice (/privacy.html)"
+  fi
+
   # Must NOT be reachable.
   local p
   for p in /.htaccess /.env; do

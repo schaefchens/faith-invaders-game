@@ -1,5 +1,5 @@
 import type { GameSettings, UpgradeId, WeaponId } from '../../../native/protocol';
-import { BUILD, VERSION, config, haptic, send } from '../core/bridge';
+import { BUILD, VERSION, config, haptic, openUrl, privacyUrl, send } from '../core/bridge';
 import { QUIZ_TIME, UPGRADES, WEAPONS, computeStats, upgradeCost, type ShipStats } from '../core/balance';
 import { T, fmt } from '../core/i18n';
 import type { Layout } from '../core/layout';
@@ -192,7 +192,9 @@ export class Overlay {
         </div>
         ${config.showResetButton === false ? '' : `<button class="link-btn" data-act="reset-ask">${T.resetProgress}</button>`}
         <p class="imprint">${T.imprint.split(' · ').map((l) => `<span>${esc(l)}</span>`).join('')}</p>
-        <div class="build-stamp">v${esc(VERSION)}${BUILD ? ` · ${esc(BUILD)} UTC` : ''}</div>
+        <div class="build-stamp">v${esc(VERSION)}${BUILD ? ` · ${esc(BUILD)} UTC` : ''}${
+          privacyUrl(T.locale) ? ` · <button class="stamp-link" data-act="privacy">${esc(T.privacy)}</button>` : ''
+        }</div>
       </div>`,
       'center',
     );
@@ -635,6 +637,11 @@ export class Overlay {
         g.save.commit();
         send({ type: 'exit' });
         break;
+      case 'privacy': {
+        const url = privacyUrl(T.locale);
+        if (url) openUrl(url);
+        break;
+      }
       case 'next':
         g.continueAfterTally();
         break;
