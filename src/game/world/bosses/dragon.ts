@@ -2,15 +2,21 @@
  * The Dragon (Revelation 12) — a segmented serpent. Only the head can be hurt; the body blocks.
  *  I    fire breath, swoops, fire rain from the body
  *  II   "a great red dragon": faster, wider breath, denser rain
- *  III  "the great dragon was cast out": flies lower, double breath, rain from every scale
+ *  III  "the great dragon was cast out": flies lower, double breath, rain from every scale, and
+ *       "great wrath" (Rev 12:12): the head glows, then a blast wave that tears away every shield
  */
 import { WORLD_W } from '../../core/balance';
 import { clamp, easeOutCubic, rand, weighted } from '../../core/math';
 import { DRAGON_SEG_RADII, S, blit, blitRot } from '../../render/sprites';
 import type { Game } from '../../game';
+import { haptic } from '../../core/bridge';
+import { Shockwave } from '../shockwave';
 import { BossBase, circleHit, circleRay, lower, type HitPart } from './base';
 
-type State = 'idle' | 'breath' | 'swoop' | 'rain';
+type State = 'idle' | 'breath' | 'swoop' | 'rain' | 'wrath';
+
+/** Seconds of glowing before the wrath wave. */
+const WRATH_TELL = 1.0;
 
 export class Dragon extends BossBase {
   readonly kind = 'dragon' as const;
@@ -29,6 +35,7 @@ export class Dragon extends BossBase {
   private headAngle = 0;
   /** Phase III: the whole flight path sinks. */
   private low = 0;
+  private wrathCd = 2;
 
   constructor(hpMul: number, worldH: number) {
     super(66, hpMul, [0.66, 0.33], worldH);
@@ -118,6 +125,7 @@ export class Dragon extends BossBase {
 
   protected act(g: Game, dt: number): void {
     const p = this.phase;
+    this.wrathCd -= dt;
     // rain of fire from the body
     if (this.rainIdx >= 0) {
       this.rainT -= dt;
@@ -139,8 +147,10 @@ export class Dragon extends BossBase {
             ['breath', 45],
             ['swoop', this.swoopK > 0 || p === 2 ? 0 : 25],
             ['rain', this.rainIdx >= 0 ? 0 : 30],
+            ['wrath', p === 2 && this.wrathCd <= 0 ? 30 : 0],
           ]);
-          this.stateT = this.state === 'breath' ? 0.6 : this.state === 'swoop' ? 3.2 : 0.2;
+          this.stateT = this.state === 'breath' ? 0.6 : this.state === 'swoop' ? 3.2 : this.state === 'wrath' ? WRATH_TELL : 0.2;
+          if (this.state === 'wrath') g.audio.play('bossRoar', { pitch: 0.7 });
           this.breaths = p === 2 ? 2 : 1;
           if (this.state === 'breath') g.audio.play('bossRoar', { volume: 0.55, pitch: 1.2 });
           if (this.state === 'swoop') g.audio.play('dive', { pitch: 0.6 });
@@ -171,6 +181,18 @@ export class Dragon extends BossBase {
         if (this.stateT <= 0) {
           this.rainIdx = this.segs.length - 1;
           this.rainT = 0;
+          this.toIdle();
+        }
+        break;
+      case 'wrath':
+        this.mouth = 1;
+        if (this.stateT <= 0) {
+          g.shockwaves.push(new Shockwave(this.x, this.y, g.worldH));
+          g.audio.play('spear', { pitch: 0.55 });
+          g.shakeIt(8);
+          g.flashIt(0.18, '255,70,60');
+          haptic('heavy');
+          this.wrathCd = rand(5.5, 7);
           this.toIdle();
         }
         break;
@@ -206,6 +228,13 @@ export class Dragon extends BossBase {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = (0.3 + 0.2 * Math.sin(g.t * 8)) * (this.phase === 2 ? 1.4 : 1);
       ctx.drawImage(S.glow.red.c, this.x - 40, this.y - 40, 80, 80);
+      if (this.state === 'wrath') {
+        // the tell: a swelling, flickering red glow before the wave
+        const k = 1 - this.stateT / WRATH_TELL;
+        const s = 30 + 60 * k;
+        ctx.globalAlpha = 0.4 + 0.5 * k * (0.6 + 0.4 * Math.sin(g.t * 40));
+        ctx.drawImage(S.glow.red.c, this.x - s, this.y - s, s * 2, s * 2);
+      }
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }

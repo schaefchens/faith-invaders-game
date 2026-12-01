@@ -2,7 +2,8 @@
  * The beast with seven heads and ten horns (Revelation 13:1–5). Seven phases, one per head: only the
  * marked head (golden aura) can be hurt; the others and the body block. A head that falls is gone,
  * and every head left fires faster. From the fourth phase on, "a mouth speaking great things" adds
- * slow rings of dark fire from the body.
+ * slow rings of dark fire from the body. With two heads left, the body glows and roars out blast
+ * waves that tear away every shield (take cover behind a rock).
  */
 import { haptic } from '../../core/bridge';
 import { WORLD_W } from '../../core/balance';
@@ -10,7 +11,11 @@ import { TAU, clamp, easeOutCubic, pick, rand } from '../../core/math';
 import { B } from '../../render/bossSprites';
 import { S, blit } from '../../render/sprites';
 import type { Game } from '../../game';
+import { Shockwave } from '../shockwave';
 import { BossBase, boxHit, boxRay, circleHit, circleRay, lower, shoot, type HitPart } from './base';
+
+/** Seconds the body glows before a blast wave. */
+const WAVE_TELL = 1.0;
 
 interface Head {
   alive: boolean;
@@ -35,6 +40,8 @@ export class Beast extends BossBase {
   private heads: Head[] = [];
   private target = 3;
   private ringT = 4;
+  /** Blast wave clock (phases VI–VII); the tell runs during its last WAVE_TELL seconds. */
+  private waveT = 3;
 
   constructor(hpMul: number, worldH: number) {
     super(80, hpMul, [6 / 7, 5 / 7, 4 / 7, 3 / 7, 2 / 7, 1 / 7], worldH);
@@ -120,6 +127,20 @@ export class Beast extends BossBase {
         h.shotT = (1.4 + 0.42 * living) * rand(0.85, 1.15);
       }
     }
+    // two heads left: the body roars out a blast wave
+    if (this.phase >= 5) {
+      const before = this.waveT;
+      this.waveT -= dt;
+      if (before > WAVE_TELL && this.waveT <= WAVE_TELL) g.audio.play('bossRoar', { pitch: 0.6 });
+      if (this.waveT <= 0) {
+        g.shockwaves.push(new Shockwave(this.x, this.y + 20, g.worldH));
+        g.audio.play('spear', { pitch: 0.5 });
+        g.shakeIt(8);
+        g.flashIt(0.16, '255,70,60');
+        haptic('heavy');
+        this.waveT = rand(6, 7);
+      }
+    }
     // "a mouth speaking great things": rings of slow dark fire
     if (this.phase >= 3) {
       this.ringT -= dt;
@@ -174,6 +195,14 @@ export class Beast extends BossBase {
       ctx.stroke();
     }
     blit(ctx, B.beastBody, this.x, this.y);
+    if (this.phase >= 5 && this.waveT < WAVE_TELL && this.transT <= 0 && this.dying <= 0) {
+      const k = 1 - this.waveT / WAVE_TELL;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.3 + 0.55 * k * (0.6 + 0.4 * Math.sin(g.t * 40));
+      ctx.drawImage(S.glow.red.c, this.x - 90 - 40 * k, this.y - 40 - 20 * k, 180 + 80 * k, 80 + 40 * k);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
     for (let i = 0; i < this.heads.length; i++) {
       const h = this.heads[i];
       if (!h.alive && h.fall <= 0) continue;

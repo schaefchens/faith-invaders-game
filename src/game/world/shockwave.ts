@@ -2,8 +2,9 @@
  * Brimstone blast: an expanding ring of fire that sweeps the whole screen.
  *
  * Whatever the ring reaches is checked for a clear line to the blast centre:
- *  - the Dove is hit (a Shield of Faith charge still absorbs it) unless a Rock of Refuge
- *    stands in between — the rock takes a small chip instead;
+ *  - the Dove is hit unless a Rock of Refuge stands in between (the rock takes a small chip
+ *    instead). The blast tears away ALL Shield of Faith charges at once; with no shield left
+ *    it costs a life;
  *  - falling powerups and coins burn up unless a rock shelters them.
  * The ring travels at a reactable speed: shoot, then duck behind a rock.
  */

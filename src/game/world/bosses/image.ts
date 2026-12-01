@@ -210,7 +210,7 @@ export class GreatImage extends BossBase {
     if (rock && Math.random() < 0.4) rock.b.erode(rock.x, rock.y, 4, 0.6);
     if (!p.visible || Math.abs(p.x - r.x) > hw + 8) return;
     if (g.bunkers.hitSegment(p.x, 0, p.x, p.y - 10, 2)) return; // sheltered
-    g.damagePlayer('blast', p.x, p.y);
+    g.damagePlayer('dart', p.x, p.y);
   }
 
   private parts(): { i: number; cx: number; cy: number; hw: number; hh: number }[] {

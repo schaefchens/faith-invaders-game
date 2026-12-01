@@ -941,6 +941,7 @@ export class Game {
       this.player.beam = null;
       this.audio.beamStop();
       for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
+      this.shockwaves = [];
       for (const e of this.enemies) if (e.alive) this.redeemEnemy(e, true);
     }
   }
@@ -957,6 +958,7 @@ export class Game {
     this.flashIt(0.3, '255,240,210');
     haptic('heavy');
     for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
+    this.shockwaves = [];
     this.rings.add(b.x, b.y, 10, 130, 0.7, 'rgba(255,230,170,1)', 5);
     this.parts.burst(b.x, b.y, 36, 'gold', { speed: 240, size: 8, life: 0.8 });
     // a gift per phase (every second one for bosses with many phases)
@@ -1028,15 +1030,17 @@ export class Game {
     this.mult = 1;
     this.ws.damaged = true;
     if (p.shield > 0 && kind !== 'invade') {
-      p.shield--;
+      // a blast wave (Brimstone, the Great Image's stomp) tears away every shield charge at once
+      const blast = kind === 'blast';
+      p.shield = blast ? 0 : p.shield - 1;
       p.invuln = 0.75;
-      p.shieldFlash = 0.25;
+      p.shieldFlash = blast ? 0.45 : 0.25;
       this.audio.play(p.shield === 0 ? 'shieldBreak' : 'shieldBlock');
-      haptic('medium');
-      this.rings.add(p.x, p.y, 20, 46, 0.4, 'rgba(120,190,255,1)', 3);
-      this.parts.burst(x, y, 14, 'blue', { speed: 160, size: 6, life: 0.45 });
+      haptic(blast ? 'heavy' : 'medium');
+      this.rings.add(p.x, p.y, 20, blast ? 70 : 46, blast ? 0.55 : 0.4, 'rgba(120,190,255,1)', blast ? 4 : 3);
+      this.parts.burst(x, y, blast ? 26 : 14, 'blue', { speed: blast ? 220 : 160, size: 6, life: 0.45 });
       if (p.shield === 0) this.floats.add(p.x, p.y - 34, T.shieldBroken, '#9fd0ff', 11, 1.1);
-      this.shakeIt(4);
+      this.shakeIt(blast ? 7 : 4);
       return;
     }
     p.lives--;

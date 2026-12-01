@@ -1,7 +1,8 @@
 /**
  * Apollyon, king of the locusts (Revelation 9).
  *  I    swarms of locusts, scorpion-tail stings
- *  II   "the smoke of the pit": dive-bombs straight down at the Dove (telegraphed)
+ *  II   "the smoke of the pit": dive-bombs straight down at the Dove (telegraphed); the impact sends a
+ *       blast wave that tears away every shield (take cover behind a rock)
  *  III  "Abaddon": bigger swarms, five-barb stings, dives more often
  */
 import { haptic } from '../../core/bridge';
@@ -11,6 +12,7 @@ import { B } from '../../render/bossSprites';
 import { S, blit } from '../../render/sprites';
 import type { Game } from '../../game';
 import { spawnFreeDiver } from '../enemies';
+import { Shockwave } from '../shockwave';
 import { BossBase, circleHit, circleRay, contact, lower, shoot, type HitPart } from './base';
 
 type State = 'idle' | 'swarm' | 'sting' | 'aim' | 'dive' | 'rise';
@@ -127,10 +129,13 @@ export class Apollyon extends BossBase {
           this.y = bottom;
           this.state = 'rise';
           this.stateT = 2;
-          g.shakeIt(6);
-          g.parts.burst(this.x, this.y + 30, 20, 'orange', { speed: 200, size: 6, life: 0.5 });
-          // the sting on the way back up
-          for (let i = -1; i <= 1; i++) shoot(g, 'dart', this.x, this.y + 30, i * 0.5, g.spec.dartSpeed);
+          g.shakeIt(8);
+          g.parts.burst(this.x, this.y + 30, 24, 'orange', { speed: 220, size: 7, life: 0.6 });
+          g.parts.burst(this.x, this.y + 30, 12, 'smoke', { speed: 90, size: 14, life: 0.9 });
+          // the pit bursts open: a blast wave rolls out from the impact
+          g.shockwaves.push(new Shockwave(this.x, this.y + 30, g.worldH));
+          g.audio.play('spear', { pitch: 0.6 });
+          haptic('heavy');
         }
         break;
       }

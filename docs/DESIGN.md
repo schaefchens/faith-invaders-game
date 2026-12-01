@@ -168,7 +168,7 @@ HP scales by +15 % per 5-wave cycle.
 ### Brimstone blast
 
 The fire ring expands from the dead Brimstone. Whatever it reaches is checked for a clear line to the blast centre:
-- **The Dove** takes a normal hit (a Shield of Faith charge absorbs it), unless a **Rock of Refuge** stands in between. Then the rock takes a chip and "SHELTERED" appears. Shoot, then duck behind a rock.
+- **The Dove** is hit unless a **Rock of Refuge** stands in between. The blast **tears away all shield charges at once** (with no shield left, it costs a life). The Great Image's iron stomp sends the same wave. Then the rock takes a chip and "SHELTERED" appears. Shoot, then duck behind a rock.
 - **Falling powerups and coins** burn up, unless a rock shelters them.
 
 The wave only counts as cleared after every blast has passed. The first Brimstone wave of each run shows a red warning hint.
@@ -208,12 +208,14 @@ Seven bosses end the chapters in this order; after wave 35 the list repeats, str
 | Wave | Boss | Can be hurt | Phases |
 |---|---|---|---|
 | 5 | **Goliath** (1 Sam 17) | body, not his shield | I spear throws, dart fans, summoned shades · II *A spear like a weaver's beam*: faster spear, double fans · III *The shield bearer*: a bearer walks in front of him and blocks shots |
-| 10 | **Apollyon** (Rev 9) | body and head; the tail blocks | I locust swarms, scorpion-tail stings · II *The smoke of the pit*: telegraphed dive-bombs straight down · III *Abaddon*: bigger swarms, five-barb stings |
+| 10 | **Apollyon** (Rev 9) | body and head; the tail blocks | I locust swarms, scorpion-tail stings · II *The smoke of the pit*: telegraphed dive-bombs straight down; the impact sends a **blast wave** · III *Abaddon*: bigger swarms, five-barb stings, more dives |
 | 15 | **Pharaoh's Chariots** (Ex 14) | the archer's box; the horses block | I charges across, arrow volleys, spears · II *The wheels come off*: wheels roll down and bounce off the walls (only the orb and the beam stop them) · III *The waters return*: curtains of water with one gap, announced by a shimmer |
 | 20 | **The Great Image** (Dan 2) | only the lowest part left | I feet of iron and clay: lobbed clay shards · II legs of iron: stomps send a shockwave (hide behind a rock) · III belly of brass: fire fans · IV breast of silver: bolts from both fists · V head of gold: columns of light aimed at the Dove (a rock above you shelters you). Each broken part lowers the statue. |
-| 25 | **The Dragon** (Rev 12) | head; the body blocks | I fire breath, swoops, fire rain · II *The great red dragon*: faster and wider · III *Cast out*: flies lower, double breath |
+| 25 | **The Dragon** (Rev 12) | head; the body blocks | I fire breath, swoops, fire rain · II *The great red dragon*: faster and wider · III *Cast out*: flies lower, double breath, and *great wrath*: the head glows red, then a **blast wave** |
 | 30 | **Leviathan** (Job 41) | a head while it is above the water | Surfaces from whirlpools and dives again; coils of its body drift and block. I fans of fire · II *The deep boils*: the coils spit drops · III *The heads of Leviathan*: two heads |
-| 35 | **The Beast** (Rev 13) | only the marked head (golden aura) | Seven phases, one per head; a severed head is gone and the others fire faster. From phase IV, rings of slow fire from the body. |
+| 35 | **The Beast** (Rev 13) | only the marked head (golden aura) | Seven phases, one per head; a severed head is gone and the others fire faster. From phase IV, rings of slow fire from the body; with two heads left, the body glows red and roars out a **blast wave** every 6–7 s. |
+
+**Blast waves** (Apollyon's dive, the Great Image's iron stomp, the Dragon's wrath, the Beast's last heads) are the Brimstone ring: they tear away **all** shield charges at once unless a Rock of Refuge stands between the Dove and the blast. Each is announced (aim line, rising statue, red glow). A phase break or the boss's defeat calls off any wave still rolling.
 
 Boss health: base × (1 + 0.5 × cycle). Intro and fallen verses are in `src/game/core/i18n.ts` (KJV / Luther 1912).
 
