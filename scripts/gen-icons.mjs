@@ -16,13 +16,12 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'src/pwa/icons');
-mkdirSync(OUT, { recursive: true });
 
 const WING =
   'M3 -4 C9 -8 16 -12 23 -9 L20.5 -4.5 L21.5 -3 L17 -1 L17.5 1 L12.5 1.5 L12.5 3 C9 8 6 7 3 6 Z';
 
 /** @param {{ half: number; rounded: boolean }} o  half = half the viewBox size (bigger = smaller Dove) */
-function svg({ half, rounded }) {
+export function svg({ half, rounded }) {
   const s = half * 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-half} ${-half} ${s} ${s}">
   <defs>
@@ -78,16 +77,19 @@ function svg({ half, rounded }) {
 </svg>`;
 }
 
-function png(name, size, svgText) {
-  const r = new Resvg(svgText, { fitTo: { mode: 'width', value: size }, background: 'rgba(0,0,0,0)' });
-  writeFileSync(path.join(OUT, name), r.render().asPng());
-  console.log(`✓ ${path.relative(ROOT, path.join(OUT, name))}  ${size}×${size}`);
-}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  mkdirSync(OUT, { recursive: true });
+  function png(name, size, svgText) {
+    const r = new Resvg(svgText, { fitTo: { mode: 'width', value: size }, background: 'rgba(0,0,0,0)' });
+    writeFileSync(path.join(OUT, name), r.render().asPng());
+    console.log(`✓ ${path.relative(ROOT, path.join(OUT, name))}  ${size}×${size}`);
+  }
 
-const tile = svg({ half: 30, rounded: true });
-png('icon-192.png', 192, tile);
-png('icon-512.png', 512, tile);
-png('icon-maskable-512.png', 512, svg({ half: 38, rounded: false }));
-png('apple-touch-icon.png', 180, svg({ half: 32, rounded: false }));
-writeFileSync(path.join(OUT, 'favicon.svg'), tile);
-console.log(`✓ ${path.relative(ROOT, path.join(OUT, 'favicon.svg'))}`);
+  const tile = svg({ half: 30, rounded: true });
+  png('icon-192.png', 192, tile);
+  png('icon-512.png', 512, tile);
+  png('icon-maskable-512.png', 512, svg({ half: 38, rounded: false }));
+  png('apple-touch-icon.png', 180, svg({ half: 32, rounded: false }));
+  writeFileSync(path.join(OUT, 'favicon.svg'), tile);
+  console.log(`✓ ${path.relative(ROOT, path.join(OUT, 'favicon.svg'))}`);
+}

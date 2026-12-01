@@ -42,6 +42,7 @@ npm run dev      # dev server with live reload → http://localhost:5173
 npm run build    # → dist/faith-invaders.html, native/gameHtml.ts and the PWA in dist/web/
                  # local PWA test (after a build):  http://localhost:5173/pwa/
 npm run typecheck
+npm run store    # App Store / Google Play screenshots, graphics and texts → store/ (see store/README.md)
 ```
 
 Desktop keys for testing: **← →** / **A D** to move, **Space** to fire (hold to charge), **P / Esc** to pause.
@@ -180,6 +181,8 @@ scripts/build.mjs      esbuild → single inlined HTML, PWA build, dev server
 scripts/deploy.sh      SFTP deploy of dist/web (+ scripts/lib/sftp.sh, deploy/htaccess)
 scripts/clean.sh       removes build output (and with --all node_modules)
 scripts/gen-icons.mjs  renders the PWA icons
+scripts/store-assets.mjs  store screenshots, icons, feature graphic and listing texts (headless Chromium)
+store/                 generated store assets + texts.json (the listing copy) and an upload checklist
 example/               Expo example app
 docs/                  DESIGN.md, REACT_NATIVE.md
 ```

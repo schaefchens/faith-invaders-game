@@ -21,6 +21,8 @@ const r = (...p) => path.join(root, ...p);
 const args = new Set(process.argv.slice(2));
 const watch = args.has('--watch');
 const serve = args.has('--serve');
+// --debug-html: one dev build with the window.__fi debug handle, for scripted screenshots (scripts/store-assets.mjs)
+const debugHtml = args.has('--debug-html');
 const pkg = JSON.parse(fs.readFileSync(r('package.json'), 'utf8'));
 
 const TARGETS = ['es2019', 'safari15', 'chrome80'];
@@ -121,7 +123,13 @@ function kb(n) {
   return `${(n / 1024).toFixed(1)} kB`;
 }
 
-if (!watch) {
+if (debugHtml) {
+  const res = await esbuild.build({ ...buildOptions(true), sourcemap: false });
+  const html = await assemble(res.outputFiles[0].text, { dev: true });
+  fs.mkdirSync(r('dist'), { recursive: true });
+  fs.writeFileSync(r('dist/faith-invaders.debug.html'), html);
+  console.log(`✓ dist/faith-invaders.debug.html  ${kb(Buffer.byteLength(html))}`);
+} else if (!watch) {
   const res = await esbuild.build(buildOptions(false));
   const html = await assemble(res.outputFiles[0].text, { dev: false });
   fs.mkdirSync(r('dist'), { recursive: true });
