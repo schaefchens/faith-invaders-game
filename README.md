@@ -1,0 +1,200 @@
+# Faith Invaders
+
+> *“Let us cast off the works of darkness, and let us put on the armour of light.”* — Romans 13:12
+
+An embeddable, faith-themed arcade shooter in the spirit of Space Invaders, built for **React Native apps**. It runs in a WebView and also works on the web. You fly the Dove and redeem formations of shadows with light. Collect Talents and spend them in the Armory on the Armor of God.
+
+- **One self-contained HTML file** (~190 kB): canvas rendering and procedurally drawn art. Sound effects and music are synthesised with WebAudio, so there are no asset files.
+- **Two thumb joysticks**:
+  - Left stick: analog movement. Acceleration follows how far you push.
+  - Right stick: tap to shoot, hold to charge a power shot.
+- **Haptics** through the React Native bridge: expo-haptics, react-native-haptic-feedback, or RN `Vibration`. In browsers it uses `navigator.vibrate`.
+- **Two modes**:
+  - Standard (default): pickups from the sky last until the end of the wave; permanent progress comes from the Armory, the Golden Calf and the quiz.
+  - Arcade (`?mode=arcade`): classic rules, pickups persist.
+- **Brimstone** enemies burst into a ring of fire when shot: take cover behind a rock.
+- **Overcharge**: hold the charge too long and the ship explodes. The ship shakes and the phone vibrates about 1 s before.
+- **Scroll of Wisdom**: shoot the scroll that flies past once per wave to get a Bible quiz after the wave. A right answer gives a free permanent upgrade; a wrong one means no shield next wave.
+- **Installable PWA** that works offline. `npm run deploy` publishes it.
+- **Rocks of Refuge**: classic destructible bunkers to hide behind. They block fiery darts, and your own shots carve through them.
+- **Progression**: Talents (money) are kept between runs. They buy seven upgrades and four weapons, so players can choose to be tanky, speedy or damage-focused.
+- **Content**:
+  - 4 enemy types and the Golden Calf "mystery ship".
+  - 2 bosses: Goliath and the Dragon.
+  - 8 kinds of falling pickups.
+  - Scripture verses between waves.
+- **Chapters**: after every boss a new chapter begins with its own sky, background effects and music:
+  - Night of Bethlehem
+  - The Wilderness
+  - The Red Sea
+  - Mount Sinai
+  - New Jerusalem
+- **English (KJV) and German (Luther 1912)**.
+- Works in portrait and landscape, respects safe areas, and pauses automatically when the app goes to the background.
+
+## Quick start
+
+```sh
+npm install
+npm run dev      # dev server with live reload → http://localhost:5173
+                 # phone-sized preview:          http://localhost:5173/phone?w=390&h=844
+                 # landscape / German:           http://localhost:5173/phone?w=844&h=390&lang=de
+npm run build    # → dist/faith-invaders.html, native/gameHtml.ts and the PWA in dist/web/
+                 # local PWA test (after a build):  http://localhost:5173/pwa/
+npm run typecheck
+```
+
+Desktop keys for testing: **← →** / **A D** to move, **Space** to fire (hold to charge), **P / Esc** to pause.
+
+## Embedding
+
+### React Native (Expo or bare)
+
+```tsx
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Haptics from 'expo-haptics';
+import { FaithInvaders, createExpoHaptics } from 'faith-invaders';
+
+<FaithInvaders
+  style={{ flex: 1 }}
+  storage={AsyncStorage}                 // progress (talents, upgrades, best score)
+  onHaptic={createExpoHaptics(Haptics)}  // optional; the default uses RN Vibration
+  safeAreaInsets={insets}
+  onExit={() => navigation.goBack()}     // shows an "Exit" button in the menus
+  onGameOver={({ score, wave }) => {}}
+  autoStart                              // optional: skip the title screen, start playing immediately
+  mode="arcade"                          // optional: classic rules; default "standard"
+/>
+```
+
+Peer dependencies are `react`, `react-native` and `react-native-webview`. Full guide (props, ref API, haptics recipes, troubleshooting): **[docs/REACT_NATIVE.md](docs/REACT_NATIVE.md)**. A runnable Expo app is in **[example/](example)**: `cd example && npm install && npx expo start`.
+
+### Web
+
+Host `dist/faith-invaders.html` anywhere, or put it in an iframe:
+
+```html
+<!-- ?lang=de|en  ·  ?autostart=1 skips the title screen and starts playing immediately
+     ?mode=arcade  classic rules (pickups persist across waves)
+     ?install=1 (on the deployed PWA) opens the "Install the game" card -->
+<iframe src="faith-invaders.html?lang=de&autostart=1" style="width:100%;height:100%;border:0" allow="autoplay"></iframe>
+<script>
+  // game → page: { source: 'faith-invaders', type: 'gameOver', score, … }
+  addEventListener('message', (e) => e.data?.source === 'faith-invaders' && console.log(e.data));
+  // page → game
+  frame.contentWindow.postMessage({ target: 'faith-invaders', type: 'pause' }, '*');
+</script>
+```
+
+On the web, progress is saved in `localStorage`.
+
+**Reset:** players can wipe progress from the title screen (**Reset progress**, with confirmation). Host apps can trigger it with `ref.resetProgress()` (React Native) or `postMessage({ target: 'faith-invaders', type: 'resetProgress' }, '*')` (web).
+
+### Installable web app (PWA) and deploy
+
+`npm run build` also writes **`dist/web/`**, the game as an installable Progressive Web App:
+- `index.html` with the manifest link, iOS meta tags and service-worker registration.
+- `manifest.webmanifest`.
+- `sw.js`, which caches the whole game for offline play. Its cache name changes with every build.
+
+**Updates:** a fresh start always loads the newest deploy (the page is fetched network-first).
+- An already-open game checks for a new version when it comes back to the foreground and every 30 minutes. Each check is one small request for `sw.js`, at most once every 10 minutes.
+- When a new version is found, the game reloads into it right away if you're on the title screen; your save is stored first.
+- During a run it never interrupts. The pause and game-over screens show **✨ New version available: tap to update**, and returning to the title screen applies it.
+- The title screen shows the running build (`v0.1.0 · 2026-12-01 15:30 UTC`). The code is in `src/game/core/pwaUpdate.ts`.
+- Icons from `src/pwa/icons/`. To change the artwork, edit `scripts/gen-icons.mjs` and run `npm run icons`.
+
+**Install link:** `https://your-site/?install=1` opens an **Install the game** card. Use it for QR codes and newsletter links.
+- In Chrome, Edge and Android, the card shows **Install now**, which opens the browser's install dialog.
+- On iPhone, iPad, Firefox and desktop Safari, which have no install API, it shows short step-by-step instructions.
+- The parameter is removed from the address bar and remembered for the browser session.
+- It does nothing when the game is already running as the installed app.
+- The code is in `src/game/core/pwaInstall.ts`, following the same approach as `bible-quiz-game`.
+
+Deploy to your web space over SFTP. Credentials live in **`.env`** (gitignored); see `.env.example` for `SITE_BASE_URL`, `SFTP_HOST`, `SFTP_PORT`, `SFTP_USER`, `SFTP_PASSWORD` and `SFTP_REMOTE_ROOT`.
+
+```sh
+brew install sshpass      # once
+npm run deploy:dry        # build and show what would be uploaded
+npm run deploy            # build, upload (icons → page → sw.js last), then verify over HTTP
+npm run deploy:verify     # only the HTTP checks
+bash scripts/deploy.sh --verify-only --url http://…   # check over plain http, e.g. while the TLS certificate is pending
+```
+
+The server config (`.htaccess`: no caching for the app shell, gzip, manifest MIME type, dotfiles denied) is a template in `deploy/htaccess` and is uploaded with every deploy.
+
+### Cleaning up
+
+```sh
+npm run clean             # dist/web, the dev build, Expo caches
+npm run clean:all         # also node_modules (root and example/)
+sh scripts/clean.sh -n    # dry run: list what would go, with sizes
+```
+
+The cleanup never removes `.env`, `.deploy/`, the shipped builds (`dist/faith-invaders.html`, `native/gameHtml.ts`) or the icons. It refuses to run while the dev server is running (`--force` overrides).
+
+## The game
+
+| | |
+|---|---|
+| **Light** (energy) | Each shot costs Light, and Light regenerates over time. More Light allows longer rapid fire. |
+| **Consecutive shots** | You start with 1 and a 0.84 s reload. Trumpets of Jericho raise it to 7 and reload faster. Tongues of Fire adds +2 for a while. |
+| **Charge shot** | Hold fire. Its power scales with your consecutive shots (and damage), and it consumes Light. |
+| **Lives** | You start with 1 life and 1 shield, so you survive one hit and the next ends the game. Breastplate upgrades and Grace pickups add lives. |
+| **Shield** | Absorbs one fiery dart per charge and refills every wave. A subtle bubble around the Dove shows the charges left; a faint red ring means no shield. |
+| **Agility** | Top speed and acceleration. Raised by Sandals of Peace, and temporarily by Eagle Wings. |
+| **Talents** | Collected from coins, the Golden Calf, bosses and wave clears. They are kept after Game Over. |
+
+**Weapons**:
+- Light Bolts (missiles). Charged: a piercing Glory Orb.
+- Ray of Glory (laser). Charged: a sweeping beam.
+- Dove Seekers (homing). Charged: a flock.
+- Sower's Seeds (spread). Charged: a harvest burst.
+
+Weapons can be bought in the Armory. Weapon capsules that fall during play let you try them for one life.
+
+**Pickups** fall from the top every 14–22 s ("manna from heaven"). Golden "blessed" enemies, the Golden Calf and bosses drop them too. Catch them before they leave the screen, and don't shoot them: your own shots destroy falling powerups and Talent coins.
+
+Some enemies carry a **dark ward**, a violet ring that absorbs hits and regenerates 2.2 s after the last hit. Focus your fire on one enemy, or use a charged shot to break it.
+
+Every 5th wave is a boss: **Goliath** (spear throws, dart fans, summons) and **the Dragon** (segmented body, fire breath, swoops, fire rain). Every boss ends a **chapter**. The next one changes the sky colours, the background effects (sand, bubbles, storm, light rays) and the music, and it opens with its own verse. See the chapter table in `docs/DESIGN.md`.
+
+Full mechanics, numbers and the audio API are in **[docs/DESIGN.md](docs/DESIGN.md)**.
+
+## Project layout
+
+```
+src/game/
+  main.ts              boot, main loop, host messages
+  game.ts              game state machine, combat events, scoring
+  core/                bridge (RN/web messaging + haptics), save, balance, i18n, input, layout
+  world/               player, shots & weapons, enemies & waves, bosses, pickups, bunkers (Rocks of Refuge)
+  render/              procedural sprites, background, HUD + joysticks, particles
+  ui/overlay.ts        DOM menus: title, armory, pause, wave tally, game over
+  audio/               WebAudio engine, 40 synthesised SFX, music sequencer (4 tracks)
+  index.html, styles.css
+src/pwa/               PWA manifest, service worker template, generated icons
+native/                React Native component (TypeScript source, compiled by Metro)
+  gameHtml.ts          GENERATED: the built game as a string (run `npm run build`)
+scripts/build.mjs      esbuild → single inlined HTML, PWA build, dev server
+scripts/deploy.sh      SFTP deploy of dist/web (+ scripts/lib/sftp.sh, deploy/htaccess)
+scripts/clean.sh       removes build output (and with --all node_modules)
+scripts/gen-icons.mjs  renders the PWA icons
+example/               Expo example app
+docs/                  DESIGN.md, REACT_NATIVE.md
+```
+
+**Tuning**:
+- Balance (costs, stats, buff durations): `src/game/core/balance.ts`
+- Waves and enemies: `src/game/world/enemies.ts`
+- Texts and verses: `src/game/core/i18n.ts`
+
+After changing anything in `src/`, run `npm run build` so `native/gameHtml.ts` is regenerated.
+
+## Credits & licences
+
+- Code: [Apache License 2.0](LICENSE).
+
+- Scripture: King James Version and Luther 1912, both public domain.
+- Title music: an arrangement of *Amazing Grace* (New Britain, public domain). All other tracks, including the five chapter themes, are original.
+- Font: [Cinzel](https://fonts.google.com/specimen/Cinzel) by Natanael Gama, SIL Open Font License 1.1. It is embedded in the HTML.

@@ -1,0 +1,1240 @@
+import type { GameSettings, UpgradeId, WeaponId } from '../../native/protocol';
+import { AudioEngine } from './audio';
+import { config, haptic, send, setHapticsEnabled } from './core/bridge';
+import { LASER_CAPSULE_TIME, UPGRADES, WAVE_LONG, WORLD_W, computeStats, type ShipStats } from './core/balance';
+import { T } from './core/i18n';
+import type { Input } from './core/input';
+import type { Layout } from './core/layout';
+import { chance, clamp, pick, rand, randInt } from './core/math';
+import type { SaveStore } from './core/save';
+import { STAGES, roman, stageFor } from './core/stages';
+import { pickQuestion, type QuizRound } from './core/quiz';
+import { Scroll } from './world/scroll';
+import { Shockwave } from './world/shockwave';
+import type { MusicTrack } from './audio';
+import type { Verse } from './core/types';
+import { Background } from './render/background';
+import { Floaters, Particles, Rings, Souls } from './render/fx';
+import { drawControls, drawHud, drawPlayOverlay } from './render/hud';
+import { S, buildSprites, pickupColor } from './render/sprites';
+import type { Overlay } from './ui/overlay';
+import { createBoss, type Boss } from './world/boss';
+import {
+  Calf,
+  Formation,
+  buildWaveEnemies,
+  drawEnemies,
+  updateEnemies,
+  waveSpec,
+  type Enemy,
+  type WaveSpec,
+} from './world/enemies';
+import { drawPickups, randomGift, spawnPickup, updatePickups, weaponOf, type Pickup } from './world/pickups';
+import { Bunkers } from './world/bunkers';
+import { Player } from './world/player';
+import {
+  drawDarts,
+  drawShots,
+  updateBeam,
+  updateBeamFx,
+  updateDarts,
+  updateShots,
+  type BeamFx,
+  type Dart,
+  type Shot,
+} from './world/shots';
+
+export type Scene = 'title' | 'play';
+export type Phase = 'intro' | 'combat' | 'cleared' | 'quiz' | 'tally' | 'dying' | 'over';
+
+export interface WaveStats {
+  shots: number;
+  hits: number;
+  redeemed: number;
+  damaged: boolean;
+  talents: number;
+  /** Permanent upgrades won this wave (Golden Calf). */
+  blessings: string[];
+}
+
+export interface Banner {
+  title: string;
+  sub?: string;
+  verse?: Verse;
+  hint?: string;
+  color: string;
+  t: number;
+  dur: number;
+  /** Show the hint as a red warning. */
+  warn?: boolean;
+}
+
+export interface TallyData {
+  wave: number;
+  redeemed: number;
+  accuracy: number;
+  waveBonus: number;
+  accuracyBonus: number;
+  perfectBonus: number;
+  talents: number;
+  boss: boolean;
+  /** Result of the Scroll of Wisdom quiz, if one was taken this wave. */
+  quiz?: { correct: boolean; text: string };
+  /** Permanent upgrades from the Golden Calf this wave. */
+  blessings: string[];
+}
+
+const COIN_CHANCE: Record<Enemy['type'], number> = { shade: 0.05, locust: 0.07, serpent: 0.12, idol: 0.45, brimstone: 0.1 };
+
+export class Game {
+  L!: Layout;
+  ui!: Overlay;
+  readonly ctx: CanvasRenderingContext2D;
+  readonly bg = new Background();
+  readonly parts = new Particles();
+  readonly floats = new Floaters();
+  readonly rings = new Rings();
+  readonly souls = new Souls();
+
+  scene: Scene = 'title';
+  phase: Phase = 'intro';
+  paused = false;
+  t = 0;
+  phaseT = 0;
+
+  wave = 0;
+  score = 0;
+  combo = 0;
+  mult = 1;
+  runTalents = 0;
+  runRedeemed = 0;
+  firedCount = 0;
+  spec: WaveSpec = waveSpec(1);
+  stats: ShipStats;
+
+  /** Arcade: classic rules — pickups persist across waves. Standard: they last until the wave ends. */
+  readonly arcade = config.mode === 'arcade';
+  readonly formation = new Formation();
+  readonly bunkers = new Bunkers();
+  readonly player: Player;
+  enemies: Enemy[] = [];
+  calf: Calf | null = null;
+  /** Scroll of Wisdom: appears once per wave; shooting it earns a quiz at the end of the wave. */
+  scroll: Scroll | null = null;
+  private scrollT = 8;
+  private scrollSpawned = false;
+  scrollCaught = false;
+  quiz: QuizRound | null = null;
+  private quizAsked = new Set<number>();
+  /** Wrong answer: the next wave is played without any shield. */
+  private curseNext = false;
+  noShieldWave = false;
+  boss: Boss | null = null;
+  shots: Shot[] = [];
+  darts: Dart[] = [];
+  pickups: Pickup[] = [];
+  beamFx: BeamFx[] = [];
+  /** Brimstone blasts sweeping the screen. */
+  shockwaves: Shockwave[] = [];
+  beamTop = 0;
+
+  enemyFireT = 2;
+  diveT = 4;
+  calfT = 20;
+  mannaT = 16;
+  private noLightT = 0;
+  private verseIdx = Math.floor(Math.random() * 15);
+
+  ws: WaveStats = { shots: 0, hits: 0, redeemed: 0, damaged: false, talents: 0, blessings: [] };
+  banner: Banner | null = null;
+  tally: TallyData | null = null;
+  tutorial = { active: false, moved: 0 };
+  private wardHintShown = false;
+  private brimHintShown = false;
+
+  private shakeMag = 0;
+  flash = 0;
+  flashColor = '255,255,255';
+  private hitstop = 0;
+  private spriteKey = '';
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    readonly save: SaveStore,
+    readonly audio: AudioEngine,
+    readonly input: Input,
+  ) {
+    this.ctx = canvas.getContext('2d', { alpha: false })!;
+    this.stats = computeStats(save.data.upgrades);
+    this.player = new Player(this.stats);
+  }
+
+  // -------------------------------------------------------------------------
+  // getters
+  // -------------------------------------------------------------------------
+
+  get worldH(): number {
+    return this.L.worldH;
+  }
+
+  get playerVulnerable(): boolean {
+    return this.player.invuln <= 0 && (this.phase === 'combat' || this.phase === 'intro');
+  }
+
+  get controlsActive(): boolean {
+    return this.scene === 'play' && !this.paused && (this.phase === 'intro' || this.phase === 'combat' || this.phase === 'cleared');
+  }
+
+  // -------------------------------------------------------------------------
+  // layout
+  // -------------------------------------------------------------------------
+
+  resize(L: Layout): void {
+    const prevH = this.L ? this.L.worldH : L.worldH;
+    this.L = L;
+    this.canvas.width = Math.round(L.cw * L.dpr);
+    this.canvas.height = Math.round(L.ch * L.dpr);
+    this.canvas.style.width = `${L.cw}px`;
+    this.canvas.style.height = `${L.ch}px`;
+    const k = L.scale * L.dpr;
+    const key = k.toFixed(3);
+    if (key !== this.spriteKey) {
+      this.spriteKey = key;
+      buildSprites(k);
+      this.bunkers.setScale(k);
+    }
+    // keep the Dove (and the rocks above it) on their line when the screen changes
+    this.player.y = L.worldH - 36;
+    this.bunkers.relayout(this.player.y);
+    if (prevH !== L.worldH) {
+      for (const k2 of this.pickups) k2.y = (k2.y / prevH) * L.worldH;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // run flow
+  // -------------------------------------------------------------------------
+
+  applySettings(s: Partial<GameSettings>, persist = true): void {
+    this.save.applySettings(s, persist);
+    const st = this.save.data.settings;
+    this.audio.setSfxEnabled(st.sound);
+    this.audio.setMusicEnabled(st.music);
+    setHapticsEnabled(st.haptics);
+  }
+
+  refreshStats(): void {
+    this.stats = computeStats(this.save.data.upgrades);
+    this.player.stats = this.stats;
+  }
+
+  startRun(): void {
+    this.scene = 'play';
+    this.paused = false;
+    this.wave = 0;
+    this.score = 0;
+    this.combo = 0;
+    this.mult = 1;
+    this.runTalents = 0;
+    this.runRedeemed = 0;
+    this.firedCount = 0;
+    this.refreshStats();
+    this.player.resetForRun(this.stats, this.save.data.weapons.equipped, this.worldH);
+    this.tutorial = { active: !this.save.data.tutorialDone, moved: 0 };
+    this.wardHintShown = false;
+    this.brimHintShown = false;
+    this.curseNext = false;
+    this.noShieldWave = false;
+    this.quizAsked.clear();
+    this.save.data.stats.gamesPlayed++;
+    this.save.markDirty();
+    this.input.reset();
+    send({ type: 'gameStart' });
+    this.nextWave();
+  }
+
+  nextWave(): void {
+    this.wave++;
+    this.spec = waveSpec(this.wave);
+    this.refreshStats();
+    this.clearField();
+    if (!this.arcade && this.wave > 1) {
+      // standard mode: whatever fell from the sky lasted for its wave only
+      const p = this.player;
+      p.buffs = { wings: 0, fire: 0, loaves: 0, manna: 0 };
+      p.weapon = p.equipped;
+      p.weaponT = 0;
+      p.weaponMax = 0;
+      p.lives = Math.min(p.lives, this.stats.lives); // Grace lives were for that wave
+    }
+    this.player.resetForWave(this.stats);
+    // a wrong quiz answer breaks the shield for this whole wave
+    this.noShieldWave = this.curseNext;
+    this.curseNext = false;
+    if (this.noShieldWave) this.player.shield = 0;
+    this.scroll = null;
+    this.scrollSpawned = false;
+    this.scrollCaught = false;
+    this.quiz = null;
+    this.scrollT = rand(4, 13);
+    this.player.visible = true;
+    this.player.y = this.worldH - 36;
+    this.bunkers.build(this.player.y); // fresh Rocks of Refuge every wave
+    this.ws = { shots: 0, hits: 0, redeemed: 0, damaged: false, talents: 0, blessings: [] };
+    this.enemyFireT = 2.2;
+    this.diveT = this.spec.diveEvery + 1.5;
+    this.calfT = rand(16, 24);
+    this.mannaT = rand(10, 16);
+    this.phase = 'intro';
+    this.phaseT = 0;
+    // chapters: every boss ends one; the next wave opens a new sky, ambience and music
+    const stage = stageFor(this.wave);
+    this.bg.setTheme(stage.theme);
+    this.bg.dawn = stage.progress;
+    if (this.spec.boss) {
+      this.enemies = [];
+      this.boss = createBoss(this.spec.boss, 1 + 0.5 * this.spec.cycle, this.worldH);
+      const b = T.bosses[this.spec.boss];
+      this.setBanner(b.name, {
+        sub: T.wave(this.wave),
+        verse: b.intro,
+        color: '#ff8a6a',
+        dur: this.noShieldWave ? 4.6 : 3.6,
+        hint: this.noShieldWave ? T.noShieldWave : undefined,
+        warn: this.noShieldWave,
+      });
+      this.audio.playMusic('boss');
+      this.audio.play('bossAppear');
+      this.bg.boss = 1;
+      haptic('heavy');
+    } else {
+      this.boss = null;
+      this.enemies = buildWaveEnemies(this, this.spec);
+      // one hint per banner, most important first
+      let hint: string | undefined;
+      let warn = false;
+      if (this.noShieldWave) {
+        hint = T.noShieldWave;
+        warn = true;
+      } else if (!this.brimHintShown && this.enemies.some((e) => e.type === 'brimstone')) {
+        hint = T.brimstoneHint;
+        warn = true;
+        this.brimHintShown = true;
+      } else if (!this.wardHintShown && this.enemies.some((e) => e.wardMax > 0)) {
+        hint = T.wardHint;
+        this.wardHintShown = true;
+      }
+      if (stage.first) {
+        // a new chapter opens with its name and verse
+        const st = T.stages[stage.theme.id];
+        this.setBanner(st.name.toUpperCase(), {
+          sub: `${T.chapter(roman(stage.chapter))} · ${T.wave(this.wave)}`,
+          verse: st.verse,
+          hint,
+          warn,
+          color: stage.theme.accent,
+          dur: hint ? 5 : 4.2,
+        });
+      } else {
+        const verse = T.verses[this.verseIdx++ % T.verses.length];
+        this.setBanner(T.wave(this.wave), { verse, hint, warn, color: stage.theme.accent, dur: hint ? 4.2 : 3.2 });
+      }
+      this.audio.playMusic(stage.theme.music);
+      this.audio.setIntensity(Math.min(0.3, 0.1 + this.wave * 0.03));
+      this.audio.play('waveStart');
+      this.bg.boss = 0;
+    }
+    this.bg.speed = 4;
+    send({ type: 'waveStart', wave: this.wave });
+    this.ui.showHud(true);
+  }
+
+  private clearField(): void {
+    this.shots.length = 0;
+    this.darts.length = 0;
+    this.pickups.length = 0;
+    this.beamFx.length = 0;
+    this.calf = null;
+    this.scroll = null;
+    this.shockwaves = [];
+    this.parts.clear();
+    this.floats.clear();
+    this.rings.clear();
+    this.souls.clear();
+    this.audio.beamStop();
+    this.audio.chargeStop();
+  }
+
+  private checkCleared(): void {
+    if (this.phase !== 'combat') return;
+    if (this.boss) return; // boss waves end in onBossGone
+    if (this.shockwaves.length) return; // a Brimstone blast must pass first
+    for (const e of this.enemies) if (e.alive) return;
+    this.waveCleared();
+  }
+
+  private waveCleared(): void {
+    this.phase = 'cleared';
+    this.phaseT = 0;
+    const acc = this.ws.shots > 0 ? clamp(this.ws.hits / this.ws.shots, 0, 1) : 1;
+    const waveBonus = this.wave * 100;
+    const accuracyBonus = Math.round(acc * this.wave * 60);
+    const perfectBonus = this.ws.damaged ? 0 : Math.round((waveBonus + accuracyBonus) * 0.5);
+    this.score += waveBonus + accuracyBonus + perfectBonus;
+    const clearTalents = 2 + this.wave;
+    this.addTalents(clearTalents);
+    this.tally = {
+      wave: this.wave,
+      redeemed: this.ws.redeemed,
+      accuracy: acc,
+      waveBonus,
+      accuracyBonus,
+      perfectBonus,
+      talents: this.ws.talents,
+      boss: !!this.spec.boss,
+      blessings: this.ws.blessings.slice(),
+    };
+    for (const k of this.pickups) k.vacuum = true;
+    for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
+    this.player.beam = null;
+    this.audio.beamStop();
+    this.audio.play('waveClear');
+    this.audio.setIntensity(0.2);
+    haptic('success');
+    if (!this.spec.boss) {
+      this.setBanner(T.waveCleared, { sub: this.ws.damaged ? undefined : T.perfect, color: '#ffe3a3', dur: 2.4 });
+    }
+    if (this.tutorial.active) {
+      this.tutorial.active = false;
+      this.save.data.tutorialDone = true;
+    }
+    if (this.wave > this.save.data.bestWave) this.save.data.bestWave = this.wave;
+    this.save.commit();
+    send({ type: 'waveClear', wave: this.wave, score: this.score });
+  }
+
+  private toTally(): void {
+    this.input.enabled = false;
+    this.input.reset();
+    this.player.cancelCharge();
+    this.audio.chargeStop();
+    // coins vacuumed up after the clear count too
+    this.tally!.talents = this.ws.talents;
+    this.save.commitIfDirty();
+    if (this.scrollCaught && !this.quiz) {
+      // Scroll of Wisdom: a quiz before the tally
+      this.phase = 'quiz';
+      this.quiz = pickQuestion(T.locale, this.quizAsked);
+      this.audio.play('uiOpen');
+      this.ui.showQuiz(this.quiz);
+      return;
+    }
+    this.phase = 'tally';
+    this.ui.showTally(this.tally!);
+  }
+
+  /** The player picked an answer. Returns what happened so the quiz card can show it. */
+  answerQuiz(choice: number): { correct: boolean; upgrade?: UpgradeId; talents?: number } {
+    const q = this.quiz;
+    if (!q || this.phase !== 'quiz') return { correct: false };
+    const correct = choice === q.correct;
+    send({ type: 'quizAnswered', correct, question: q.question, timedOut: choice < 0 });
+    let result: { correct: boolean; upgrade?: UpgradeId; talents?: number };
+    if (correct) {
+      const open = UPGRADES.filter((u) => (this.save.data.upgrades[u.id] ?? 0) < u.max);
+      if (open.length) {
+        const u = pick(open);
+        this.grantUpgrade(u.id);
+        result = { correct, upgrade: u.id };
+        this.tally!.quiz = { correct, text: T.quizRewardShort(T.upgrades[u.id].name) };
+      } else {
+        this.addTalents(50);
+        this.tally!.talents += 50;
+        this.save.commit();
+        result = { correct, talents: 50 };
+        this.tally!.quiz = { correct, text: `+50 ${T.talents}` };
+      }
+      this.audio.play('lifeUp');
+      haptic('success');
+    } else {
+      this.curseNext = true;
+      result = { correct };
+      this.tally!.quiz = { correct, text: T.quizPenaltyShort };
+      this.audio.play('shieldBreak');
+      this.audio.play('uiDeny', { volume: 0.6 });
+      haptic('error');
+    }
+    return result;
+  }
+
+  afterQuiz(): void {
+    if (this.phase !== 'quiz') return;
+    this.phase = 'tally';
+    this.ui.showTally(this.tally!);
+  }
+
+  /** A free level of an Armory upgrade (quiz reward). */
+  grantUpgrade(id: UpgradeId): void {
+    const d = this.save.data;
+    const def = UPGRADES.find((u) => u.id === id);
+    if (!def) return;
+    const lvl = d.upgrades[id] ?? 0;
+    if (lvl >= def.max) return;
+    d.upgrades[id] = lvl + 1;
+    this.save.commit();
+    this.refreshStats();
+    if (id === 'armor') this.player.lives += 1;
+  }
+
+  /** Standard mode: the fallen Golden Calf yields a permanent Armory upgrade. */
+  private calfBlessing(x: number, y: number): void {
+    const open = UPGRADES.filter((u) => (this.save.data.upgrades[u.id] ?? 0) < u.max);
+    let text: string;
+    if (open.length) {
+      const u = pick(open);
+      this.grantUpgrade(u.id);
+      text = T.quizRewardShort(T.upgrades[u.id].name);
+    } else {
+      this.addTalents(50);
+      this.save.commit();
+      text = `+50 ${T.talents}`;
+    }
+    this.ws.blessings.push(text);
+    this.floats.add(x, y + 26, `${T.calfBlessing} ${text}`, '#ffe08a', 12, 2.4);
+    this.audio.play('lifeUp');
+    haptic('success');
+  }
+
+  /** A picked-up weapon ran out (the laser capsule): back to the equipped weapon. */
+  capsuleExpired(): void {
+    const p = this.player;
+    const name = T.weapons[p.weapon].name;
+    p.weapon = p.equipped;
+    p.weaponT = 0;
+    p.weaponMax = 0;
+    this.floats.add(p.x, p.y - 38, T.capsuleFaded(name), '#bfefff', 10, 1.3);
+    this.audio.play('pickupMiss');
+  }
+
+  /** Overcharge warning: shaking, red glow, alarm and vibration say it all — no text. */
+  overchargeWarning(): void {
+    this.audio.play('invade', { volume: 0.7 });
+    haptic('error');
+  }
+
+  /** Held the charge too long: the ship bursts — game over. */
+  overchargeExplode(): void {
+    if (this.phase === 'dying' || this.phase === 'over') return;
+    const p = this.player;
+    this.audio.chargeStop();
+    p.cancelCharge();
+    this.floats.add(p.x, p.y - 40, T.overcharged, '#ff7a6a', 15, 2);
+    this.parts.burst(p.x, p.y - 10, 44, 'orange', { speed: 300, size: 9, life: 1 });
+    this.parts.burst(p.x, p.y - 10, 26, 'red', { speed: 220, size: 8, life: 0.8 });
+    this.audio.play('playerHit');
+    this.audio.play('shieldBreak', { pitch: 0.6 });
+    haptic('error');
+    p.lives = 0;
+    p.shield = 0;
+    this.ws.damaged = true;
+    this.die();
+  }
+
+  /** The Dove's light struck the Scroll of Wisdom. */
+  catchScroll(): void {
+    const sc = this.scroll;
+    if (!sc || !sc.alive) return;
+    sc.alive = false;
+    this.scroll = null;
+    this.scrollCaught = true;
+    this.parts.burst(sc.x, sc.y, 30, 'gold', { speed: 200, size: 7, life: 0.8 });
+    this.parts.burst(sc.x, sc.y, 12, 'white', { speed: 140, size: 6, life: 0.5 });
+    this.rings.add(sc.x, sc.y, 6, 54, 0.5, 'rgba(255,230,160,1)', 3);
+    this.floats.add(sc.x, sc.y - 14, T.scrollCaught, '#ffe6a0', 11, 1.6);
+    this.addScore(150, sc.x, sc.y + 8, false);
+    this.audio.play('calfRedeem');
+    haptic('success');
+  }
+
+  private die(): void {
+    this.phase = 'dying';
+    this.phaseT = 0;
+    const p = this.player;
+    p.visible = false;
+    p.beam = null;
+    this.audio.beamStop();
+    this.audio.chargeStop();
+    this.parts.burst(p.x, p.y, 50, 'white', { speed: 260, size: 8, life: 1 });
+    this.parts.burst(p.x, p.y, 40, 'gold', { speed: 200, size: 9, life: 1.2 });
+    this.rings.add(p.x, p.y, 6, 120, 0.8, 'rgba(255,240,200,1)', 5);
+    this.shakeIt(16);
+    this.flashIt(0.5, '255,255,255');
+  }
+
+  private gameOver(): void {
+    this.phase = 'over';
+    this.input.enabled = false;
+    this.input.reset();
+    const d = this.save.data;
+    const isNew = this.score > d.highScore;
+    if (isNew) d.highScore = this.score;
+    if (this.wave > d.bestWave) d.bestWave = this.wave;
+    d.stats.redeemed += this.runRedeemed;
+    this.save.commit();
+    this.audio.playMusic('none');
+    this.audio.play(isNew ? 'newHighScore' : 'gameOver');
+    haptic('warning');
+    send({
+      type: 'gameOver',
+      score: this.score,
+      wave: this.wave,
+      talentsEarned: this.runTalents,
+      highScore: d.highScore,
+      isNewHighScore: isNew,
+    });
+    this.ui.showGameOver({ score: this.score, wave: this.wave, talents: this.runTalents, best: d.highScore, isNew });
+  }
+
+  toTitle(): void {
+    if (this.scene === 'play' && this.phase !== 'over') {
+      // abandoning a run still banks talents and stats
+      this.save.data.stats.redeemed += this.runRedeemed;
+      this.runRedeemed = 0;
+    }
+    this.scene = 'title';
+    this.paused = false;
+    this.phase = 'intro';
+    this.clearField();
+    this.bunkers.clear();
+    this.enemies = [];
+    this.boss = null;
+    this.banner = null;
+    this.bg.boss = 0;
+    this.bg.dawn = 0;
+    this.bg.setTheme(STAGES[0]);
+    this.input.enabled = false;
+    this.input.reset();
+    this.player.visible = true;
+    this.player.cancelCharge();
+    this.save.commit();
+    this.audio.playMusic('title');
+    this.ui.showTitle();
+  }
+
+  /** Wipe progress (talents, upgrades, weapons, best score) and return to the title screen. */
+  resetProgress(): void {
+    this.toTitle();
+    this.runRedeemed = 0;
+    this.runTalents = 0;
+    this.score = 0;
+    this.wave = 0;
+    this.save.reset();
+    this.refreshStats();
+    this.player.resetForRun(this.stats, this.save.data.weapons.equipped, this.worldH);
+    this.ui.showTitle();
+  }
+
+  pause(): void {
+    if (this.scene !== 'play' || this.paused) return;
+    if (this.phase === 'tally' || this.phase === 'quiz' || this.phase === 'over' || this.phase === 'dying') return;
+    this.paused = true;
+    this.input.enabled = false;
+    this.input.reset();
+    if (this.player.charging) {
+      this.audio.chargeStop();
+      this.player.cancelCharge();
+    }
+    this.audio.beamStop();
+    this.save.commitIfDirty();
+    this.ui.showPause();
+  }
+
+  resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.input.enabled = true;
+    this.input.reset();
+    this.audio.resume();
+    if (this.player.beam) this.audio.beamStart();
+    this.ui.showHud(true);
+  }
+
+  continueAfterTally(): void {
+    if (this.phase !== 'tally') return;
+    this.input.enabled = true;
+    this.nextWave();
+  }
+
+  // -------------------------------------------------------------------------
+  // update
+  // -------------------------------------------------------------------------
+
+  update(rawDt: number): void {
+    this.t += rawDt;
+    this.input.update(rawDt);
+    this.bg.speed += (1 - this.bg.speed) * Math.min(1, rawDt * 1.5);
+    this.bg.update(rawDt);
+    this.flash = Math.max(0, this.flash - rawDt * 2.2);
+    this.shakeMag = Math.max(0, this.shakeMag - rawDt * 40);
+
+    if (this.scene === 'title') {
+      this.updateTitle(rawDt);
+      return;
+    }
+    if (this.paused) return;
+
+    let dt = rawDt;
+    if (this.hitstop > 0) {
+      this.hitstop -= rawDt;
+      dt *= 0.08;
+    }
+    if (this.phase === 'dying') dt *= 0.35;
+    this.phaseT += rawDt;
+    if (this.banner) {
+      this.banner.t += rawDt;
+      if (this.banner.t >= this.banner.dur) this.banner = null;
+    }
+    this.noLightT = Math.max(0, this.noLightT - rawDt);
+
+    const controls = this.controlsActive;
+    this.input.enabled = controls;
+    this.player.update(this, dt, controls);
+    if (this.tutorial.active && Math.abs(this.player.vx) > 30) this.tutorial.moved += dt;
+
+    updateEnemies(this, dt);
+    if (this.calf) {
+      this.calf.update(this, dt);
+      if (!this.calf.alive) this.calf = null;
+    }
+    if (this.scroll) {
+      this.scroll.update(this, dt);
+      if (this.scroll && !this.scroll.alive) this.scroll = null;
+    }
+    if (this.shockwaves.length) {
+      for (const w of this.shockwaves) w.update(this, dt);
+      this.shockwaves = this.shockwaves.filter((w) => w.alive);
+    }
+    if (this.boss) this.boss.update(this, dt);
+    updateBeam(this, dt);
+    updateShots(this, dt);
+    updateDarts(this, dt);
+    updateBeamFx(this, dt);
+    updatePickups(this, dt);
+    this.parts.update(dt);
+    this.floats.update(dt);
+    this.rings.update(dt);
+    this.souls.update(dt);
+
+    switch (this.phase) {
+      case 'intro':
+        if (this.phaseT > (this.boss ? 2.6 : 1.9)) {
+          this.phase = 'combat';
+          this.phaseT = 0;
+        }
+        break;
+      case 'combat': {
+        this.timers(dt);
+        const alive = this.enemies.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
+        if (!this.boss && this.formation.total > 0) {
+          this.audio.setIntensity(clamp(0.25 + 0.55 * (1 - alive / this.formation.total) + Math.min(0.2, this.wave * 0.025), 0, 1));
+        }
+        this.checkCleared();
+        break;
+      }
+      case 'cleared':
+        if (this.phaseT > 2.4 && this.pickups.length === 0) this.toTally();
+        else if (this.phaseT > 4) this.toTally();
+        break;
+      case 'dying':
+        if (this.phaseT > 1.8) this.gameOver();
+        break;
+    }
+  }
+
+  private timers(dt: number): void {
+    if (!this.scrollSpawned) {
+      this.scrollT -= dt;
+      if (this.scrollT <= 0) {
+        this.scrollSpawned = true;
+        const sc = new Scroll(this.worldH);
+        this.scroll = sc;
+        this.audio.play('calfAppear', { pitch: 1.6, volume: 0.6 });
+        this.floats.add(sc.x < WORLD_W / 2 ? 60 : WORLD_W - 60, sc.y - 22, T.scrollName, '#ffe6a0', 9, 1.6);
+      }
+    }
+    if (!this.boss) {
+      this.calfT -= dt;
+      if (this.calfT <= 0 && !this.calf) {
+        this.calf = new Calf(this.spec.hpMul);
+        this.calfT = rand(20, 30);
+        this.audio.play('calfAppear');
+      }
+    }
+    this.mannaT -= dt;
+    if (this.mannaT <= 0) {
+      this.mannaT = rand(14, 22);
+      spawnPickup(this, randomGift(this), rand(30, WORLD_W - 30), -16);
+    }
+  }
+
+  private titleT = 0;
+  private updateTitle(dt: number): void {
+    this.titleT += dt;
+    const p = this.player;
+    p.x = WORLD_W / 2 + Math.sin(this.titleT * 0.7) * 40;
+    p.y = this.worldH * 0.62 + Math.sin(this.titleT * 1.6) * 6;
+    p.vx = Math.cos(this.titleT * 0.7) * 28;
+    p.visible = true;
+    p.update(this, dt, false);
+    p.x = WORLD_W / 2 + Math.sin(this.titleT * 0.7) * 40;
+    if (Math.random() < dt * 3) {
+      this.parts.spawn(rand(0, WORLD_W), rand(0, this.worldH), rand(-5, 5), rand(-20, -5), chance(0.5) ? 'gold' : 'white', rand(2, 4), rand(1, 2), 0.2);
+    }
+    this.parts.update(dt);
+  }
+
+  // -------------------------------------------------------------------------
+  // combat events
+  // -------------------------------------------------------------------------
+
+  hitEnemy(e: Enemy, dmg: number, x: number, y: number, continuous = false): void {
+    if (!e.alive) return;
+    e.wardT = 0; // any hit postpones ward regeneration
+    if (e.ward > 0) {
+      const absorbed = Math.min(e.ward, dmg);
+      e.ward -= absorbed;
+      dmg -= absorbed;
+      e.wardFlash = 0.1;
+      if (e.ward <= 0.001) {
+        e.ward = 0;
+        this.parts.burst(e.x, e.y, 14, 'purple', { speed: 150, size: 5, life: 0.45 });
+        this.rings.add(e.x, e.y, Math.max(e.hw, e.hh) + 4, Math.max(e.hw, e.hh) + 18, 0.3, 'rgba(200,140,255,1)', 2);
+        this.audio.play('shieldBreak', { pitch: 0.75, volume: 0.55, pan: (x / WORLD_W) * 1.2 - 0.6 });
+      } else if (!continuous || Math.random() < 0.15) {
+        this.parts.burst(x, y, 4, 'purple', { speed: 90, size: 4, life: 0.25 });
+        this.audio.play('shieldBlock', { pitch: 0.7, volume: 0.45, pan: (x / WORLD_W) * 1.2 - 0.6 });
+      }
+      if (dmg <= 0.0001) return;
+    }
+    e.hp -= dmg;
+    e.flash = 0.07;
+    if (e.hp <= 0.001) {
+      this.redeemEnemy(e, true);
+    } else if (!continuous || Math.random() < 0.15) {
+      this.parts.burst(x, y, continuous ? 2 : 5, 'white', { speed: 90, size: 4, life: 0.25 });
+      this.audio.play('enemyHit', { pan: (x / WORLD_W) * 1.2 - 0.6 });
+    }
+  }
+
+  redeemEnemy(e: Enemy, byPlayer: boolean): void {
+    if (!e.alive) return;
+    e.alive = false;
+    if (e.type === 'brimstone' && byPlayer && this.phase === 'combat') {
+      // the Brimstone bursts: a ring of fire sweeps the screen
+      this.shockwaves.push(new Shockwave(e.x, e.y, this.worldH));
+      this.parts.burst(e.x, e.y, 30, 'orange', { speed: 230, size: 8, life: 0.7 });
+      this.audio.play('spear', { pitch: 0.7 });
+      this.shakeIt(6);
+      this.flashIt(0.14, '255,120,50');
+      haptic('medium');
+    }
+    const big = e.type === 'idol' || e.type === 'serpent';
+    // darkness dissolves into light
+    this.parts.burst(e.x, e.y, 6, 'smoke', { speed: 50, size: 12, life: 0.7, size1: 4 });
+    this.parts.burst(e.x, e.y, big ? 22 : 14, 'gold', { speed: big ? 190 : 150, size: 6, life: 0.6 });
+    this.parts.burst(e.x, e.y, 6, 'white', { speed: 90, size: 7, life: 0.35 });
+    this.rings.add(e.x, e.y, 3, big ? 34 : 24, 0.3, 'rgba(255,236,180,1)', 2);
+    this.souls.add(e.x, e.y);
+    this.audio.play(big ? 'redeemBig' : 'redeem', {
+      pitch: 1 + Math.min(this.combo, 24) * 0.025,
+      pan: (e.x / WORLD_W) * 1.2 - 0.6,
+    });
+    if (big) haptic('light');
+    if (byPlayer) {
+      const diving = e.state === 'dive' || e.state === 'free';
+      this.addScore(e.score * (diving ? 2 : 1) * (e.blessed ? 2 : 1), e.x, e.y);
+      this.ws.redeemed++;
+      this.runRedeemed++;
+      if (e.blessed) {
+        spawnPickup(this, randomGift(this), e.x, e.y, true);
+        this.audio.play('powerup', { volume: 0.5, pitch: 1.3 });
+      }
+      if (chance(COIN_CHANCE[e.type])) spawnPickup(this, chance(e.type === 'idol' ? 0.3 : 0.08) ? 'gold' : 'silver', e.x, e.y, true);
+    }
+    if (big) this.hitstop = 0.03;
+  }
+
+  hitCalf(dmg: number, x: number, y: number, continuous = false): void {
+    const c = this.calf;
+    if (!c || !c.alive) return;
+    c.hp -= dmg;
+    c.flash = 0.07;
+    if (!continuous || Math.random() < 0.2) {
+      this.audio.play('calfHit');
+      this.parts.burst(x, y, 6, 'gold', { speed: 120, size: 5, life: 0.3 });
+    }
+    if (c.hp <= 0) {
+      c.alive = false;
+      const pts = pick([100, 150, 200, 300]) * (1 + this.spec.cycle);
+      this.score += pts;
+      this.floats.add(c.x, c.y + 8, `${pts}`, '#ffd24a', 15, 1.3);
+      this.parts.burst(c.x, c.y, 40, 'gold', { speed: 240, size: 8, life: 0.9 });
+      this.parts.burst(c.x, c.y, 12, 'white', { speed: 140, size: 8, life: 0.5 });
+      this.rings.add(c.x, c.y, 6, 60, 0.5, 'rgba(255,220,120,1)', 4);
+      this.audio.play('calfRedeem');
+      haptic('success');
+      this.shakeIt(5);
+      const coins = randInt(4, 7);
+      for (let i = 0; i < coins; i++) spawnPickup(this, 'silver', c.x + rand(-10, 10), c.y, true);
+      spawnPickup(this, 'gold', c.x, c.y, true);
+      if (this.arcade) spawnPickup(this, randomGift(this), c.x, c.y, true);
+      else this.calfBlessing(c.x, c.y);
+      this.calf = null;
+    }
+  }
+
+  hitBoss(dmg: number, x: number, y: number, continuous = false): void {
+    const b = this.boss;
+    if (!b || !b.alive || b.entering || b.dying > 0) return;
+    b.hp -= dmg;
+    b.flashHit();
+    if (!continuous || Math.random() < 0.2) {
+      this.parts.burst(x, y, 6, 'gold', { speed: 140, size: 5, life: 0.3 });
+      this.audio.play('bossHit', { pitch: rand(0.9, 1.1) });
+      haptic('selection');
+    }
+    if (b.hp <= 0) {
+      b.hp = 0;
+      b.dying = 2.2;
+      this.addScore(2000 * (1 + this.spec.cycle), b.x, b.y, false);
+      this.audio.play('bossDefeat');
+      haptic('success');
+      this.shakeIt(10);
+      this.flashIt(0.45, '255,250,230');
+      this.player.beam = null;
+      this.audio.beamStop();
+      for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
+      for (const e of this.enemies) if (e.alive) this.redeemEnemy(e, true);
+    }
+  }
+
+  bossBlock(x: number, y: number, quiet = false): void {
+    this.parts.burst(x, y, quiet ? 2 : 5, 'orange', { speed: 120, size: 4, life: 0.25, angle: Math.PI, spread: 2 });
+    if (!quiet) this.audio.play('enemyHit', { pitch: 0.6, volume: 0.6 });
+  }
+
+  onBossGone(b: Boss): void {
+    const n = 12 + 4 * this.spec.cycle;
+    for (let i = 0; i < n; i++) spawnPickup(this, i < 3 ? 'gold' : 'silver', b.x + rand(-40, 40), b.y + rand(-20, 20), true);
+    spawnPickup(this, randomGift(this), b.x - 20, b.y, true);
+    spawnPickup(this, randomGift(this), b.x + 20, b.y, true);
+    this.parts.burst(b.x, b.y, 80, 'gold', { speed: 320, size: 10, life: 1.3 });
+    this.parts.burst(b.x, b.y, 40, 'white', { speed: 220, size: 9, life: 0.9 });
+    this.rings.add(b.x, b.y, 10, 200, 1, 'rgba(255,240,200,1)', 6);
+    for (let i = 0; i < 6; i++) this.souls.add(b.x + rand(-40, 40), b.y + rand(-20, 20));
+    this.flashIt(0.7, '255,250,235');
+    this.shakeIt(14);
+    const fallen = T.bosses[b.kind].fallen;
+    this.setBanner(T.waveCleared, { verse: fallen, color: '#ffe3a3', dur: 3.6 });
+    this.boss = null;
+    this.bg.boss = 0;
+    this.waveCleared();
+    this.phaseT = -1.2; // linger a little longer on the fallen verse
+  }
+
+  /** A falling powerup was hit by the Dove's own shot. */
+  destroyPickup(k: Pickup): void {
+    if (!k.alive) return;
+    k.alive = false;
+    const col = pickupColor(k.kind);
+    this.parts.burst(k.x, k.y, 16, 'white', { speed: 160, size: 5, life: 0.45 });
+    this.parts.burst(k.x, k.y, 6, 'smoke', { speed: 50, size: 8, life: 0.5, size1: 2 });
+    this.rings.add(k.x, k.y, 4, 28, 0.35, col, 2.5);
+    const coin = k.kind === 'silver' || k.kind === 'gold';
+    this.floats.add(k.x, k.y - 14, coin ? T.pickupLost : `${T.pickups[k.kind]} · ${T.pickupLost}`, '#ffb0a0', coin ? 8.5 : 9.5, coin ? 0.8 : 1.1);
+    this.audio.play('shieldBreak', { pitch: 1.35, volume: 0.6 });
+    haptic('light');
+  }
+
+  /** Stone dust when something strikes a Rock of Refuge. */
+  rockHit(x: number, y: number, big: boolean, quiet = false): void {
+    this.parts.burst(x, y, big ? 10 : 5, 'dust', { speed: big ? 80 : 50, size: big ? 6 : 4, life: 0.45, size1: 1.5 });
+    this.parts.burst(x, y, big ? 5 : 2, 'gold', { speed: 90, size: 3, life: 0.25 });
+    if (!quiet) this.audio.play('enemyHit', { pitch: big ? 0.42 : 0.55, volume: big ? 0.7 : 0.4 });
+    if (big) this.shakeIt(2);
+  }
+
+  quenchDart(d: Dart, quiet = false): void {
+    if (!d.alive) return;
+    d.alive = false;
+    this.parts.burst(d.x, d.y, quiet ? 4 : 7, 'orange', { speed: 90, size: 4, life: 0.3 });
+    this.parts.burst(d.x, d.y, 3, 'smoke', { speed: 30, size: 7, life: 0.4 });
+    if (!quiet) this.audio.play('shieldBlock', { volume: 0.35, pitch: 1.4 });
+  }
+
+  damagePlayer(kind: 'dart' | 'spear' | 'collide' | 'invade' | 'blast', x: number, y: number): void {
+    if (!this.playerVulnerable) return;
+    const p = this.player;
+    this.combo = 0;
+    this.mult = 1;
+    this.ws.damaged = true;
+    if (p.shield > 0 && kind !== 'invade') {
+      p.shield--;
+      p.invuln = 0.75;
+      p.shieldFlash = 0.25;
+      this.audio.play(p.shield === 0 ? 'shieldBreak' : 'shieldBlock');
+      haptic('medium');
+      this.rings.add(p.x, p.y, 20, 46, 0.4, 'rgba(120,190,255,1)', 3);
+      this.parts.burst(x, y, 14, 'blue', { speed: 160, size: 6, life: 0.45 });
+      if (p.shield === 0) this.floats.add(p.x, p.y - 34, T.shieldBroken, '#9fd0ff', 11, 1.1);
+      this.shakeIt(4);
+      return;
+    }
+    p.lives--;
+    p.invuln = 2.4;
+    p.hitFlash = 0.3;
+    this.audio.play('playerHit');
+    haptic('error');
+    this.shakeIt(12);
+    this.flashIt(0.3, '255,90,110');
+    this.parts.burst(p.x, p.y, 26, 'white', { speed: 200, size: 7, life: 0.7 });
+    this.parts.burst(p.x, p.y, 18, 'red', { speed: 150, size: 6, life: 0.6 });
+    p.weapon = p.equipped;
+    p.buffs = { wings: 0, fire: 0, loaves: 0, manna: 0 };
+    if (p.charging) this.audio.chargeStop();
+    p.cancelCharge();
+    if (p.beam) {
+      p.beam = null;
+      this.audio.beamStop();
+    }
+    if (p.lives <= 0) this.die();
+  }
+
+  invade(): void {
+    if (this.phase !== 'combat') return;
+    const f = this.formation;
+    f.oyTarget = Math.max(66, f.oyTarget - 120);
+    f.oy = Math.max(66, f.oy - 60);
+    this.setBanner(T.darknessAdvances, { color: '#ff9a9a', dur: 1.8 });
+    this.audio.play('invade');
+    this.rings.add(this.player.x, this.player.y, 10, 260, 0.8, 'rgba(255,240,200,1)', 6);
+    this.flashIt(0.3, '255,255,255');
+    this.damagePlayer('invade', this.player.x, this.player.y);
+  }
+
+  collect(k: Pickup): void {
+    const p = this.player;
+    const T2 = T.pickups;
+    let color = '#fff3c4';
+    let label: string | null = null;
+    switch (k.kind) {
+      case 'silver':
+        this.addTalents(1);
+        this.audio.play('coin', { pitch: rand(0.97, 1.05) });
+        haptic('selection');
+        this.parts.burst(k.x, k.y, 6, 'gold', { speed: 80, size: 4, life: 0.35 });
+        this.floats.add(k.x, k.y - 10, '+1', '#e9eef7', 9, 0.6);
+        return;
+      case 'gold':
+        this.addTalents(5);
+        this.audio.play('coinBig');
+        haptic('light');
+        this.parts.burst(k.x, k.y, 12, 'gold', { speed: 110, size: 5, life: 0.45 });
+        this.floats.add(k.x, k.y - 10, '+5', '#ffd24a', 11, 0.8);
+        return;
+      case 'manna':
+        p.energy = p.stats.maxEnergy;
+        p.applyBuff('manna', this.arcade);
+        color = '#fff0c8';
+        break;
+      case 'shield':
+        if (this.noShieldWave) {
+          // the shield stays broken for this wave
+          this.addScore(100, k.x, k.y, false);
+          label = T.shieldLocked;
+          color = '#ff9aa6';
+          break;
+        }
+        if (p.shield < p.stats.maxShield) p.shield++;
+        else this.addScore(100, k.x, k.y, false);
+        p.shieldFlash = 0.3;
+        color = '#9fd0ff';
+        break;
+      case 'wings':
+        p.applyBuff('wings', this.arcade);
+        color = '#c8f4ff';
+        break;
+      case 'fire':
+        p.applyBuff('fire', this.arcade);
+        p.burst = Math.min(p.burst + 2, p.maxBurst);
+        color = '#ffb070';
+        break;
+      case 'loaves':
+        p.applyBuff('loaves', this.arcade);
+        color = '#f0c890';
+        break;
+      case 'grace':
+        p.lives = Math.min(p.lives + 1, 9);
+        color = '#ff9ab8';
+        this.audio.play('lifeUp');
+        break;
+      default: {
+        const w = weaponOf(k.kind) as WeaponId;
+        // the laser is too strong to keep: a laser capsule lasts LASER_CAPSULE_TIME seconds;
+        // other capsules last until the wave ends (standard) or a life is lost (arcade)
+        const time = w === 'laser' ? LASER_CAPSULE_TIME : WAVE_LONG;
+        if (w === p.weapon && w === p.equipped) this.addScore(150, k.x, k.y, false);
+        else if (w === p.weapon) {
+          p.weaponT = time;
+          p.weaponMax = time;
+        } else {
+          if (p.charging) this.audio.chargeStop();
+          p.cancelCharge();
+          if (p.beam) {
+            p.beam = null;
+            this.audio.beamStop();
+          }
+          p.weapon = w;
+          p.weaponT = time;
+          p.weaponMax = time;
+        }
+        if (w === 'laser' && w !== p.equipped) label = `${T2[k.kind]} · ${LASER_CAPSULE_TIME}s`;
+        color = '#bff6ff';
+        this.audio.play('weaponPickup');
+      }
+    }
+    if (k.kind !== 'grace' && !k.kind.startsWith('w_')) this.audio.play('powerup');
+    haptic('light');
+    this.floats.add(p.x, p.y - 36, label ?? T2[k.kind], color, 11, 1.2);
+    this.rings.add(p.x, p.y, 8, 40, 0.4, color, 3);
+    this.parts.burst(p.x, p.y - 6, 16, 'gold', { speed: 140, size: 5, life: 0.5 });
+  }
+
+  onHit(): void {
+    this.ws.hits++;
+    this.combo++;
+    const m = Math.min(5, 1 + Math.floor(this.combo / 8));
+    if (m > this.mult) {
+      this.mult = m;
+      this.floats.add(this.player.x, this.player.y - 44, T.combo(m), '#ffd36a', 12, 1);
+      this.audio.play('uiTap', { pitch: 1 + m * 0.15 });
+    }
+  }
+
+  onMiss(): void {
+    this.combo = 0;
+    this.mult = 1;
+  }
+
+  addScore(base: number, x: number, y: number, useMult = true): void {
+    const pts = Math.round(base * (useMult ? this.mult : 1));
+    this.score += pts;
+    this.floats.add(x, y - 6, `+${pts}`, this.mult > 1 && useMult ? '#ffd36a' : '#fff3c4', this.mult > 2 ? 11 : 9, 0.7);
+  }
+
+  addTalents(n: number): void {
+    const d = this.save.data;
+    d.talents += n;
+    d.lifetimeTalents += n;
+    this.runTalents += n;
+    this.ws.talents += n;
+    this.save.markDirty();
+  }
+
+  noLight(): void {
+    if (this.noLightT > 0) return;
+    this.noLightT = 0.7;
+    this.audio.play('shootEmpty');
+    haptic('warning');
+    this.floats.add(this.player.x, this.player.y - 34, T.noLight, '#ffb0a0', 10, 0.8);
+  }
+
+  shakeIt(m: number): void {
+    this.shakeMag = Math.max(this.shakeMag, m);
+  }
+
+  flashIt(a: number, color: string): void {
+    if (a > this.flash) {
+      this.flash = a;
+      this.flashColor = color;
+    }
+  }
+
+  setBanner(title: string, o: { sub?: string; verse?: Verse; hint?: string; warn?: boolean; color?: string; dur?: number } = {}): void {
+    this.banner = { title, sub: o.sub, verse: o.verse, hint: o.hint, warn: o.warn, color: o.color ?? '#ffe3a3', t: 0, dur: o.dur ?? 2.5 };
+  }
+
+  // -------------------------------------------------------------------------
+  // render
+  // -------------------------------------------------------------------------
+
+  render(): void {
+    const ctx = this.ctx;
+    const L = this.L;
+    ctx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    this.bg.draw(ctx, L);
+
+    const sx = this.shakeMag > 0 ? rand(-this.shakeMag, this.shakeMag) * 0.5 : 0;
+    const sy = this.shakeMag > 0 ? rand(-this.shakeMag, this.shakeMag) * 0.5 : 0;
+    ctx.save();
+    ctx.translate(L.play.x + sx, L.play.y + sy);
+    ctx.scale(L.scale, L.scale);
+    ctx.beginPath();
+    ctx.rect(-20, -8, WORLD_W + 40, this.worldH + 8);
+    ctx.clip();
+
+    if (this.scene === 'title') {
+      this.parts.draw(ctx);
+      this.player.draw(ctx, this);
+      ctx.restore();
+      this.drawFlash();
+      return;
+    }
+
+    this.souls.draw(ctx, this.t);
+    this.bunkers.draw(ctx);
+    drawPickups(ctx, this);
+    drawEnemies(ctx, this);
+    if (this.calf) this.calf.draw(ctx);
+    if (this.scroll) this.scroll.draw(ctx);
+    for (const w of this.shockwaves) w.draw(ctx);
+    if (this.boss) this.boss.draw(ctx, this);
+    drawShots(ctx, this);
+    drawDarts(ctx, this);
+    this.player.draw(ctx, this);
+    this.parts.draw(ctx);
+    this.rings.draw(ctx);
+    this.floats.draw(ctx, WORLD_W);
+    drawPlayOverlay(ctx, this);
+    ctx.restore();
+
+    drawControls(ctx, this);
+    drawHud(ctx, this);
+    this.drawFlash();
+  }
+
+  private drawFlash(): void {
+    if (this.flash <= 0) return;
+    const ctx = this.ctx;
+    ctx.globalAlpha = Math.min(1, this.flash);
+    ctx.fillStyle = `rgb(${this.flashColor})`;
+    ctx.fillRect(0, 0, this.L.cw, this.L.ch);
+    ctx.globalAlpha = 1;
+  }
+
+  get shelteredText(): string {
+    return T.sheltered;
+  }
+
+  /** Music of the current chapter (regular waves). */
+  get stageMusic(): MusicTrack {
+    return stageFor(Math.max(1, this.wave)).theme.music;
+  }
+
+  /** Sprite bank is ready (used by the overlay for previews). */
+  get spritesReady(): boolean {
+    return !!S;
+  }
+}

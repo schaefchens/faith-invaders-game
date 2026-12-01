@@ -1,0 +1,42 @@
+{
+  "name": "faith-invaders",
+  "version": "0.1.0",
+  "description": "Embeddable faith-themed arcade shooter (Space-Invaders-like) for React Native apps and the web.",
+  "private": true,
+  "license": "Apache-2.0",
+  "main": "native/index.ts",
+  "react-native": "native/index.ts",
+  "types": "native/index.ts",
+  "files": [
+    "native",
+    "dist",
+    "README.md",
+    "docs"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch --serve",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p native/tsconfig.json --noEmit",
+    "icons": "node scripts/gen-icons.mjs",
+    "deploy": "bash scripts/deploy.sh",
+    "deploy:dry": "bash scripts/deploy.sh --dry-run",
+    "deploy:verify": "bash scripts/deploy.sh --verify-only",
+    "clean": "sh scripts/clean.sh",
+    "clean:all": "sh scripts/clean.sh --all"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*",
+    "react-native-webview": ">=13"
+  },
+  "devDependencies": {
+    "@fontsource/cinzel": "^5.3.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/react": "^19.3.3",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-native": "^0.88.1",
+    "react-native-webview": "^14.0.1",
+    "typescript": "^7.0.2"
+  }
+}

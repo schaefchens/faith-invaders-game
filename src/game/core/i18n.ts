@@ -1,0 +1,502 @@
+import type { Locale, UpgradeId, WeaponId } from '../../../native/protocol';
+import type { StageId } from './stages';
+import type { BossKind, PickupKind, Verse } from './types';
+
+interface NamedDesc {
+  name: string;
+  desc: string;
+}
+
+export interface Strings {
+  locale: Locale;
+  thousands: string;
+  title1: string;
+  title2: string;
+  tagline: Verse;
+  play: string;
+  armory: string;
+  sound: string;
+  music: string;
+  haptics: string;
+  resume: string;
+  restart: string;
+  toTitle: string;
+  exit: string;
+  back: string;
+  nextWave: (n: number) => string;
+  playAgain: string;
+  best: string;
+  score: string;
+  wave: (n: number) => string;
+  waveShort: string;
+  talents: string;
+  paused: string;
+  gameOver: string;
+  gameOverVerse: Verse;
+  newHigh: string;
+  reachedWave: (n: number) => string;
+  talentsKept: string;
+  waveCleared: string;
+  perfect: string;
+  redeemed: string;
+  accuracy: string;
+  waveBonus: string;
+  perfectBonus: string;
+  talentsEarned: string;
+  armoryTitle: string;
+  armoryVerse: Verse;
+  tabArmor: string;
+  tabWeapons: string;
+  max: string;
+  equip: string;
+  equipped: string;
+  upgrades: Record<UpgradeId, NamedDesc & { ref: string; stat: string }>;
+  chargeLabel: string;
+  owned: string;
+  weapons: Record<WeaponId, NamedDesc & { charge: string }>;
+  pickups: Record<PickupKind, string>;
+  noLight: string;
+  darknessAdvances: string;
+  shieldBroken: string;
+  combo: (n: number) => string;
+  moveHint: string;
+  fireHint: string;
+  light: string;
+  bosses: Record<BossKind, { name: string; intro: Verse; fallen: Verse }>;
+  verses: Verse[];
+  affordable: string;
+  resetProgress: string;
+  pickupLost: string;
+  wardHint: string;
+  chapter: (roman: string) => string;
+  scrollName: string;
+  scrollCaught: string;
+  quizTitle: string;
+  quizIntro: string;
+  quizVerse: Verse;
+  quizRight: string;
+  quizWrong: string;
+  quizTimeUp: string;
+  quizAnswerWas: (answer: string) => string;
+  quizReward: (upgrade: string) => string;
+  quizRewardShort: (upgrade: string) => string;
+  quizRewardTalents: (n: number) => string;
+  quizPenalty: string;
+  quizPenaltyShort: string;
+  quizLabel: string;
+  noShieldWave: string;
+  shieldLocked: string;
+  continue: string;
+  calfBlessing: string;
+  calfLabel: string;
+  capsuleFaded: (weapon: string) => string;
+  releaseCharge: string;
+  overcharged: string;
+  brimstoneHint: string;
+  sheltered: string;
+  arcadeBadge: string;
+  updateReady: string;
+  imprint: string;
+  install: {
+    title: string;
+    checking: string;
+    ready: string;
+    button: string;
+    later: string;
+    close: string;
+    manualTitle: string;
+    manual: Record<'ios' | 'firefox' | 'safari' | 'other', string>;
+    already: string;
+    successTitle: string;
+    successText: string;
+    successButton: string;
+  };
+  stages: Record<StageId, { name: string; verse: Verse }>;
+  resetTitle: string;
+  resetBody: string;
+  resetConfirm: string;
+  cancel: string;
+}
+
+const en: Strings = {
+  locale: 'en',
+  thousands: ',',
+  title1: 'FAITH',
+  title2: 'INVADERS',
+  tagline: { t: 'Put on the armour of light', r: 'Romans 13:12' },
+  play: 'Play',
+  armory: 'Armory',
+  sound: 'Sound',
+  music: 'Music',
+  haptics: 'Vibration',
+  resume: 'Resume',
+  restart: 'Restart',
+  toTitle: 'Main menu',
+  exit: 'Exit',
+  back: 'Back',
+  nextWave: (n) => `Wave ${n}`,
+  playAgain: 'Play again',
+  best: 'Best',
+  score: 'Score',
+  wave: (n) => `WAVE ${n}`,
+  waveShort: 'Wave',
+  talents: 'Talents',
+  paused: 'Paused',
+  gameOver: 'Cast down, but not destroyed',
+  gameOverVerse: { t: 'Cast down, but not destroyed.', r: '2 Corinthians 4:9' },
+  newHigh: 'New high score!',
+  reachedWave: (n) => `Reached wave ${n}`,
+  talentsKept: 'Your talents are kept',
+  waveCleared: 'WAVE CLEARED',
+  perfect: 'PERFECT',
+  redeemed: 'Redeemed',
+  accuracy: 'Accuracy',
+  waveBonus: 'Wave bonus',
+  perfectBonus: 'Perfect bonus',
+  talentsEarned: 'Talents earned',
+  armoryTitle: 'The Armory',
+  armoryVerse: {
+    t: 'Thou hast been faithful over a few things, I will make thee ruler over many things.',
+    r: 'Matthew 25:21',
+  },
+  tabArmor: 'Armor',
+  chargeLabel: 'Hold to charge',
+  owned: 'Owned',
+  tabWeapons: 'Weapons',
+  max: 'MAX',
+  equip: 'Equip',
+  equipped: 'Equipped',
+  upgrades: {
+    shield: { name: 'Shield of Faith', desc: '+1 shield charge', ref: 'Eph 6:16', stat: 'Shields' },
+    armor: { name: 'Breastplate of Righteousness', desc: '+1 life', ref: 'Eph 6:14', stat: 'Lives' },
+    oil: { name: 'Lamp Oil', desc: 'More Light, faster regeneration', ref: 'Matt 25:4', stat: 'Light' },
+    trumpets: { name: 'Trumpets of Jericho', desc: '+1 consecutive shot, faster reload', ref: 'Josh 6:20', stat: 'Shots in a row' },
+    sword: { name: 'Two-Edged Sword', desc: '+25% damage and charge power', ref: 'Heb 4:12', stat: 'Damage' },
+    sandals: { name: 'Sandals of Peace', desc: 'Faster and more agile', ref: 'Eph 6:15', stat: 'Speed' },
+    crook: { name: "Shepherd's Crook", desc: 'Draws pickups toward you', ref: 'Ps 23:4', stat: 'Reach' },
+  },
+  weapons: {
+    bolt: { name: 'Light Bolts', desc: 'Swift bolts of light.', charge: 'Charge: piercing Glory Orb' },
+    laser: { name: 'Ray of Glory', desc: 'An instant beam of light.', charge: 'Charge: sweeping holy beam' },
+    seekers: { name: 'Dove Seekers', desc: 'Doves that seek out the darkness.', charge: 'Charge: a whole flock' },
+    scatter: { name: "Sower's Seeds", desc: 'Scatters seeds in a fan.', charge: 'Charge: a wide harvest burst' },
+  },
+  pickups: {
+    manna: 'MANNA',
+    shield: 'SHIELD +1',
+    wings: 'EAGLE WINGS',
+    fire: 'TONGUES OF FIRE',
+    loaves: 'LOAVES & FISHES',
+    grace: '+1 LIFE',
+    w_bolt: 'LIGHT BOLTS',
+    w_laser: 'RAY OF GLORY',
+    w_seekers: 'DOVE SEEKERS',
+    w_scatter: "SOWER'S SEEDS",
+    silver: '+1',
+    gold: '+5',
+  },
+  noLight: 'NO LIGHT',
+  darknessAdvances: 'THE DARKNESS ADVANCES',
+  shieldBroken: 'SHIELD DOWN',
+  combo: (n) => `COMBO ×${n}`,
+  moveHint: 'Slide to move',
+  fireHint: 'Tap to shoot · hold to charge',
+  light: 'LIGHT',
+  bosses: {
+    goliath: {
+      name: 'GOLIATH',
+      intro: { t: 'I come to thee in the name of the LORD of hosts.', r: '1 Samuel 17:45' },
+      fallen: { t: "For the battle is the LORD's.", r: '1 Samuel 17:47' },
+    },
+    dragon: {
+      name: 'THE DRAGON',
+      intro: {
+        t: 'And they overcame him by the blood of the Lamb, and by the word of their testimony.',
+        r: 'Revelation 12:11',
+      },
+      fallen: { t: 'O death, where is thy sting? O grave, where is thy victory?', r: '1 Corinthians 15:55' },
+    },
+  },
+  verses: [
+    { t: 'The light shineth in darkness; and the darkness comprehended it not.', r: 'John 1:5' },
+    { t: 'Put on the whole armour of God, that ye may be able to stand against the wiles of the devil.', r: 'Ephesians 6:11' },
+    { t: 'Thy word is a lamp unto my feet, and a light unto my path.', r: 'Psalm 119:105' },
+    { t: 'Be not overcome of evil, but overcome evil with good.', r: 'Romans 12:21' },
+    { t: 'They shall mount up with wings as eagles; they shall run, and not be weary.', r: 'Isaiah 40:31' },
+    { t: 'If God be for us, who can be against us?', r: 'Romans 8:31' },
+    { t: 'The LORD is my light and my salvation; whom shall I fear?', r: 'Psalm 27:1' },
+    { t: 'Ye are the light of the world. A city that is set on an hill cannot be hid.', r: 'Matthew 5:14' },
+    { t: 'I can do all things through Christ which strengtheneth me.', r: 'Philippians 4:13' },
+    { t: 'Resist the devil, and he will flee from you.', r: 'James 4:7' },
+    { t: 'Greater is he that is in you, than he that is in the world.', r: '1 John 4:4' },
+    { t: 'For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.', r: '2 Timothy 1:7' },
+    { t: 'Yea, though I walk through the valley of the shadow of death, I will fear no evil: for thou art with me.', r: 'Psalm 23:4' },
+    { t: 'Be strong in the Lord, and in the power of his might.', r: 'Ephesians 6:10' },
+    { t: 'Be strong and of a good courage; be not afraid: for the LORD thy God is with thee whithersoever thou goest.', r: 'Joshua 1:9' },
+  ],
+  affordable: 'Upgrade available',
+  resetProgress: 'Reset progress',
+  pickupLost: 'LOST',
+  wardHint: 'Dark wards regenerate: keep hitting the same foe!',
+  chapter: (r) => `CHAPTER ${r}`,
+  scrollName: 'SCROLL OF WISDOM',
+  scrollCaught: 'SCROLL CAUGHT! QUIZ AFTER THE WAVE',
+  quizTitle: 'Scroll of Wisdom',
+  quizIntro: 'Answer rightly and receive a blessing.',
+  quizVerse: { t: 'The fear of the LORD is the beginning of wisdom.', r: 'Proverbs 9:10' },
+  quizRight: 'Well done, good and faithful servant!',
+  quizWrong: 'Not quite …',
+  quizTimeUp: 'Time’s up …',
+  quizAnswerWas: (a) => `The answer was: ${a}`,
+  quizReward: (u) => `Blessing: ${u} +1 (permanent)`,
+  quizRewardShort: (u) => `${u} +1`,
+  quizRewardTalents: (n) => `Blessing: +${n} Talents`,
+  quizPenalty: 'Your shield is broken for the next wave. The first hit counts!',
+  quizPenaltyShort: 'No shield next wave',
+  quizLabel: 'Scroll of Wisdom',
+  noShieldWave: 'NO SHIELD THIS WAVE: the first hit counts!',
+  shieldLocked: 'NO SHIELD THIS WAVE',
+  continue: 'Continue',
+  calfBlessing: 'BLESSING:',
+  calfLabel: 'Golden Calf',
+  capsuleFaded: (w) => `${w.toUpperCase()} FADED`,
+  releaseCharge: 'RELEASE!',
+  overcharged: 'OVERCHARGED!',
+  brimstoneHint: 'BRIMSTONE bursts when hit: take cover behind a rock!',
+  sheltered: 'SHELTERED',
+  arcadeBadge: 'Arcade mode',
+  updateReady: '✨ New version available: tap to update',
+  imprint: 'Made by the grace of God and AI · by a servant of the Lord',
+  install: {
+    title: 'Install the game',
+    checking: 'One moment, getting the installer ready …',
+    ready: 'Install “Faith Invaders” right on your device: start it from your home screen, full screen, even without internet.',
+    button: 'Install now',
+    later: 'Later',
+    close: 'Close',
+    manualTitle: 'How to install the game',
+    manual: {
+      ios: 'Tap the share icon in your browser bar (bottom on iPhone, top on iPad) and choose “Add to Home Screen”. That’s it: the game will sit right next to your other apps.',
+      firefox: 'Open your browser’s menu and choose “Install” or “Add to Home screen”. After that the game starts like a real app.',
+      safari: 'In the menu bar choose “File” and then “Add to Dock” (Safari 17 and newer). The game then runs in its own window.',
+      other: 'Open your browser’s menu and choose “Install app” or “Add to Home screen”.',
+    },
+    already: 'By the way: if you have already installed the game, you will find it on your home screen, so you can simply close this window.',
+    successTitle: 'Welcome home!',
+    successText: 'The game is on your home screen now. Enjoy playing, and God bless!',
+    successButton: 'Let’s go',
+  },
+  stages: {
+    bethlehem: { name: 'Night of Bethlehem', verse: { t: 'When they saw the star, they rejoiced with exceeding great joy.', r: 'Matthew 2:10' } },
+    wilderness: { name: 'The Wilderness', verse: { t: 'The voice of him that crieth in the wilderness, Prepare ye the way of the LORD.', r: 'Isaiah 40:3' } },
+    sea: { name: 'The Red Sea', verse: { t: 'The LORD caused the sea to go back by a strong east wind … and the waters were divided.', r: 'Exodus 14:21' } },
+    sinai: { name: 'Mount Sinai', verse: { t: 'There were thunders and lightnings, and a thick cloud upon the mount, and the voice of the trumpet exceeding loud.', r: 'Exodus 19:16' } },
+    zion: { name: 'New Jerusalem', verse: { t: 'I John saw the holy city, new Jerusalem, coming down from God out of heaven.', r: 'Revelation 21:2' } },
+  },
+  resetTitle: 'Start over?',
+  resetBody: 'All talents, upgrades, weapons and your best score will be reset. The next game starts at wave\u00a01. This cannot be undone.',
+  resetConfirm: 'Reset',
+  cancel: 'Cancel',
+};
+
+const de: Strings = {
+  locale: 'de',
+  thousands: '.',
+  title1: 'FAITH',
+  title2: 'INVADERS',
+  tagline: { t: 'Lasset uns anlegen die Waffen des Lichts', r: 'Römer 13,12' },
+  play: 'Spielen',
+  armory: 'Rüstkammer',
+  sound: 'Sound',
+  music: 'Musik',
+  haptics: 'Vibration',
+  resume: 'Weiter',
+  restart: 'Neu starten',
+  toTitle: 'Hauptmenü',
+  exit: 'Beenden',
+  back: 'Zurück',
+  nextWave: (n) => `Welle ${n}`,
+  playAgain: 'Nochmal spielen',
+  best: 'Rekord',
+  score: 'Punkte',
+  wave: (n) => `WELLE ${n}`,
+  waveShort: 'Welle',
+  talents: 'Talente',
+  paused: 'Pause',
+  gameOver: 'Unterdrückt, aber nicht umgekommen',
+  gameOverVerse: { t: 'Wir werden unterdrückt, aber wir kommen nicht um.', r: '2. Korinther 4,9' },
+  newHigh: 'Neuer Rekord!',
+  reachedWave: (n) => `Welle ${n} erreicht`,
+  talentsKept: 'Deine Talente bleiben erhalten',
+  waveCleared: 'WELLE GESCHAFFT',
+  perfect: 'PERFEKT',
+  redeemed: 'Erlöst',
+  accuracy: 'Treffsicherheit',
+  waveBonus: 'Wellenbonus',
+  perfectBonus: 'Perfekt-Bonus',
+  talentsEarned: 'Talente verdient',
+  armoryTitle: 'Die Rüstkammer',
+  armoryVerse: { t: 'Du bist über wenigem getreu gewesen, ich will dich über viel setzen.', r: 'Matthäus 25,21' },
+  tabArmor: 'Rüstung',
+  chargeLabel: 'Halten zum Laden',
+  owned: 'Im Besitz',
+  tabWeapons: 'Waffen',
+  max: 'MAX',
+  equip: 'Ausrüsten',
+  equipped: 'Ausgerüstet',
+  upgrades: {
+    shield: { name: 'Schild des Glaubens', desc: '+1 Schildladung', ref: 'Eph 6,16', stat: 'Schilde' },
+    armor: { name: 'Panzer der Gerechtigkeit', desc: '+1 Leben', ref: 'Eph 6,14', stat: 'Leben' },
+    oil: { name: 'Lampenöl', desc: 'Mehr Licht, schnellere Regeneration', ref: 'Mt 25,4', stat: 'Licht' },
+    trumpets: { name: 'Posaunen von Jericho', desc: '+1 Schuss in Folge, schneller nachladen', ref: 'Jos 6,20', stat: 'Schüsse in Folge' },
+    sword: { name: 'Zweischneidiges Schwert', desc: '+25 % Schaden und Ladekraft', ref: 'Hebr 4,12', stat: 'Schaden' },
+    sandals: { name: 'Schuhe des Friedens', desc: 'Schneller und wendiger', ref: 'Eph 6,15', stat: 'Tempo' },
+    crook: { name: 'Hirtenstab', desc: 'Zieht Gaben zu dir heran', ref: 'Ps 23,4', stat: 'Reichweite' },
+  },
+  weapons: {
+    bolt: { name: 'Lichtpfeile', desc: 'Schnelle Geschosse aus Licht.', charge: 'Laden: durchschlagende Glanzkugel' },
+    laser: { name: 'Strahl der Herrlichkeit', desc: 'Ein sofortiger Lichtstrahl.', charge: 'Laden: anhaltender heiliger Strahl' },
+    seekers: { name: 'Taubenschwarm', desc: 'Tauben, die die Finsternis aufspüren.', charge: 'Laden: ein ganzer Schwarm' },
+    scatter: { name: 'Saat des Sämanns', desc: 'Streut Samen im Fächer.', charge: 'Laden: weiter Erntestoß' },
+  },
+  pickups: {
+    manna: 'MANNA',
+    shield: 'SCHILD +1',
+    wings: 'ADLERFLÜGEL',
+    fire: 'FEUERZUNGEN',
+    loaves: 'BROT & FISCHE',
+    grace: '+1 LEBEN',
+    w_bolt: 'LICHTPFEILE',
+    w_laser: 'STRAHL DER HERRLICHKEIT',
+    w_seekers: 'TAUBENSCHWARM',
+    w_scatter: 'SAAT DES SÄMANNS',
+    silver: '+1',
+    gold: '+5',
+  },
+  noLight: 'KEIN LICHT',
+  darknessAdvances: 'DIE FINSTERNIS RÜCKT VOR',
+  shieldBroken: 'SCHILD WEG',
+  combo: (n) => `KOMBO ×${n}`,
+  moveHint: 'Zum Bewegen schieben',
+  fireHint: 'Tippen: schießen · Halten: laden',
+  light: 'LICHT',
+  bosses: {
+    goliath: {
+      name: 'GOLIATH',
+      intro: { t: 'Ich aber komme zu dir im Namen des HERRN Zebaoth.', r: '1. Samuel 17,45' },
+      fallen: { t: 'Denn der Streit ist des HERRN.', r: '1. Samuel 17,47' },
+    },
+    dragon: {
+      name: 'DER DRACHE',
+      intro: {
+        t: 'Und sie haben ihn überwunden durch des Lammes Blut und durch das Wort ihres Zeugnisses.',
+        r: 'Offenbarung 12,11',
+      },
+      fallen: { t: 'Tod, wo ist dein Stachel? Hölle, wo ist dein Sieg?', r: '1. Korinther 15,55' },
+    },
+  },
+  verses: [
+    { t: 'Das Licht scheint in der Finsternis, und die Finsternis hat’s nicht begriffen.', r: 'Johannes 1,5' },
+    { t: 'Ziehet an den Harnisch Gottes, daß ihr bestehen könnt gegen die listigen Anschläge des Teufels.', r: 'Epheser 6,11' },
+    { t: 'Dein Wort ist meines Fußes Leuchte und ein Licht auf meinem Wege.', r: 'Psalm 119,105' },
+    { t: 'Laß dich nicht das Böse überwinden, sondern überwinde das Böse mit Gutem.', r: 'Römer 12,21' },
+    { t: 'Die auf den HERRN harren, kriegen neue Kraft, daß sie auffahren mit Flügeln wie Adler.', r: 'Jesaja 40,31' },
+    { t: 'Ist Gott für uns, wer mag wider uns sein?', r: 'Römer 8,31' },
+    { t: 'Der HERR ist mein Licht und mein Heil; vor wem sollte ich mich fürchten?', r: 'Psalm 27,1' },
+    { t: 'Ihr seid das Licht der Welt. Es kann die Stadt, die auf einem Berge liegt, nicht verborgen sein.', r: 'Matthäus 5,14' },
+    { t: 'Ich vermag alles durch den, der mich mächtig macht, Christus.', r: 'Philipper 4,13' },
+    { t: 'Widerstehet dem Teufel, so flieht er von euch.', r: 'Jakobus 4,7' },
+    { t: 'Der in euch ist, ist größer, als der in der Welt ist.', r: '1. Johannes 4,4' },
+    { t: 'Denn Gott hat uns nicht gegeben den Geist der Furcht, sondern der Kraft und der Liebe und der Zucht.', r: '2. Timotheus 1,7' },
+    { t: 'Und ob ich schon wanderte im finstern Tal, fürchte ich kein Unglück; denn du bist bei mir.', r: 'Psalm 23,4' },
+    { t: 'Seid stark in dem HERRN und in der Macht seiner Stärke.', r: 'Epheser 6,10' },
+    { t: 'Laß dir nicht grauen und entsetze dich nicht; denn der HERR, dein Gott, ist mit dir in allem, was du tun wirst.', r: 'Josua 1,9' },
+  ],
+  affordable: 'Verbesserung verfügbar',
+  resetProgress: 'Fortschritt zurücksetzen',
+  pickupLost: 'VERLOREN',
+  wardHint: 'Dunkle Schilde regenerieren: bleib am selben Gegner dran!',
+  chapter: (r) => `KAPITEL ${r}`,
+  scrollName: 'SCHRIFTROLLE DER WEISHEIT',
+  scrollCaught: 'SCHRIFTROLLE! QUIZ NACH DER WELLE',
+  quizTitle: 'Schriftrolle der Weisheit',
+  quizIntro: 'Antworte richtig und empfange einen Segen.',
+  quizVerse: { t: 'Der Weisheit Anfang ist des HERRN Furcht.', r: 'Sprüche 9,10' },
+  quizRight: 'Ei, du frommer und getreuer Knecht!',
+  quizWrong: 'Leider nicht …',
+  quizTimeUp: 'Die Zeit ist um …',
+  quizAnswerWas: (a) => `Richtig wäre: ${a}`,
+  quizReward: (u) => `Segen: ${u} +1 (dauerhaft)`,
+  quizRewardShort: (u) => `${u} +1`,
+  quizRewardTalents: (n) => `Segen: +${n} Talente`,
+  quizPenalty: 'Dein Schild ist in der nächsten Welle zerbrochen. Der erste Treffer zählt!',
+  quizPenaltyShort: 'Kein Schild in der nächsten Welle',
+  quizLabel: 'Schriftrolle',
+  noShieldWave: 'KEIN SCHILD IN DIESER WELLE: der erste Treffer zählt!',
+  shieldLocked: 'KEIN SCHILD',
+  continue: 'Weiter',
+  calfBlessing: 'SEGEN:',
+  calfLabel: 'Goldenes Kalb',
+  capsuleFaded: (w) => `${w.toUpperCase()} ERLOSCHEN`,
+  releaseCharge: 'LOSLASSEN!',
+  overcharged: 'ÜBERLADEN!',
+  brimstoneHint: 'SCHWEFEL birst bei Treffern: geh hinter einem Felsen in Deckung!',
+  sheltered: 'GESCHÜTZT',
+  arcadeBadge: 'Arcade-Modus',
+  updateReady: '✨ Neue Version verfügbar: zum Aktualisieren tippen',
+  imprint: 'Gemacht durch Gottes Gnade und KI · von einem Diener des Herrn',
+  install: {
+    title: 'Spiel installieren',
+    checking: 'Moment, wir bereiten die Installation vor …',
+    ready: 'Installiere „Faith Invaders“ direkt auf deinem Gerät: Danach startest du das Spiel vom Startbildschirm aus, im Vollbild und sogar ganz ohne Internet.',
+    button: 'Jetzt installieren',
+    later: 'Später',
+    close: 'Schließen',
+    manualTitle: 'So installierst du das Spiel',
+    manual: {
+      ios: 'Tippe in der Browser-Leiste auf das Teilen-Symbol (unten auf dem iPhone, oben auf dem iPad) und wähle „Zum Home-Bildschirm“. Fertig: Das Spiel liegt dann neben deinen anderen Apps.',
+      firefox: 'Öffne das Menü deines Browsers und wähle „Installieren“ bzw. „Zum Startbildschirm hinzufügen“. Danach startet das Spiel wie eine echte App.',
+      safari: 'Klicke in der Menüleiste auf „Ablage“ und wähle „Zum Dock hinzufügen“ (ab Safari 17). Dann läuft das Spiel in einem eigenen Fenster.',
+      other: 'Öffne das Menü deines Browsers und wähle „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.',
+    },
+    already: 'Übrigens: Wenn du das Spiel schon installiert hast, findest du es bereits auf deinem Startbildschirm. Dann kannst du dieses Fenster einfach schließen.',
+    successTitle: 'Willkommen daheim!',
+    successText: 'Das Spiel liegt jetzt auf deinem Startbildschirm. Viel Freude beim Spielen und Gottes Segen!',
+    successButton: 'Los geht’s',
+  },
+  stages: {
+    bethlehem: { name: 'Nacht von Bethlehem', verse: { t: 'Da sie den Stern sahen, wurden sie hoch erfreut.', r: 'Matthäus 2,10' } },
+    wilderness: { name: 'Die Wüste', verse: { t: 'Es ist eine Stimme eines Predigers in der Wüste: Bereitet dem HERRN den Weg.', r: 'Jesaja 40,3' } },
+    sea: { name: 'Das Rote Meer', verse: { t: 'Der HERR ließ es zurückgehen durch einen starken Ostwind … und die Wasser teilten sich voneinander.', r: '2. Mose 14,21' } },
+    sinai: { name: 'Der Berg Sinai', verse: { t: 'Da erhob sich ein Donnern und Blitzen und eine dicke Wolke auf dem Berge und ein Ton einer sehr starken Posaune.', r: '2. Mose 19,16' } },
+    zion: { name: 'Das neue Jerusalem', verse: { t: 'Und ich, Johannes, sah die heilige Stadt, das neue Jerusalem, von Gott aus dem Himmel herabfahren.', r: 'Offenbarung 21,2' } },
+  },
+  resetTitle: 'Neu beginnen?',
+  resetBody: 'Alle Talente, Verbesserungen, Waffen und dein Rekord werden zurückgesetzt. Das nächste Spiel beginnt bei Welle\u00a01. Das kann nicht rückgängig gemacht werden.',
+  resetConfirm: 'Zurücksetzen',
+  cancel: 'Abbrechen',
+};
+
+const TABLE: Record<Locale, Strings> = { en, de };
+
+export let T: Strings = en;
+
+export function setLocale(locale: Locale | undefined): void {
+  if (locale && TABLE[locale]) {
+    T = TABLE[locale];
+  } else {
+    const nav = (typeof navigator !== 'undefined' && navigator.language) || 'en';
+    T = nav.toLowerCase().startsWith('de') ? de : en;
+  }
+  try {
+    document.documentElement.lang = T.locale;
+  } catch {
+    /* ignore */
+  }
+}
+
+export function fmt(n: number): string {
+  return Math.floor(n)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, T.thousands);
+}

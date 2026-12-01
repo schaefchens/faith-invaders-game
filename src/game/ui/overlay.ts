@@ -1,0 +1,757 @@
+import type { GameSettings, UpgradeId, WeaponId } from '../../../native/protocol';
+import { BUILD, VERSION, config, haptic, send } from '../core/bridge';
+import { QUIZ_TIME, UPGRADES, WEAPONS, computeStats, upgradeCost, type ShipStats } from '../core/balance';
+import { T, fmt } from '../core/i18n';
+import type { Layout } from '../core/layout';
+import { iconCanvas } from '../render/sprites';
+import type { QuizRound } from '../core/quiz';
+import {
+  clearInstallRequest,
+  detectPlatform,
+  hasInstallEvent,
+  onAppInstalled,
+  onInstallAvailable,
+  promptInstall,
+} from '../core/pwaInstall';
+import type { Game, TallyData } from '../game';
+
+type Screen = 'title' | 'hud' | 'pause' | 'tally' | 'gameover' | 'armory' | 'confirm-reset' | 'quiz';
+type ArmoryReturn = 'title' | 'tally' | 'gameover';
+
+const SVG = {
+  sound:
+    '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  music:
+    '<svg viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.5" fill="currentColor"/><circle cx="16.5" cy="15.5" r="2.5" fill="currentColor"/></svg>',
+  haptics:
+    '<svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="wave" d="M4.5 8v8M19.5 8v8M2 10v4M22 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
+  cross: '<svg viewBox="0 0 24 24"><path d="M10.5 2h3v6.5H20v3h-6.5V22h-3V11.5H4v-3h6.5z" fill="currentColor"/></svg>',
+};
+
+const esc = (s: string): string =>
+  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
+
+export class Overlay {
+  private root: HTMLElement;
+  private screenEl: HTMLElement;
+  private pauseBtn: HTMLButtonElement;
+  private screen: Screen = 'title';
+  private armoryReturn: ArmoryReturn = 'title';
+  private armoryTab: 'armor' | 'weapons' = 'armor';
+  private iconCache = new Map<string, string>();
+  private quizState: { round: QuizRound; answered: boolean } | null = null;
+  private quizRaf = 0;
+  /** A new version has taken over; reload when it can't interrupt a run. */
+  private updateReady = false;
+  onApplyUpdate: (() => void) | null = null;
+  private installEl: HTMLElement | null = null;
+  private installState: 'idle' | 'checking' | 'ready' | 'manual' | 'prompting' | 'done' = 'idle';
+  private installCleanup: (() => void) | null = null;
+  private lastGameOver: { score: number; wave: number; talents: number; best: number; isNew: boolean } | null = null;
+
+  constructor(
+    root: HTMLElement,
+    private readonly g: Game,
+  ) {
+    this.root = root;
+    this.screenEl = document.createElement('div');
+    this.screenEl.className = 'screens';
+    this.pauseBtn = document.createElement('button');
+    this.pauseBtn.className = 'pause-btn';
+    this.pauseBtn.setAttribute('aria-label', T.paused);
+    this.pauseBtn.innerHTML = SVG.pause;
+    this.pauseBtn.dataset.act = 'pause';
+    root.appendChild(this.screenEl);
+    root.appendChild(this.pauseBtn);
+    root.addEventListener('click', this.onClick);
+  }
+
+  layout(L: Layout): void {
+    const size = 38;
+    this.pauseBtn.style.top = `${L.hud.y + (L.hud.h - size) / 2}px`;
+    this.pauseBtn.style.right = `${L.safe.right + 8}px`;
+    this.root.style.setProperty('--safe-top', `${L.safe.top}px`);
+    this.root.style.setProperty('--safe-bottom', `${L.safe.bottom}px`);
+    this.root.style.setProperty('--safe-left', `${L.safe.left}px`);
+    this.root.style.setProperty('--safe-right', `${L.safe.right}px`);
+  }
+
+  // -------------------------------------------------------------------------
+  // helpers
+  // -------------------------------------------------------------------------
+
+  private icon(kind: string, px = 40): string {
+    const key = `${kind}@${px}`;
+    let url = this.iconCache.get(key);
+    if (!url) {
+      try {
+        url = iconCanvas(kind, px).toDataURL('image/png');
+      } catch {
+        url = '';
+      }
+      this.iconCache.set(key, url);
+    }
+    return `<img class="ic" alt="" src="${url}" width="${px}" height="${px}">`;
+  }
+
+  private coin(px = 18): string {
+    return this.icon('gold', px);
+  }
+
+  private set(screen: Screen, html: string, cls = ''): void {
+    this.screen = screen;
+    this.screenEl.className = `screens ${cls}`;
+    this.screenEl.innerHTML = html;
+    this.pauseBtn.style.display = screen === 'hud' ? 'flex' : 'none';
+    this.root.classList.toggle('modal', screen !== 'hud');
+    // restart entry animations
+    const el = this.screenEl.firstElementChild as HTMLElement | null;
+    if (el) {
+      el.classList.remove('enter');
+      void el.offsetWidth;
+      el.classList.add('enter');
+    }
+  }
+
+  private toggles(): string {
+    const s = this.g.save.data.settings;
+    const t = (key: keyof GameSettings, label: string): string =>
+      `<button class="toggle ${s[key] ? 'on' : 'off'}" data-act="toggle" data-key="${key}" aria-pressed="${s[key]}">${SVG[key]}<span>${label}</span></button>`;
+    return `<div class="toggles">${t('sound', T.sound)}${t('music', T.music)}${t('haptics', T.haptics)}</div>`;
+  }
+
+  private exitBtn(): string {
+    return config.showExitButton ? `<button class="btn ghost" data-act="exit">${T.exit}</button>` : '';
+  }
+
+  private canAffordSomething(): boolean {
+    const d = this.g.save.data;
+    for (const u of UPGRADES) {
+      const lvl = d.upgrades[u.id] ?? 0;
+      if (lvl < u.max && upgradeCost(u, lvl) <= d.talents) return true;
+    }
+    for (const w of WEAPONS) if (!d.weapons.owned.includes(w.id) && w.cost <= d.talents) return true;
+    return false;
+  }
+
+  private armoryButton(primary = false): string {
+    const badge = this.canAffordSomething() ? '<span class="badge" aria-label="!">!</span>' : '';
+    return `<button class="btn ${primary ? 'primary' : ''}" data-act="armory">${T.armory}${badge}</button>`;
+  }
+
+  // -------------------------------------------------------------------------
+  // screens
+  // -------------------------------------------------------------------------
+
+  get onTitleScreen(): boolean {
+    return this.screen === 'title';
+  }
+
+  /** Called when a new version is ready while the player is busy. */
+  setUpdateReady(): void {
+    this.updateReady = true;
+    // refresh the screen that's showing so its update button appears
+    if (this.screen === 'pause') this.showPause();
+    else if (this.screen === 'gameover' && this.lastGameOver) this.showGameOver(this.lastGameOver);
+  }
+
+  private updateButton(): string {
+    return this.updateReady ? `<button class="btn update-btn" data-act="update-now">${esc(T.updateReady)}</button>` : '';
+  }
+
+  showTitle(): void {
+    if (this.updateReady && this.onApplyUpdate) {
+      // back on the title screen: nothing to lose — load the new version now
+      this.onApplyUpdate();
+      return;
+    }
+    const d = this.g.save.data;
+    this.set(
+      'title',
+      `<div class="title-screen">
+        <div class="logo">
+          <div class="crest">${SVG.cross}</div>
+          <h1><span class="l1">${esc(T.title1)}</span><span class="l2">${esc(T.title2)}</span></h1>
+          <p class="tagline">“${esc(T.tagline.t)}”<em>${esc(T.tagline.r)}</em></p>
+          ${this.g.arcade ? `<div class="mode-badge">${esc(T.arcadeBadge)}</div>` : ''}
+        </div>
+        <div class="title-spacer"></div>
+        <div class="menu">
+          <button class="btn primary big" data-act="play">${SVG.play}<span>${T.play}</span></button>
+          ${this.armoryButton()}
+          ${this.toggles()}
+          ${this.exitBtn()}
+        </div>
+        <div class="title-stats">
+          <div><label>${T.best}</label><b>${fmt(d.highScore)}</b></div>
+          <div><label>${T.waveShort}</label><b>${d.bestWave}</b></div>
+          <div><label>${T.talents}</label><b>${this.coin(16)}${fmt(d.talents)}</b></div>
+        </div>
+        ${config.showResetButton === false ? '' : `<button class="link-btn" data-act="reset-ask">${T.resetProgress}</button>`}
+        <p class="imprint">${T.imprint.split(' · ').map((l) => `<span>${esc(l)}</span>`).join('')}</p>
+        <div class="build-stamp">v${esc(VERSION)}${BUILD ? ` · ${esc(BUILD)} UTC` : ''}</div>
+      </div>`,
+      'center',
+    );
+  }
+
+  showResetConfirm(): void {
+    this.set(
+      'confirm-reset',
+      `<div class="card confirm-card" role="alertdialog" aria-labelledby="rt">
+        <h2 id="rt">${T.resetTitle}</h2>
+        <p class="body">${esc(T.resetBody)}</p>
+        <div class="actions">
+          <button class="btn" data-act="reset-cancel">${T.cancel}</button>
+          <button class="btn danger" data-act="reset-do">${T.resetConfirm}</button>
+        </div>
+      </div>`,
+      'center dim',
+    );
+  }
+
+  showQuiz(round: QuizRound): void {
+    this.quizState = { round, answered: false };
+    const letters = ['A', 'B', 'C', 'D'];
+    const answers = round.answers
+      .map((a, i) => `<button class="answer" data-act="quiz-answer" data-i="${i}"><span class="letter">${letters[i]}</span><span class="txt">${esc(a)}</span></button>`)
+      .join('');
+    this.set(
+      'quiz',
+      `<div class="card quiz-card">
+        <div class="quiz-head">${this.icon('scroll', 54)}<div><div class="kicker">${esc(T.quizTitle)}</div><p class="quiz-intro">${esc(T.quizIntro)}</p></div></div>
+        <p class="quiz-q">${esc(round.question)}</p>
+        <div class="quiz-timer" role="progressbar" aria-label="time"><i></i></div>
+        <div class="quiz-answers">${answers}</div>
+        <div class="quiz-result" hidden></div>
+        <button class="btn primary big" data-act="quiz-continue" hidden><span>${T.continue}</span>${SVG.play}</button>
+        <p class="verse quiz-verse">“${esc(T.quizVerse.t)}”<em>${esc(T.quizVerse.r)}</em></p>
+      </div>`,
+      'center dim',
+    );
+    this.startQuizTimer();
+  }
+
+  /** The bar runs down in QUIZ_TIME seconds; only while the page is visible (rAF), so switching apps is fair. */
+  private startQuizTimer(): void {
+    cancelAnimationFrame(this.quizRaf);
+    const bar = this.screenEl.querySelector('.quiz-timer i') as HTMLElement | null;
+    let elapsed = 0;
+    let last = performance.now();
+    let ticked = 1;
+    const step = (now: number): void => {
+      const st = this.quizState;
+      if (!st || st.answered) return;
+      elapsed += Math.min(0.1, Math.max(0, (now - last) / 1000));
+      last = now;
+      const left = Math.max(0, 1 - elapsed / QUIZ_TIME);
+      if (bar) {
+        bar.style.width = `${left * 100}%`;
+        bar.parentElement?.classList.toggle('low', left < 0.35);
+      }
+      const sec = Math.floor(elapsed);
+      if (sec > ticked && elapsed < QUIZ_TIME) {
+        ticked = sec;
+        this.g.audio.play('uiTap', { pitch: 1.3 + sec * 0.12 });
+      }
+      if (elapsed >= QUIZ_TIME) {
+        this.answerQuiz(-1); // too slow counts as a wrong answer
+        return;
+      }
+      this.quizRaf = requestAnimationFrame(step);
+    };
+    this.quizRaf = requestAnimationFrame(step);
+  }
+
+  private answerQuiz(i: number): void {
+    const st = this.quizState;
+    if (!st || st.answered) return;
+    st.answered = true;
+    cancelAnimationFrame(this.quizRaf);
+    const res = this.g.answerQuiz(i);
+    this.screenEl.querySelectorAll<HTMLButtonElement>('.answer').forEach((b, j) => {
+      b.disabled = true;
+      b.classList.add(j === st.round.correct ? 'right' : j === i ? 'wrong' : 'dim');
+    });
+    let html: string;
+    if (res.correct) {
+      const reward = res.upgrade
+        ? `${this.icon(res.upgrade, 28)}${esc(T.quizReward(T.upgrades[res.upgrade].name))}`
+        : esc(T.quizRewardTalents(res.talents ?? 0));
+      html = `<b>${esc(T.quizRight)}</b><span class="reward">${reward}</span>`;
+    } else {
+      html = `<b>${esc(i < 0 ? T.quizTimeUp : T.quizWrong)}</b><span>${esc(T.quizAnswerWas(st.round.answers[st.round.correct]))}</span><span class="pen">${esc(T.quizPenalty)}</span>`;
+    }
+    if (st.round.ref) html += `<em>${esc(st.round.ref)}</em>`;
+    const box = this.screenEl.querySelector('.quiz-result') as HTMLElement | null;
+    if (box) {
+      box.className = `quiz-result ${res.correct ? 'good' : 'bad'}`;
+      box.innerHTML = html;
+      box.hidden = false;
+    }
+    const cont = this.screenEl.querySelector('[data-act="quiz-continue"]') as HTMLElement | null;
+    if (cont) cont.hidden = false;
+  }
+
+  // -------------------------------------------------------------------------
+  // ?install=1 — PWA install card (layered above whatever screen is showing)
+  // -------------------------------------------------------------------------
+
+  showInstall(): void {
+    if (this.installState !== 'idle') return;
+    let autoTried = false;
+    let timedOut = false;
+    this.installState = hasInstallEvent() ? 'prompting' : 'checking';
+    this.renderInstall();
+    const onAvailable = (): void => {
+      // First chance: try the native dialog straight away. Chrome usually wants a tap first,
+      // in which case we fall through to the card with a real button.
+      if (!autoTried && !timedOut) {
+        autoTried = true;
+        this.installState = 'prompting';
+        this.renderInstall();
+        void promptInstall().then((outcome) => {
+          if (this.installState === 'idle') return;
+          if (outcome === 'accepted') this.installState = 'done';
+          else if (outcome === 'dismissed') return this.closeInstall();
+          else this.installState = 'ready';
+          this.renderInstall();
+        });
+        return;
+      }
+      if (this.installState === 'checking' || this.installState === 'manual') {
+        this.installState = 'ready';
+        this.renderInstall();
+      }
+    };
+    const stopAvailable = onInstallAvailable(onAvailable);
+    const stopInstalled = onAppInstalled(() => {
+      this.installState = 'done';
+      this.renderInstall();
+    });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      if (this.installState === 'checking') {
+        this.installState = 'manual';
+        this.renderInstall();
+      }
+    }, 3000);
+    this.installCleanup = () => {
+      stopAvailable();
+      stopInstalled();
+      clearTimeout(timer);
+    };
+  }
+
+  private closeInstall(): void {
+    clearInstallRequest();
+    this.installState = 'idle';
+    this.installCleanup?.();
+    this.installCleanup = null;
+    this.installEl?.remove();
+    this.installEl = null;
+  }
+
+  private renderInstall(): void {
+    const st = this.installState;
+    if (st === 'idle') return;
+    if (!this.installEl) {
+      this.installEl = document.createElement('div');
+      this.installEl.className = 'install-layer';
+      this.root.appendChild(this.installEl);
+    }
+    const el = this.installEl;
+    el.hidden = st === 'prompting';
+    if (st === 'prompting') return;
+    const I = T.install;
+    const title = st === 'done' ? I.successTitle : st === 'manual' ? I.manualTitle : I.title;
+    let body = '';
+    if (st === 'checking') body = `<p class="body spin-line"><span class="spinner" aria-hidden="true"></span>${esc(I.checking)}</p>`;
+    if (st === 'ready') body = `<p class="body">${esc(I.ready)}</p>`;
+    if (st === 'manual') body = `<p class="body">${esc(I.manual[detectPlatform()])}</p><p class="hint">${esc(I.already)}</p>`;
+    if (st === 'done') body = `<p class="body">${esc(I.successText)}</p>`;
+    const primary =
+      st === 'ready'
+        ? `<button class="btn primary big" data-act="install-now"><span>${esc(I.button)}</span></button>`
+        : st === 'manual' || st === 'done'
+          ? `<button class="btn primary big" data-act="install-close"><span>${esc(st === 'done' ? I.successButton : I.close)}</span></button>`
+          : '';
+    const secondary = st === 'ready' || st === 'checking' ? `<button class="link-btn" data-act="install-close">${esc(I.later)}</button>` : '';
+    el.innerHTML = `<div class="card install-card enter" role="dialog" aria-label="${esc(title)}">
+        ${this.icon(st === 'done' ? 'gold' : 'dove', 56)}
+        <h2>${esc(title)}</h2>
+        ${body}
+        ${primary}
+        ${secondary}
+      </div>`;
+  }
+
+  private installNow(): void {
+    // no await before promptInstall(): the tap's user activation must still be on the stack
+    this.installState = 'prompting';
+    const p = promptInstall();
+    this.renderInstall();
+    void p.then((outcome) => {
+      if (outcome === 'accepted') this.installState = 'done';
+      else if (outcome === 'dismissed') return this.closeInstall();
+      else this.installState = 'manual';
+      this.renderInstall();
+    });
+  }
+
+  showHud(_visible: boolean): void {
+    this.set('hud', '');
+  }
+
+  showPause(): void {
+    this.set(
+      'pause',
+      `<div class="card pause-card">
+        <h2>${T.paused}</h2>
+        ${this.updateButton()}
+        ${this.toggles()}
+        <button class="btn primary big" data-act="resume">${SVG.play}<span>${T.resume}</span></button>
+        <button class="btn" data-act="restart">${T.restart}</button>
+        <button class="btn" data-act="title">${T.toTitle}</button>
+        ${this.exitBtn()}
+      </div>`,
+      'center dim',
+    );
+  }
+
+  showTally(t: TallyData): void {
+    const g = this.g;
+    const rows: string[] = [];
+    const row = (label: string, value: string, cls = ''): void => {
+      rows.push(`<div class="row ${cls}" style="--i:${rows.length}"><span>${label}</span><b>${value}</b></div>`);
+    };
+    row(T.redeemed, fmt(t.redeemed));
+    row(T.accuracy, `${Math.round(t.accuracy * 100)}% <small>+${fmt(t.accuracyBonus)}</small>`);
+    row(T.waveBonus, `+${fmt(t.waveBonus)}`);
+    if (t.perfectBonus > 0) row(T.perfectBonus, `+${fmt(t.perfectBonus)}`, 'gold');
+    for (const b of t.blessings) row(T.calfLabel, `✓ ${esc(b)}`, 'gold');
+    if (t.quiz) row(T.quizLabel, `${t.quiz.correct ? '✓' : '✗'} ${esc(t.quiz.text)}`, t.quiz.correct ? 'gold' : 'bad');
+    row(T.talentsEarned, `${this.coin(16)}+${fmt(t.talents)}`, 'gold');
+    this.set(
+      'tally',
+      `<div class="card tally-card">
+        <div class="kicker">${T.wave(t.wave)}</div>
+        <h2>${T.waveCleared}</h2>
+        ${t.perfectBonus > 0 ? `<div class="perfect">${T.perfect}</div>` : ''}
+        <div class="rows">${rows.join('')}</div>
+        <div class="total"><span>${T.score}</span><b>${fmt(g.score)}</b></div>
+        <div class="actions">
+          ${this.armoryButton()}
+          <button class="btn primary" data-act="next">${T.nextWave(t.wave + 1)} ${SVG.play}</button>
+        </div>
+      </div>`,
+      'center dim',
+    );
+  }
+
+  showGameOver(o: { score: number; wave: number; talents: number; best: number; isNew: boolean }): void {
+    this.lastGameOver = o;
+    this.set(
+      'gameover',
+      `<div class="card over-card">
+        <p class="verse">“${esc(T.gameOverVerse.t)}”<em>${esc(T.gameOverVerse.r)}</em></p>
+        ${o.isNew ? `<div class="perfect">${T.newHigh}</div>` : ''}
+        <div class="big-score">${fmt(o.score)}</div>
+        <div class="sub">${T.reachedWave(o.wave)} · ${T.best} ${fmt(o.best)}</div>
+        <div class="earned">${this.coin(18)}<b>+${fmt(o.talents)}</b><span>${T.talentsKept}</span></div>
+        ${this.updateButton()}
+        <button class="btn primary big" data-act="play">${SVG.play}<span>${T.playAgain}</span></button>
+        ${this.armoryButton()}
+        <button class="btn" data-act="title">${T.toTitle}</button>
+        ${this.exitBtn()}
+      </div>`,
+      'center dim',
+    );
+  }
+
+  showArmory(from: ArmoryReturn): void {
+    this.armoryReturn = from;
+    this.g.audio.playMusic('shop');
+    this.renderArmory(true);
+  }
+
+  private statLine(id: UpgradeId, a: ShipStats, b: ShipStats | null): string {
+    const f = (s: ShipStats): string => {
+      switch (id) {
+        case 'shield':
+          return `${s.maxShield}`;
+        case 'armor':
+          return `${s.lives}`;
+        case 'oil':
+          return `${Math.round(s.maxEnergy)}`;
+        case 'trumpets':
+          return `${s.maxBurst}`;
+        case 'sword':
+          return `${s.damage.toFixed(2)}`;
+        case 'sandals':
+          return `${Math.round(s.maxSpeed)}`;
+        case 'crook':
+          return `${Math.round(s.pickupRadius + s.magnetRadius)}`;
+      }
+    };
+    return `<div class="stat">${T.upgrades[id].stat}: <b>${f(a)}</b>${b ? ` → <b class="next">${f(b)}</b>` : ''}</div>`;
+  }
+
+  private renderArmory(animate: boolean, flashId?: string): void {
+    const d = this.g.save.data;
+    const scrollEl = this.screenEl.querySelector('.list') as HTMLElement | null;
+    const scroll = scrollEl ? scrollEl.scrollTop : 0;
+    let cards = '';
+    if (this.armoryTab === 'armor') {
+      for (const u of UPGRADES) {
+        const lvl = d.upgrades[u.id] ?? 0;
+        const max = lvl >= u.max;
+        const cost = upgradeCost(u, lvl);
+        const cur = computeStats(d.upgrades);
+        const next = max ? null : computeStats({ ...d.upgrades, [u.id]: lvl + 1 });
+        const pips = Array.from({ length: u.max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+        const tr = T.upgrades[u.id];
+        cards += `<div class="item ${flashId === u.id ? 'flash' : ''}">
+          ${this.icon(u.id, 44)}
+          <div class="info">
+            <div class="name">${esc(tr.name)} <span class="ref">${esc(tr.ref)}</span></div>
+            <div class="desc">${esc(tr.desc)}</div>
+            ${this.statLine(u.id, cur, next)}
+            <div class="pips">${pips}</div>
+          </div>
+          ${
+            max
+              ? `<div class="maxed">${T.max}</div>`
+              : `<button class="buy ${cost > d.talents ? 'poor' : ''}" data-act="buy" data-id="${u.id}">${this.coin(16)}${fmt(cost)}</button>`
+          }
+        </div>`;
+      }
+    } else {
+      for (const w of WEAPONS) {
+        const owned = d.weapons.owned.includes(w.id);
+        const eq = d.weapons.equipped === w.id;
+        const tr = T.weapons[w.id];
+        let action: string;
+        if (eq) action = `<div class="maxed eq">${T.equipped}</div>`;
+        else if (owned) action = `<button class="buy equip" data-act="equip" data-id="${w.id}">${T.equip}</button>`;
+        else action = `<button class="buy ${w.cost > d.talents ? 'poor' : ''}" data-act="buyw" data-id="${w.id}">${this.coin(16)}${fmt(w.cost)}</button>`;
+        cards += `<div class="item ${flashId === w.id ? 'flash' : ''} ${eq ? 'equipped' : ''}">
+          ${this.icon(w.id, 44)}
+          <div class="info">
+            <div class="name">${esc(tr.name)}</div>
+            <div class="desc">${esc(tr.desc)}</div>
+            <div class="stat">${esc(tr.charge)}</div>
+          </div>
+          ${action}
+        </div>`;
+      }
+    }
+    const back = this.armoryReturn === 'tally' ? `${T.nextWave(this.g.wave + 1)} ${SVG.play}` : T.back;
+    const html = `<div class="armory">
+        <header>
+          <button class="icon-btn" data-act="armory-back" aria-label="${T.back}">${SVG.back}</button>
+          <div class="titles"><h2>${T.armoryTitle}</h2></div>
+          <div class="balance">${this.coin(20)}<b>${fmt(d.talents)}</b></div>
+        </header>
+        <p class="verse">“${esc(T.armoryVerse.t)}”<em>${esc(T.armoryVerse.r)}</em></p>
+        <div class="tabs">
+          <button class="${this.armoryTab === 'armor' ? 'on' : ''}" data-act="tab" data-id="armor">${T.tabArmor}</button>
+          <button class="${this.armoryTab === 'weapons' ? 'on' : ''}" data-act="tab" data-id="weapons">${T.tabWeapons}</button>
+        </div>
+        <div class="list scroll">${cards}</div>
+        <footer><button class="btn primary big" data-act="armory-done">${back}</button></footer>
+      </div>`;
+    if (animate) this.set('armory', html, 'full dim');
+    else {
+      this.screenEl.innerHTML = html;
+      const l = this.screenEl.querySelector('.list') as HTMLElement | null;
+      if (l) l.scrollTop = scroll;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // actions
+  // -------------------------------------------------------------------------
+
+  private onClick = (ev: Event): void => {
+    const el = (ev.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
+    if (!el) return;
+    const act = el.dataset.act!;
+    const g = this.g;
+    if (act !== 'buy' && act !== 'buyw') {
+      g.audio.play('uiTap');
+      haptic('selection');
+    }
+    switch (act) {
+      case 'play':
+        g.audio.unlock();
+        g.startRun();
+        break;
+      case 'pause':
+        g.pause();
+        break;
+      case 'resume':
+        g.resume();
+        break;
+      case 'restart':
+        g.toTitle();
+        g.startRun();
+        break;
+      case 'title':
+        g.toTitle();
+        break;
+      case 'update-now':
+        this.onApplyUpdate?.();
+        break;
+      case 'install-now':
+        this.installNow();
+        break;
+      case 'install-close':
+        this.closeInstall();
+        break;
+      case 'quiz-answer':
+        this.answerQuiz(Number(el.dataset.i));
+        break;
+      case 'quiz-continue':
+        this.quizState = null;
+        g.afterQuiz();
+        break;
+      case 'reset-ask':
+        g.audio.play('uiOpen');
+        this.showResetConfirm();
+        break;
+      case 'reset-cancel':
+        this.showTitle();
+        break;
+      case 'reset-do':
+        g.resetProgress();
+        g.audio.play('uiDeny', { pitch: 0.8 });
+        haptic('warning');
+        break;
+      case 'exit':
+        g.save.commit();
+        send({ type: 'exit' });
+        break;
+      case 'next':
+        g.continueAfterTally();
+        break;
+      case 'armory': {
+        const from: ArmoryReturn = this.screen === 'tally' ? 'tally' : this.screen === 'gameover' ? 'gameover' : 'title';
+        g.audio.play('uiOpen');
+        this.showArmory(from);
+        break;
+      }
+      case 'armory-back':
+      case 'armory-done':
+        this.leaveArmory(act === 'armory-done');
+        break;
+      case 'tab':
+        this.armoryTab = el.dataset.id === 'weapons' ? 'weapons' : 'armor';
+        this.renderArmory(false);
+        break;
+      case 'buy':
+        this.buyUpgrade(el.dataset.id as UpgradeId, el);
+        break;
+      case 'buyw':
+        this.buyWeapon(el.dataset.id as WeaponId, el);
+        break;
+      case 'equip': {
+        const w = el.dataset.id as WeaponId;
+        g.save.data.weapons.equipped = w;
+        if (g.scene === 'play') {
+          g.player.equipped = w;
+          g.player.weapon = w;
+        }
+        g.save.commit();
+        this.renderArmory(false, w);
+        break;
+      }
+      case 'toggle': {
+        const key = el.dataset.key as keyof GameSettings;
+        const on = !g.save.data.settings[key];
+        g.applySettings({ [key]: on });
+        el.classList.toggle('on', on);
+        el.classList.toggle('off', !on);
+        el.setAttribute('aria-pressed', String(on));
+        if (key === 'haptics' && on) haptic('medium');
+        break;
+      }
+    }
+  };
+
+  private leaveArmory(done: boolean): void {
+    const g = this.g;
+    g.refreshStats();
+    switch (this.armoryReturn) {
+      case 'tally':
+        g.audio.playMusic(g.stageMusic);
+        if (done) g.continueAfterTally();
+        else if (g.tally) this.showTally(g.tally);
+        break;
+      case 'gameover':
+        g.audio.playMusic('title');
+        if (this.lastGameOver) this.showGameOver({ ...this.lastGameOver, talents: this.lastGameOver.talents });
+        else this.showTitle();
+        break;
+      default:
+        g.audio.playMusic('title');
+        this.showTitle();
+    }
+  }
+
+  private deny(el: HTMLElement): void {
+    this.g.audio.play('uiDeny');
+    haptic('warning');
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+  }
+
+  private buyUpgrade(id: UpgradeId, el: HTMLElement): void {
+    const g = this.g;
+    const d = g.save.data;
+    const def = UPGRADES.find((u) => u.id === id);
+    if (!def) return;
+    const lvl = d.upgrades[id] ?? 0;
+    if (lvl >= def.max) return;
+    const cost = upgradeCost(def, lvl);
+    if (cost > d.talents) return this.deny(el);
+    d.talents -= cost;
+    d.upgrades[id] = lvl + 1;
+    g.save.commit();
+    g.refreshStats();
+    // apply instantly mid-run where it makes sense
+    if (g.scene === 'play') {
+      const p = g.player;
+      if (id === 'shield') p.shield = Math.min(p.shield + 1, p.stats.maxShield);
+      if (id === 'armor') p.lives += 1;
+      if (id === 'oil') p.energy = p.stats.maxEnergy;
+      if (id === 'trumpets') p.burst = p.maxBurst;
+    }
+    g.audio.play('uiBuy');
+    haptic('success');
+    this.renderArmory(false, id);
+  }
+
+  private buyWeapon(id: WeaponId, el: HTMLElement): void {
+    const g = this.g;
+    const d = g.save.data;
+    const def = WEAPONS.find((w) => w.id === id);
+    if (!def || d.weapons.owned.includes(id)) return;
+    if (def.cost > d.talents) return this.deny(el);
+    d.talents -= def.cost;
+    d.weapons.owned.push(id);
+    d.weapons.equipped = id;
+    if (g.scene === 'play') {
+      g.player.equipped = id;
+      g.player.weapon = id;
+    }
+    g.save.commit();
+    g.audio.play('uiBuy');
+    haptic('success');
+    this.renderArmory(false, id);
+  }
+}

@@ -1,0 +1,33 @@
+export { FaithInvaders, default } from './FaithInvaders';
+export type {
+  FaithInvadersProps,
+  FaithInvadersHandle,
+  FaithInvadersStorage,
+  GameOverInfo,
+  WaveClearInfo,
+} from './FaithInvaders';
+
+export {
+  createVibrationHaptics,
+  createExpoHaptics,
+  createRNHapticFeedback,
+  throttleHaptics,
+} from './haptics';
+export type { HapticHandler, ExpoHapticsModule, RNHapticFeedbackModule } from './haptics';
+
+export { GAME_HTML, GAME_VERSION } from './gameHtml';
+
+export { API_GLOBAL, CONFIG_GLOBAL } from './protocol';
+export type {
+  GameConfig,
+  GameMode,
+  GameSettings,
+  GameToHostMessage,
+  HapticStyle,
+  HostToGameMessage,
+  Insets,
+  Locale,
+  SaveData,
+  UpgradeId,
+  WeaponId,
+} from './protocol';

@@ -1,0 +1,123 @@
+import type { GameSettings, SaveData, UpgradeId, WeaponId } from '../../../native/protocol';
+import { config, send } from './bridge';
+import { UPGRADES, WEAPONS } from './balance';
+
+const LS_KEY = 'faith-invaders:save:v1';
+
+export function defaultSave(): SaveData {
+  return {
+    v: 1,
+    talents: 0,
+    lifetimeTalents: 0,
+    highScore: 0,
+    bestWave: 0,
+    upgrades: {},
+    weapons: { owned: ['bolt'], equipped: 'bolt' },
+    settings: { sound: true, music: true, haptics: true },
+    stats: { gamesPlayed: 0, redeemed: 0 },
+    tutorialDone: false,
+  };
+}
+
+const num = (v: unknown, d: number): number => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.floor(v) : d);
+const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
+
+export function sanitizeSave(raw: unknown): SaveData {
+  const d = defaultSave();
+  if (!raw || typeof raw !== 'object') return d;
+  const r = raw as Record<string, unknown>;
+  if (r.v !== 1) return d;
+  const upgradesIn = (r.upgrades && typeof r.upgrades === 'object' ? r.upgrades : {}) as Record<string, unknown>;
+  const upgrades: Partial<Record<UpgradeId, number>> = {};
+  for (const u of UPGRADES) {
+    const lvl = num(upgradesIn[u.id], 0);
+    if (lvl > 0) upgrades[u.id] = Math.min(lvl, u.max);
+  }
+  const weaponIds = WEAPONS.map((w) => w.id);
+  const wIn = (r.weapons && typeof r.weapons === 'object' ? r.weapons : {}) as Record<string, unknown>;
+  const owned = Array.isArray(wIn.owned)
+    ? (wIn.owned.filter((x) => weaponIds.includes(x as WeaponId)) as WeaponId[])
+    : [];
+  if (!owned.includes('bolt')) owned.unshift('bolt');
+  const equipped = owned.includes(wIn.equipped as WeaponId) ? (wIn.equipped as WeaponId) : 'bolt';
+  const sIn = (r.settings && typeof r.settings === 'object' ? r.settings : {}) as Record<string, unknown>;
+  const stIn = (r.stats && typeof r.stats === 'object' ? r.stats : {}) as Record<string, unknown>;
+  return {
+    v: 1,
+    talents: num(r.talents, 0),
+    lifetimeTalents: num(r.lifetimeTalents, 0),
+    highScore: num(r.highScore, 0),
+    bestWave: num(r.bestWave, 0),
+    upgrades,
+    weapons: { owned: Array.from(new Set(owned)), equipped },
+    settings: {
+      sound: bool(sIn.sound, true),
+      music: bool(sIn.music, true),
+      haptics: bool(sIn.haptics, true),
+    },
+    stats: { gamesPlayed: num(stIn.gamesPlayed, 0), redeemed: num(stIn.redeemed, 0) },
+    tutorialDone: bool(r.tutorialDone, false),
+  };
+}
+
+function readLocal(): unknown {
+  try {
+    const s = window.localStorage.getItem(LS_KEY);
+    return s ? JSON.parse(s) : null;
+  } catch {
+    return null;
+  }
+}
+
+export class SaveStore {
+  data: SaveData;
+  private dirty = false;
+
+  constructor() {
+    // Host-provided save wins (React Native storage); otherwise localStorage.
+    const fromHost = config.save ?? null;
+    this.data = sanitizeSave(fromHost ?? readLocal());
+    if (config.settings) this.applySettings(config.settings, false);
+  }
+
+  replace(raw: unknown): void {
+    this.data = sanitizeSave(raw);
+  }
+
+  /** Back to starting conditions; audio/vibration preferences survive. */
+  reset(): void {
+    const settings = { ...this.data.settings };
+    this.data = defaultSave();
+    this.data.settings = settings;
+    this.commit();
+  }
+
+  applySettings(s: Partial<GameSettings>, persist = true): void {
+    this.data.settings = { ...this.data.settings, ...s };
+    if (persist) this.commit();
+  }
+
+  level(id: UpgradeId): number {
+    return this.data.upgrades[id] ?? 0;
+  }
+
+  markDirty(): void {
+    this.dirty = true;
+  }
+
+  /** Persist now (localStorage + host). */
+  commit(): void {
+    this.dirty = false;
+    const json = JSON.stringify(this.data);
+    try {
+      window.localStorage.setItem(LS_KEY, json);
+    } catch {
+      /* storage may be unavailable inside some WebViews */
+    }
+    send({ type: 'save', data: JSON.parse(json) as SaveData });
+  }
+
+  commitIfDirty(): void {
+    if (this.dirty) this.commit();
+  }
+}

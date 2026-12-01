@@ -1,0 +1,245 @@
+# Faith Invaders — Game Design
+
+> *"The night is far spent, the day is at hand: let us therefore cast off the works of darkness,
+> and let us put on the armour of light."* — Romans 13:12
+
+A Space-Invaders-like arcade shooter. The player flies **the Dove**, a vessel of light,
+against formations of **shadows** (works of darkness). Enemies are not killed but
+**redeemed**: hit by light, they dissolve into golden sparks and a small light rises up.
+Enemy projectiles are the **fiery darts of the wicked** (Eph 6:16), which the
+**Shield of Faith** quenches.
+
+Scripture: English uses the KJV, German uses Luther 1912 (both public domain).
+
+---
+
+## Game modes
+
+Chosen at start-up: `?mode=arcade` on the web, `mode="arcade"` for React Native, or `GameConfig.mode`.
+
+| | **Standard** (default) | **Arcade** |
+|---|---|---|
+| Boosts from the sky (Wings, Fire, Loaves, Manna regen) | last **until the end of the wave** | 12 s / 6 s, carry over into the next wave |
+| Weapon capsules | until the end of the wave | until a life is lost |
+| Laser capsule (Ray of Glory) | **10 s** | **10 s** |
+| Grace (+1 life) | for that wave only: lives are capped to the permanent maximum at the next wave | persists |
+| Golden Calf | grants a **permanent** Armory upgrade (+50 Talents if everything is maxed) | drops coins and a gift |
+
+Permanent progress always comes from the Armory (Talents), the Golden Calf (standard) and the Scroll of Wisdom. The title screen shows an "Arcade mode" badge in arcade mode.
+
+## Controls
+
+Two virtual joysticks in a control panel at the bottom of the screen (on landscape screens they sit in the side margins).
+
+| Stick | Behaviour |
+|---|---|
+| **Left (move)** | Horizontal analog stick. Target velocity = deflection × max speed. Acceleration also scales with deflection, so a light push eases the Dove forward and a full push accelerates hard. Releasing brakes. *Agility* scales top speed and acceleration. |
+| **Right (fire)** | Reacts to pushes (touch-down anywhere in the right zone). **Tap** fires one shot. **Hold** (after ~0.2 s) charges a **power shot**. Releasing fires it. |
+
+Keyboard (desktop testing): ←/→ or A/D to move, Space or K to fire (hold to charge), P or Esc to pause.
+
+## Ship stats
+
+| Stat | Meaning | Base |
+|---|---|---|
+| **Light** (energy) | Each shot costs Light. It regenerates over time. More Light allows longer rapid fire. Charging also uses Light. | 100 max, 16/s regen, 7 per shot |
+| **Consecutive shots** (burst) | Shot charges that refill one at a time. Start: **1**, so only one quick shot, then a short reload. | 1 charge, 0.84 s reload |
+| **Shield** | Each charge absorbs one enemy hit. Refilled at the start of every wave. Shown as a subtle bubble around the Dove with one rim segment per charge; with no charge left a faint dashed red ring warns that the next hit counts. | 1 |
+| **Agility** | Top speed and acceleration. | 190 u/s, 560 u/s² |
+| **Damage** | Damage per shot. | 1 |
+| **Lives** | Hits without shield cost a life. At the start you survive exactly one hit (the shield); the next one ends the game. | 1 |
+
+**Overcharge:** holding a full charge is only safe for **1.5 s**. Then a **1 s warning** starts: the ship shakes harder and harder, the charge glow and the fire-button ring turn red, alarm beeps speed up and the phone vibrates in pulses (a strong buzz at the start, then heavy ticks). Still holding when the warning ends, the ship **explodes and the game is over**, regardless of lives and shields. The timings are `OVERCHARGE_SAFE` and `OVERCHARGE_WARN` in `src/game/core/balance.ts`.
+
+**Charge-shot power** depends on how much rapid fire the ship can do:
+`power = damage × (2.5 + 1.25 × maxConsecutiveShots) × charge`.
+A full charge costs `shotCost × (1.5 + maxConsecutiveShots)` Light. Charging stops growing when Light runs out.
+
+## Rocks of Refuge (bunkers)
+
+*"The LORD is my rock, and my fortress"* (Ps 18:2). Three classic destructible bunkers stand above the Dove's line, centred at x = 90 / 180 / 270 of the 360-wide field. That leaves an open firing lane 66 units wide along each screen edge and 42-unit gaps between the rocks. Each is a grid of 24×16 small cells: a sandstone dome with cut corners, an arched notch underneath and a gold cross carved in. They are rebuilt at the start of every wave.
+
+- **Fiery darts** splat into them and chip a hole that digs slightly downward (radius about 4.5). Dragon fire takes a bigger bite (6), and Goliath's spear the biggest (9).
+- **The Dove's own shots are blocked too**, as in the original, and each chips a small piece. Players can carve a firing hole and shoot through it. The laser pulse stops at the first stone it meets. The charged Glory Orb and the sustained beam burn straight through.
+- **Invaders** that descend into the rocks, and divers that fly through them, plough the cells away.
+- Pickups and coins pass through.
+
+## Weapons (types of shooting)
+
+All weapons share Light, consecutive shots, damage and charge. Weapons are bought and equipped in the Armory, and **weapon capsules** fall during play. A capsule switches the weapon until the next life is lost, so players can try weapons they don't own yet.
+
+| Weapon | Tap | Charged release |
+|---|---|---|
+| **Light Bolts** (default, missiles) | Fast bolt, 1× damage | **Glory Orb**: a large piercing orb with a damage pool that it spends on every enemy it passes through. It also quenches darts. |
+| **Ray of Glory** (laser) | Instant beam up the column that hits the first enemy (0.9× damage, 1.3× Light cost) | **Sustained beam**: a wide piercing beam that follows the ship for 0.5–1.7 s and deals damage per second. |
+| **Dove Seekers** (homing) | Slower homing dove (0.8× damage) | **Flock**: 3 + burst doves, each homing on a different target |
+| **Sower's Seeds** (spread) | 3 seeds in a fan (0.5× damage each) | **Scatter**: a wide fan of 7 + 2×burst seeds |
+
+## Armory (permanent upgrades, paid with Talents)
+
+Talents (Matthew 25:14–30) are collected in play and **kept even after Game Over**. Each upgrade has a cost of `round(base × 1.6^level)`.
+
+| Upgrade | Verse | Effect per level | Max |
+|---|---|---|---|
+| Shield of Faith | Eph 6:16 | +1 shield charge | 5 |
+| Breastplate of Righteousness | Eph 6:14 | +1 life | 3 |
+| Lamp Oil | Matt 25:4 | +30 % Light capacity, +15 % regen | 6 |
+| Trumpets of Jericho | Josh 6:20 | +1 consecutive shot, reload ×0.88 | 6 (= 7 shots) |
+| Two-Edged Sword | Heb 4:12 | +25 % damage & charge power | 6 |
+| Sandals of Peace | Eph 6:15 | +12 % speed, +20 % acceleration | 6 |
+| Shepherd's Crook | Ps 23:4 | Larger pickup radius & magnet pull | 5 |
+
+Weapons: Sower's Seeds 60, Dove Seekers 90, Ray of Glory 120 Talents.
+
+These upgrades support different play styles: *tanky* (Shield + Breastplate), *speedy* (Sandals + Crook), *max damage* (Sword + Trumpets + Oil).
+
+## Falling pickups (in-run)
+
+Pickups drift down with a gentle sway and **must be caught before they leave the screen**. They blink shortly before they are lost.
+
+**Careful:** the Dove's own shots destroy falling powerups and weapon capsules. This includes bolts, seeds, doves, the orb, laser pulses and the sustained beam, and it counts as a miss. A fresh drop is safe for its first 0.6 s, so a piercing shot can't destroy the gift it just freed. Pickups being pulled in after a wave are safe too. Talent coins can be destroyed as well.
+
+| Pickup | Effect |
+|---|---|
+| **Manna** (Ex 16:4) | Refills Light and gives double regen for 6 s |
+| **Shield** | +1 shield charge (up to max; otherwise +score) |
+| **Eagle Wings** (Isa 40:31) | Agility +45 % (until the wave ends; 12 s in arcade) |
+| **Tongues of Fire** (Acts 2:3) | +2 consecutive shots, reload ×0.6, half Light cost (until the wave ends; 12 s in arcade) |
+| **Loaves & Fishes** (Matt 14) | Double projectiles (until the wave ends; 12 s in arcade) |
+| **Grace** | +1 life (rare) |
+| **Weapon capsule** | Switches the weapon until the wave ends (arcade: until a life is lost). The **laser capsule only lasts 10 s** in both modes |
+| **Silver / Gold Talent** | +1 / +5 Talents |
+
+Sources:
+- **Manna from heaven**: a random pickup falls from the top every 14–22 s.
+- **Blessed enemies**: 2–4 enemies per wave glow gold and always drop a pickup.
+- **Golden Calf** (Ex 32): the "mystery ship". It crosses the top every 20–30 s and drops a shower of talents plus a pickup.
+- Any enemy has a small chance to drop a silver talent. Idols drop talents more often.
+
+## Scroll of Wisdom (Bible quiz)
+
+Once per wave, including boss waves, a glowing **Scroll of Wisdom** flutters across the middle of the screen at a random moment. It appears 4–13 s into the combat and drifts sideways in a gentle wave. Shoot it with any weapon to catch it. A scroll icon then shows on the dashboard. If it flies off-screen, there is no quiz that wave.
+
+When the wave is cleared, a **quiz** with 4 shuffled answers appears before the tally. A **timer bar runs down in 7 s** (`QUIZ_TIME`), turns red at the end, and ticks in the last seconds. **No answer in time counts as a wrong answer** ("Time's up"). The countdown only runs while the game is visible. There are 34 questions in English (KJV names) and German (Luther 1912), and none repeats within a run.
+
+- **Right answer:** a blessing, a free **permanent +1 level** of a random Armory upgrade that isn't maxed yet. If everything is maxed, you get +50 Talents instead.
+- **Wrong answer:** the correct answer and its reference are shown, and **the next wave is played without any shield**. It starts at 0 and shield pickups don't restore it, so the first hit costs a life. A red banner hint announces it, and the tally shows the outcome.
+
+The game sends `{ type: 'quizAnswered', correct, question, timedOut }` to the host app. Questions live in `src/game/core/quiz.ts`.
+
+## Enemies
+
+| Enemy | HP | Score | Behaviour |
+|---|---|---|---|
+| Shade | 1 | 10 | Basic dark wisp |
+| Locust | 1 | 20 (40 diving) | Dives out of formation towards the player, then wraps back |
+| Serpent | 3 + ward 1 | 30 | Fires aimed darts |
+| Idol | 5 + ward 1 | 50 | Armoured and slow. Often drops talents |
+| Golden Calf | 4 | 100–300 | Crosses the top. Standard mode: grants a permanent upgrade |
+| Brimstone | 2 | 40 | A molten orb (Gen 19:24). From wave 4: 1 per wave, +1 every 3 waves (max 4). Never blessed. **When shot it bursts**: a ring of fire sweeps the whole screen at 270 u/s (see below) |
+
+The formation marches side to side and steps down at the edges. It speeds up as it shrinks, like the original. If it reaches the Dove's line, the player loses a life and the formation is pushed back.
+
+HP scales by +15 % per 5-wave cycle.
+
+### Brimstone blast
+
+The fire ring expands from the dead Brimstone. Whatever it reaches is checked for a clear line to the blast centre:
+- **The Dove** takes a normal hit (a Shield of Faith charge absorbs it), unless a **Rock of Refuge** stands in between. Then the rock takes a chip and "SHELTERED" appears. Shoot, then duck behind a rock.
+- **Falling powerups and coins** burn up, unless a rock shelters them.
+
+The wave only counts as cleared after every blast has passed. The first Brimstone wave of each run shows a red warning hint.
+
+### Dark wards (regenerating enemy shields)
+
+Some enemies carry a **dark ward**: a violet ring around them with one segment per ward point.
+- Ward points absorb damage before health. Damage beyond the ward carries over to health, so charged shots break wards outright.
+- Every hit resets a 2.2 s timer. Once the timer runs out, the ward regenerates from empty to full in 1.4 s, and the ring visibly refills.
+- **Strategy:** keep hitting the same enemy until it falls. Switching targets lets its ward come back.
+- **Who has one:**
+  - Serpents and Idols always have a 1-point ward.
+  - From wave 6, Shades and Locusts get a 1-point ward with a chance of 15 % plus 3 % per wave (up to 40 %).
+  - Ward points are multiplied by (1 + 0.5 × cycle), rounded.
+- A hint appears in the intro banner of the first warded wave of each run. Fire rate and march speed scale per wave.
+
+## Chapters (stages)
+
+Every 5 waves form a **chapter** that ends with a boss. After each boss the next chapter begins with its own sky, background effects and music. It opens with a banner showing "CHAPTER n · WAVE w", the chapter name and a fitting verse. The chapter name also appears under the wave number in the top bar. The sky blends into the new chapter over about 2.5 s, and the previous chapter's effects fade out. Within a chapter the sky brightens slightly towards the boss wave, and boss waves add a red tint and play the boss music. After chapter V the list starts again: chapter VI looks and sounds like chapter I, but the waves keep getting harder.
+
+| # | Chapter | Waves | Sky | Background effects | Music | Verse |
+|---|---|---|---|---|---|---|
+| I | Night of Bethlehem | 1–5 | night → dawn | shooting stars, the guiding star | `game`: heroic D minor, 126 BPM | Matt 2:10 |
+| II | The Wilderness | 6–10 | desert dusk (amber, rose) | wind-blown sand | `wilderness`: E Phrygian dominant (Hijaz), maqsum hand drums, oud-like plucks, ney-style flute, 108 BPM | Isa 40:3 |
+| III | The Red Sea | 11–15 | deep teal and aqua | rising bubbles | `sea`: A minor, rolling harp arpeggios, swelling pads, 132 BPM | Ex 14:21 |
+| IV | Mount Sinai | 16–20 | storm violet and slate | rain, lightning flashes with bolts | `sinai`: C minor, ostinato bass, brass stabs, timpani, 138 BPM | Ex 19:16 |
+| V | New Jerusalem | 21–25 | royal blue to gold horizon | golden light rays, rising motes, shooting stars | `zion`: bright E major, bells, choir, 128 BPM | Rev 21:2 |
+
+Chapter data lives in `src/game/core/stages.ts`, and the names and verses in `src/game/core/i18n.ts`.
+
+## Bosses (every 5th wave)
+
+- **Goliath** (waves 5, 15, 25…): a giant bronze-armoured warrior. Attacks: a telegraphed spear throw (aimed), dart fans, and summoning shades. Below 50 % HP he enters an enraged phase. *"I come to thee in the name of the LORD of hosts."* (1 Sam 17:45)
+- **The Dragon** (waves 10, 20…): a segmented serpent-dragon whose body follows the head. Only the head takes damage; segments block shots. Attacks: fire-breath fans and dive sweeps. *"And they overcame him by the blood of the Lamb, and by the word of their testimony."* (Rev 12:11)
+
+## Scoring
+
+- Enemy score × combo multiplier. The combo grows with consecutive hits (x1…x5) and resets on a miss or when the player is hit.
+- Wave clear: `wave × 100` + accuracy bonus. A wave with no damage taken gives a **Perfect** bonus (+50 %).
+- Talents per wave clear: `2 + wave`.
+
+## Haptics
+
+| Event | Style |
+|---|---|
+| Shot fired | `selection` (throttled) |
+| Charge full | `light` |
+| Power shot released | `heavy` |
+| Enemy redeemed (big) / boss hit | `light` |
+| Pickup / talent | `light` / `selection` |
+| Shield absorbs a hit | `medium` |
+| Life lost | `error` |
+| Wave clear / boss defeated / purchase | `success` |
+| Not enough Light / can't afford | `warning` |
+
+---
+
+## Audio engine API (`src/game/audio/`)
+
+All audio is synthesised at runtime with WebAudio. There are no asset files.
+
+```ts
+export type SfxName =
+  | 'shootBolt' | 'shootLaser' | 'shootSeeker' | 'shootScatter' | 'shootEmpty'
+  | 'chargeFull' | 'powerShot' | 'flockRelease' | 'scatterBurst'
+  | 'enemyHit' | 'redeem' | 'redeemBig' | 'dart' | 'spear' | 'dive'
+  | 'playerHit' | 'shieldBlock' | 'shieldBreak' | 'invade'
+  | 'powerup' | 'coin' | 'coinBig' | 'lifeUp' | 'weaponPickup' | 'pickupMiss'
+  | 'calfAppear' | 'calfHit' | 'calfRedeem'
+  | 'bossAppear' | 'bossHit' | 'bossRoar' | 'bossDefeat'
+  | 'waveStart' | 'waveClear' | 'gameOver' | 'newHighScore'
+  | 'uiTap' | 'uiOpen' | 'uiBuy' | 'uiDeny';
+
+export type MusicTrack =
+  | 'title' | 'shop' | 'boss' | 'none'
+  | 'game' | 'wilderness' | 'sea' | 'sinai' | 'zion'; // one per chapter
+
+export interface PlayOpts { pitch?: number; pan?: number; volume?: number }
+
+export class AudioEngine {
+  unlock(): void;                         // call from a user gesture (creates/resumes AudioContext)
+  readonly unlocked: boolean;
+  setSfxEnabled(on: boolean): void;
+  setMusicEnabled(on: boolean): void;
+  play(name: SfxName, opts?: PlayOpts): void;
+  chargeStart(): void;                    // rising hum while the fire button is held
+  chargeUpdate(level: number): void;      // 0..1
+  chargeStop(): void;
+  beamStart(): void;                      // sustained laser-beam sound (charged Ray of Glory)
+  beamStop(): void;
+  playMusic(track: MusicTrack): void;     // crossfades
+  setIntensity(level: number): void;      // 0..1, adds layers to the 'game' track
+  duck(seconds: number): void;            // briefly lowers music (for stingers / big moments)
+  suspend(): void;                        // app backgrounded / paused
+  resume(): void;
+}
+```

@@ -1,0 +1,587 @@
+import { WORLD_W, chargePower, weaponDef } from '../core/balance';
+import { circleRect, clamp, dist2, rand, wrapAngle } from '../core/math';
+import { S, blit, blitRot } from '../render/sprites';
+import type { Game } from '../game';
+import { PICKUP_HIT_R, pickupShootable } from './pickups';
+import type { Player } from './player';
+
+export interface Target {
+  x: number;
+  y: number;
+  alive: boolean;
+}
+
+export type ShotKind = 'bolt' | 'seed' | 'dove' | 'orb';
+
+export interface Shot {
+  kind: ShotKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  dmg: number;
+  /** Orb only: damage it can still deal while piercing. */
+  pool: number;
+  life: number;
+  t: number;
+  target: Target | null;
+  hit: Set<object> | null;
+  counted: boolean;
+  alive: boolean;
+}
+
+export type DartKind = 'dart' | 'spear' | 'fire';
+
+export interface Dart {
+  kind: DartKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  t: number;
+  alive: boolean;
+}
+
+export interface BeamFx {
+  x: number;
+  y0: number;
+  y1: number;
+  t: number;
+  max: number;
+  w: number;
+}
+
+function shot(kind: ShotKind, x: number, y: number, vx: number, vy: number, r: number, dmg: number, counted = true): Shot {
+  return { kind, x, y, vx, vy, r, dmg, pool: 0, life: 0, t: 0, target: null, hit: null, counted, alive: true };
+}
+
+// ---------------------------------------------------------------------------
+// Firing
+// ---------------------------------------------------------------------------
+
+export function fireTap(g: Game, p: Player): void {
+  const dmg = p.stats.damage * weaponDef(p.weapon).dmg;
+  const loaves = p.buffs.loaves > 0;
+  const y = p.y - 20;
+  switch (p.weapon) {
+    case 'bolt': {
+      const xs = loaves ? [-7, 7] : [0];
+      for (const ox of xs) g.shots.push(shot('bolt', p.x + ox, y, p.vx * 0.06, -560, 3.5, dmg));
+      g.ws.shots += xs.length;
+      g.audio.play('shootBolt', { pitch: rand(0.96, 1.05), pan: (p.x / WORLD_W) * 1.2 - 0.6 });
+      break;
+    }
+    case 'scatter': {
+      const angs = loaves ? [-28, -14, 0, 14, 28] : [-14, 0, 14];
+      for (const a of angs) {
+        const r = (a * Math.PI) / 180;
+        g.shots.push(shot('seed', p.x, y, Math.sin(r) * 470, -Math.cos(r) * 470, 3.2, dmg, false));
+      }
+      g.audio.play('shootScatter', { pitch: rand(0.96, 1.05) });
+      break;
+    }
+    case 'seekers': {
+      const n = loaves ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const s = shot('dove', p.x + (n > 1 ? (i ? 6 : -6) : 0), y, (n > 1 ? (i ? 70 : -70) : 0) + p.vx * 0.2, -250, 4.5, dmg);
+        s.life = 2.6;
+        g.shots.push(s);
+      }
+      g.ws.shots += n;
+      g.audio.play('shootSeeker', { pitch: rand(0.95, 1.08) });
+      break;
+    }
+    case 'laser': {
+      const xs = loaves ? [p.x - 8, p.x + 8] : [p.x];
+      for (const x of xs) laserPulse(g, p, x, dmg);
+      g.audio.play('shootLaser', { pitch: rand(0.97, 1.04) });
+      break;
+    }
+  }
+}
+
+export function fireCharged(g: Game, p: Player, charge: number): void {
+  const power = chargePower(p.stats.damage, p.maxBurst) * charge;
+  const y = p.y - 22;
+  g.rings.add(p.x, y, 6, 40 + 30 * charge, 0.45, 'rgba(255,236,180,1)', 4);
+  g.shakeIt(3 + charge * 4);
+  switch (p.weapon) {
+    case 'bolt': {
+      const s = shot('orb', p.x, y, 0, -360, 9 + 9 * charge, 0, false);
+      s.pool = power;
+      s.hit = new Set();
+      g.shots.push(s);
+      g.audio.play('powerShot');
+      g.flashIt(0.18 * charge, '255,240,200');
+      break;
+    }
+    case 'laser': {
+      p.beam = {
+        t: 0,
+        dur: 0.45 + 1.25 * charge,
+        dps: chargePower(p.stats.damage, p.maxBurst) * 1.25,
+        w: 9 + 11 * charge,
+      };
+      g.audio.beamStart();
+      g.flashIt(0.12 * charge, '200,250,255');
+      break;
+    }
+    case 'seekers': {
+      const n = Math.round((3 + p.maxBurst) * (0.5 + 0.5 * charge)) + (p.buffs.loaves > 0 ? 2 : 0);
+      const each = (power / n) * 1.6;
+      const taken = new Set<Target>();
+      for (let i = 0; i < n; i++) {
+        const a = ((i / Math.max(1, n - 1)) - 0.5) * 2.4;
+        const s = shot('dove', p.x, y, Math.sin(a) * 260, -Math.cos(a) * 200 - 60, 5, each, false);
+        s.life = 3.2;
+        s.target = findTarget(g, p.x, y, taken);
+        if (s.target) taken.add(s.target);
+        g.shots.push(s);
+      }
+      g.audio.play('flockRelease');
+      break;
+    }
+    case 'scatter': {
+      const n = 7 + 2 * p.maxBurst + (p.buffs.loaves > 0 ? 4 : 0);
+      const each = (power / n) * 1.8;
+      const spread = (110 * Math.PI) / 180;
+      for (let i = 0; i < n; i++) {
+        const a = (i / (n - 1) - 0.5) * spread;
+        const sp = rand(430, 500);
+        g.shots.push(shot('seed', p.x, y, Math.sin(a) * sp, -Math.cos(a) * sp, 4, each, false));
+      }
+      g.audio.play('scatterBurst');
+      break;
+    }
+  }
+}
+
+function laserPulse(g: Game, p: Player, x: number, dmg: number): void {
+  const y0 = p.y - 20;
+  let bestY = -Infinity;
+  let act: (() => void) | null = null;
+  for (const e of g.enemies) {
+    if (!e.alive || e.state === 'enter') continue;
+    if (Math.abs(e.x - x) <= e.hw + 2 && e.y < y0 && e.y + e.hh > bestY) {
+      bestY = e.y + e.hh;
+      act = () => g.hitEnemy(e, dmg, x, e.y + e.hh * 0.5);
+    }
+  }
+  const c = g.calf;
+  if (c && c.alive && Math.abs(c.x - x) <= c.hw + 2 && c.y + c.hh > bestY) {
+    bestY = c.y + c.hh;
+    act = () => g.hitCalf(dmg, x, c.y);
+  }
+  if (g.boss && g.boss.alive) {
+    const r = g.boss.rayTest(x, 2);
+    if (r && r.y > bestY) {
+      bestY = r.y;
+      act = r.part === 'hit' ? () => g.hitBoss(dmg, x, r.y) : () => g.bossBlock(x, r.y);
+    }
+  }
+  for (const d of g.darts) {
+    if (!d.alive || d.kind === 'spear') continue;
+    if (Math.abs(d.x - x) < d.r + 2 && d.y < y0 && d.y > bestY) {
+      bestY = d.y;
+      act = () => g.quenchDart(d);
+    }
+  }
+  let rock = false;
+  const sc = g.scroll;
+  if (sc && sc.alive && Math.abs(sc.x - x) <= sc.hw + 2 && sc.y < y0 && sc.y + sc.hh > bestY) {
+    bestY = sc.y + sc.hh;
+    act = () => g.catchScroll();
+  }
+  for (const k of g.pickups) {
+    if (!pickupShootable(k)) continue;
+    if (Math.abs(k.x - x) < PICKUP_HIT_R + 2 && k.y < y0 && k.y + PICKUP_HIT_R > bestY) {
+      bestY = k.y + PICKUP_HIT_R;
+      rock = true; // counts as a miss
+      act = () => g.destroyPickup(k);
+    }
+  }
+  const rh = g.bunkers.rayUp(x, 2, y0);
+  if (rh && rh.y > bestY) {
+    bestY = rh.y;
+    rock = true;
+    act = () => {
+      rh.b.erode(rh.x, rh.y - 1, 3, 0.7);
+      g.rockHit(x, rh.y, false);
+    };
+  }
+  g.ws.shots++;
+  if (act) {
+    act();
+    if (rock) g.onMiss();
+    else g.onHit();
+  } else {
+    g.onMiss();
+  }
+  g.beamFx.push({ x, y0, y1: act ? bestY : -20, t: 0, max: 0.14, w: 4.5 });
+}
+
+// ---------------------------------------------------------------------------
+// Homing helpers
+// ---------------------------------------------------------------------------
+
+export function findTarget(g: Game, x: number, y: number, exclude?: Set<Target>): Target | null {
+  let best: Target | null = null;
+  let bd = Infinity;
+  const consider = (t: Target): void => {
+    if (!t.alive || (exclude && exclude.has(t))) return;
+    const d = dist2(x, y, t.x, t.y) + (t.y > y ? 60000 : 0);
+    if (d < bd) {
+      bd = d;
+      best = t;
+    }
+  };
+  for (const e of g.enemies) if (e.state !== 'enter') consider(e);
+  if (g.calf) consider(g.calf);
+  if (g.boss && g.boss.alive && !g.boss.entering) consider(g.boss);
+  if (!best && exclude && exclude.size) return findTarget(g, x, y);
+  return best;
+}
+
+// ---------------------------------------------------------------------------
+// Update
+// ---------------------------------------------------------------------------
+
+export function updateShots(g: Game, dt: number): void {
+  const H = g.worldH;
+  for (const s of g.shots) {
+    if (!s.alive) continue;
+    s.t += dt;
+    if (s.kind === 'dove') {
+      if (!s.target || !s.target.alive) s.target = findTarget(g, s.x, s.y);
+      const sp = Math.min(420, Math.hypot(s.vx, s.vy) + 300 * dt);
+      let ang = Math.atan2(s.vy, s.vx);
+      if (s.target) {
+        const want = Math.atan2(s.target.y - s.y, s.target.x - s.x);
+        const turn = (4 + s.t * 6) * dt;
+        ang += clamp(wrapAngle(want - ang), -turn, turn);
+      }
+      s.vx = Math.cos(ang) * sp;
+      s.vy = Math.sin(ang) * sp;
+      if (Math.random() < 0.5) g.parts.spawn(s.x, s.y, 0, 0, 'cyan', 2.5, 0.25, 0);
+    } else if (s.kind === 'orb') {
+      if (Math.random() < 0.9) g.parts.spawn(s.x + rand(-s.r, s.r) * 0.6, s.y + s.r * 0.6, rand(-20, 20), rand(30, 80), 'gold', rand(3, 6), 0.4, 2);
+    }
+    const px = s.x;
+    const py = s.y;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    const out = s.y < -40 || s.y > H + 30 || s.x < -30 || s.x > WORLD_W + 30 || (s.life > 0 && s.t > s.life);
+    if (out) {
+      s.alive = false;
+      if (s.counted) g.onMiss();
+      continue;
+    }
+    // Rocks of Refuge block the Dove's shots too (classic) — the orb carves straight through
+    if (s.kind === 'orb') {
+      if (g.bunkers.hitSegment(px, py, s.x, s.y, s.r * 0.8)) {
+        for (const b of g.bunkers.list) b.erode(s.x, s.y, s.r * 0.6, 0.8);
+        if (Math.random() < 0.5) g.rockHit(s.x, s.y, false, true);
+      }
+    } else {
+      const hit = g.bunkers.hitSegment(px, py, s.x, s.y, s.r * 0.6);
+      if (hit) {
+        hit.b.erode(hit.x, hit.y, s.kind === 'seed' ? 2.6 : 3.2, 0.6);
+        g.rockHit(hit.x, hit.y, false);
+        s.alive = false;
+        if (s.counted) g.onMiss();
+        continue;
+      }
+    }
+    collideShot(g, s);
+  }
+  compact(g.shots);
+}
+
+function collideShot(g: Game, s: Shot): void {
+  // fiery darts can be shot down
+  for (const d of g.darts) {
+    if (!d.alive) continue;
+    if (dist2(s.x, s.y, d.x, d.y) > (s.r + d.r) * (s.r + d.r)) continue;
+    if (s.kind === 'orb') {
+      g.quenchDart(d);
+    } else if (d.kind !== 'spear') {
+      g.quenchDart(d);
+      s.alive = false;
+      if (s.counted) g.onHit();
+      return;
+    }
+  }
+  // Scroll of Wisdom
+  const sc = g.scroll;
+  if (sc && sc.alive && circleRect(s.x, s.y, s.r, sc.x, sc.y, sc.hw, sc.hh)) {
+    g.catchScroll();
+    if (s.kind !== 'orb') {
+      s.alive = false;
+      if (s.counted) g.onHit();
+      return;
+    }
+  }
+  // falling powerups get destroyed by your own shots
+  for (const k of g.pickups) {
+    if (!pickupShootable(k)) continue;
+    if (dist2(s.x, s.y, k.x, k.y) > (s.r + PICKUP_HIT_R) * (s.r + PICKUP_HIT_R)) continue;
+    g.destroyPickup(k);
+    if (s.kind !== 'orb') {
+      s.alive = false;
+      if (s.counted) g.onMiss();
+      return;
+    }
+  }
+  for (const e of g.enemies) {
+    if (!e.alive || e.state === 'enter') continue;
+    if (!circleRect(s.x, s.y, s.r, e.x, e.y, e.hw, e.hh)) continue;
+    if (s.kind === 'orb') {
+      if (s.hit!.has(e)) continue;
+      s.hit!.add(e);
+      const dealt = Math.min(s.pool, e.hp + e.ward);
+      g.hitEnemy(e, dealt, s.x, s.y, true);
+      s.pool -= dealt;
+      if (s.pool <= 0.05) {
+        orbBurst(g, s);
+        return;
+      }
+      continue;
+    }
+    g.hitEnemy(e, s.dmg, s.x, s.y);
+    s.alive = false;
+    if (s.counted) g.onHit();
+    return;
+  }
+  const c = g.calf;
+  if (c && c.alive && circleRect(s.x, s.y, s.r, c.x, c.y, c.hw, c.hh)) {
+    if (s.kind === 'orb') {
+      if (!s.hit!.has(c)) {
+        s.hit!.add(c);
+        const dealt = Math.min(s.pool, c.hp);
+        g.hitCalf(dealt, s.x, s.y);
+        s.pool -= dealt;
+        if (s.pool <= 0.05) orbBurst(g, s);
+      }
+      return;
+    }
+    g.hitCalf(s.dmg, s.x, s.y);
+    s.alive = false;
+    if (s.counted) g.onHit();
+    return;
+  }
+  const b = g.boss;
+  if (b && b.alive && !b.entering) {
+    const r = b.hitTest(s.x, s.y, s.r);
+    if (r === 'hit') {
+      g.hitBoss(s.kind === 'orb' ? s.pool : s.dmg, s.x, s.y);
+      if (s.kind === 'orb') orbBurst(g, s);
+      else s.alive = false;
+      if (s.counted) g.onHit();
+    } else if (r === 'block') {
+      g.bossBlock(s.x, s.y);
+      if (s.kind === 'orb') orbBurst(g, s);
+      else s.alive = false;
+    }
+  }
+}
+
+function orbBurst(g: Game, s: Shot): void {
+  s.alive = false;
+  g.parts.burst(s.x, s.y, 22, 'gold', { speed: 220, size: 7, life: 0.6 });
+  g.parts.burst(s.x, s.y, 10, 'white', { speed: 160, size: 6, life: 0.4 });
+  g.rings.add(s.x, s.y, 4, 46, 0.4, 'rgba(255,230,160,1)', 3);
+}
+
+/** Sustained laser (charged Ray of Glory). */
+export function updateBeam(g: Game, dt: number): void {
+  const p = g.player;
+  const b = p.beam;
+  if (!b) return;
+  const x = p.x;
+  const hw = b.w / 2;
+  const y0 = p.y - 20;
+  let top = -20;
+  const dmg = b.dps * dt;
+  const rock = g.bunkers.rayUp(x, hw * 0.6, y0);
+  if (rock) {
+    top = rock.y;
+    rock.b.erode(rock.x, rock.y - 1, hw * 0.6 + 2, 0.8);
+    if (Math.random() < 0.5) g.rockHit(x, rock.y, false, true);
+  } else if (g.boss && g.boss.alive && !g.boss.entering) {
+    const r = g.boss.rayTest(x, hw);
+    if (r) {
+      if (r.part === 'block') {
+        top = r.y;
+        if (Math.random() < 0.4) g.bossBlock(x, r.y, true);
+      } else {
+        g.hitBoss(dmg, x, r.y, true);
+      }
+    }
+  }
+  for (const e of g.enemies) {
+    if (!e.alive || e.state === 'enter') continue;
+    if (Math.abs(e.x - x) < e.hw + hw && e.y < y0 && e.y + e.hh > top) {
+      g.hitEnemy(e, dmg, x + rand(-hw, hw) * 0.5, e.y + e.hh * 0.5, true);
+    }
+  }
+  const c = g.calf;
+  if (c && c.alive && Math.abs(c.x - x) < c.hw + hw && c.y + c.hh > top) g.hitCalf(dmg, x, c.y, true);
+  for (const d of g.darts) {
+    if (d.alive && Math.abs(d.x - x) < d.r + hw && d.y < y0 && d.y > top) g.quenchDart(d);
+  }
+  for (const k of g.pickups) {
+    if (pickupShootable(k) && Math.abs(k.x - x) < PICKUP_HIT_R + hw && k.y < y0 && k.y > top) g.destroyPickup(k);
+  }
+  const sc = g.scroll;
+  if (sc && sc.alive && Math.abs(sc.x - x) < sc.hw + hw && sc.y < y0 && sc.y + sc.hh > top) g.catchScroll();
+  g.beamTop = top;
+  if (Math.random() < 0.8) g.parts.spawn(x + rand(-hw, hw), rand(Math.max(top, 0), y0), rand(-30, 30), rand(-60, 0), 'gold', rand(2, 4), 0.35, 2);
+}
+
+export function updateDarts(g: Game, dt: number): void {
+  const H = g.worldH;
+  const p = g.player;
+  for (const d of g.darts) {
+    if (!d.alive) continue;
+    d.t += dt;
+    const px = d.x;
+    const py = d.y;
+    d.x += d.vx * dt;
+    d.y += d.vy * dt;
+    const hit = g.bunkers.hitSegment(px, py, d.x, d.y, d.r * 0.6);
+    if (hit) {
+      const big = d.kind !== 'dart';
+      // splat digs slightly downward into the rock, like the original
+      hit.b.erode(hit.x, hit.y + (d.kind === 'spear' ? 3 : 1.5), d.kind === 'spear' ? 9 : d.kind === 'fire' ? 6 : 4.5, 0.55);
+      d.alive = false;
+      g.rockHit(hit.x, hit.y, big);
+      continue;
+    }
+    if (d.kind !== 'spear' && Math.random() < 0.35) {
+      g.parts.spawn(d.x + rand(-1.5, 1.5), d.y - 6, rand(-8, 8), rand(-30, -10), d.kind === 'fire' ? 'red' : 'orange', rand(2, 3.5), 0.25, 1);
+    }
+    if (d.y > H + 30 || d.y < -60 || d.x < -40 || d.x > WORLD_W + 40) {
+      d.alive = false;
+      continue;
+    }
+    if (p.visible && g.playerVulnerable) {
+      const rr = d.r + (d.kind === 'spear' ? 8 : 10);
+      if (dist2(d.x, d.y, p.x, p.y) < rr * rr) {
+        d.alive = false;
+        g.damagePlayer(d.kind === 'spear' ? 'spear' : 'dart', d.x, d.y);
+      }
+    }
+  }
+  compact(g.darts);
+}
+
+export function updateBeamFx(g: Game, dt: number): void {
+  for (const b of g.beamFx) b.t += dt;
+  g.beamFx = g.beamFx.filter((b) => b.t < b.max);
+}
+
+function compact<T extends { alive: boolean }>(arr: T[]): void {
+  let j = 0;
+  for (let i = 0; i < arr.length; i++) if (arr[i].alive) arr[j++] = arr[i];
+  arr.length = j;
+}
+
+// ---------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------
+
+export function drawShots(ctx: CanvasRenderingContext2D, g: Game): void {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const s of g.shots) {
+    switch (s.kind) {
+      case 'bolt':
+        blit(ctx, S.bolt, s.x, s.y);
+        break;
+      case 'seed':
+        blit(ctx, S.seed, s.x, s.y, s.r > 3.5 ? 1.25 : 1);
+        break;
+      case 'dove': {
+        const f = S.miniDove[Math.floor(s.t * 14) % 2];
+        blitRot(ctx, f, s.x, s.y, Math.atan2(s.vx, -s.vy), 1.1);
+        break;
+      }
+      case 'orb': {
+        const r = s.r * (0.6 + 0.4 * Math.min(1, s.pool / 4));
+        const gs = r * 2.8;
+        ctx.globalAlpha = 0.9;
+        ctx.drawImage(S.glow.gold.c, s.x - gs, s.y - gs, gs * 2, gs * 2);
+        const ws = r * 1.4;
+        ctx.globalAlpha = 1;
+        ctx.drawImage(S.glow.white.c, s.x - ws, s.y - ws, ws * 2, ws * 2);
+        blitRot(ctx, S.flare, s.x, s.y, s.t * 3, r / 16);
+        break;
+      }
+    }
+  }
+  // laser pulses
+  for (const b of g.beamFx) {
+    const k = 1 - b.t / b.max;
+    const len = b.y0 - b.y1;
+    ctx.globalAlpha = k * 0.55;
+    ctx.fillStyle = 'rgba(106,242,255,1)';
+    ctx.fillRect(b.x - b.w * 1.4, b.y1, b.w * 2.8, len);
+    ctx.globalAlpha = k;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(b.x - b.w * 0.35, b.y1, b.w * 0.7, len);
+    if (b.y1 > -10) {
+      const fs = 10 * k + 4;
+      ctx.drawImage(S.glow.cyan.c, b.x - fs, b.y1 - fs, fs * 2, fs * 2);
+    }
+  }
+  ctx.globalAlpha = 1;
+  // sustained beam
+  const p = g.player;
+  if (p.beam) {
+    const b = p.beam;
+    const x = p.x;
+    const y0 = p.y - 20;
+    const top = g.beamTop;
+    const fadeIn = Math.min(1, b.t / 0.08);
+    const fadeOut = Math.min(1, (b.dur - b.t) / 0.2);
+    const k = fadeIn * fadeOut;
+    const w = b.w * (0.85 + 0.15 * Math.sin(g.t * 40));
+    const grad = ctx.createLinearGradient(x - w * 1.6, 0, x + w * 1.6, 0);
+    grad.addColorStop(0, 'rgba(255,200,90,0)');
+    grad.addColorStop(0.3, 'rgba(255,215,120,0.55)');
+    grad.addColorStop(0.5, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.7, 'rgba(255,215,120,0.55)');
+    grad.addColorStop(1, 'rgba(255,200,90,0)');
+    ctx.globalAlpha = k;
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - w * 1.6, top, w * 3.2, y0 - top);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - w * 0.22, top, w * 0.44, y0 - top);
+    const gs = w * 2.2;
+    ctx.drawImage(S.glow.gold.c, x - gs, y0 - gs, gs * 2, gs * 2);
+    if (top > -10) blitRot(ctx, S.flare, x, top, g.t * 4, w / 14);
+    ctx.globalAlpha = 1;
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+export function drawDarts(ctx: CanvasRenderingContext2D, g: Game): void {
+  for (const d of g.darts) {
+    const rot = Math.atan2(-d.vx, d.vy);
+    if (d.kind === 'dart') blitRot(ctx, S.dart, d.x, d.y, rot);
+    else if (d.kind === 'spear') {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.7;
+      ctx.drawImage(S.glow.orange.c, d.x - 16, d.y - 16, 32, 32);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      blitRot(ctx, S.spear, d.x, d.y, rot, 1.15);
+    }
+    else {
+      ctx.globalCompositeOperation = 'lighter';
+      blit(ctx, S.fireball, d.x, d.y, 1 + 0.1 * Math.sin(d.t * 30));
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+}

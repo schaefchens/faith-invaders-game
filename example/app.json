@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Faith Invaders Example",
+    "slug": "faith-invaders-example",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#05060f",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "permissions": ["android.permission.VIBRATE"]
+    }
+  }
+}
