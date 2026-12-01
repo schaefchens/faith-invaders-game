@@ -1,5 +1,6 @@
 import { WORLD_W, chargeMul, chargePower, raySpec, tapMul, weaponDef } from '../core/balance';
 import { circleRect, clamp, dist2, rand, wrapAngle } from '../core/math';
+import { B } from '../render/bossSprites';
 import { S, blit, blitRot } from '../render/sprites';
 import type { Game } from '../game';
 import { PICKUP_HIT_R, pickupShootable } from './pickups';
@@ -31,7 +32,10 @@ export interface Shot {
   alive: boolean;
 }
 
-export type DartKind = 'dart' | 'spear' | 'fire';
+export type DartKind = 'dart' | 'spear' | 'fire' | 'wheel' | 'water' | 'shard';
+
+/** Heavy projectiles can't be shot down by ordinary shots (only the Glory Orb and the beam stop them). */
+const HEAVY: ReadonlySet<DartKind> = new Set<DartKind>(['spear', 'wheel']);
 
 export interface Dart {
   kind: DartKind;
@@ -189,7 +193,7 @@ function laserPulse(g: Game, p: Player, x: number, dmg: number): void {
     }
   }
   for (const d of g.darts) {
-    if (!d.alive || d.kind === 'spear') continue;
+    if (!d.alive || HEAVY.has(d.kind)) continue;
     if (Math.abs(d.x - x) < d.r + 2 && d.y < y0 && d.y > bestY) {
       bestY = d.y;
       act = () => g.quenchDart(d);
@@ -313,7 +317,7 @@ function collideShot(g: Game, s: Shot): void {
     if (dist2(s.x, s.y, d.x, d.y) > (s.r + d.r) * (s.r + d.r)) continue;
     if (s.kind === 'orb') {
       g.quenchDart(d);
-    } else if (d.kind !== 'spear') {
+    } else if (!HEAVY.has(d.kind)) {
       g.quenchDart(d);
       s.alive = false;
       if (s.counted) g.onHit();
@@ -463,29 +467,36 @@ export function updateDarts(g: Game, dt: number): void {
     d.t += dt;
     const px = d.x;
     const py = d.y;
+    if (d.kind === 'shard') d.vy += 150 * dt; // lobbed clay falls in an arc
+    if (d.kind === 'wheel' && ((d.x < d.r && d.vx < 0) || (d.x > WORLD_W - d.r && d.vx > 0))) d.vx = -d.vx; // bounces off the walls
     d.x += d.vx * dt;
     d.y += d.vy * dt;
     const hit = g.bunkers.hitSegment(px, py, d.x, d.y, d.r * 0.6);
     if (hit) {
-      const big = d.kind !== 'dart';
+      const big = d.kind !== 'dart' && d.kind !== 'water' && d.kind !== 'shard';
+      const dig = d.kind === 'spear' ? 9 : d.kind === 'wheel' ? 11 : d.kind === 'fire' ? 6 : 4.5;
       // splat digs slightly downward into the rock, like the original
-      hit.b.erode(hit.x, hit.y + (d.kind === 'spear' ? 3 : 1.5), d.kind === 'spear' ? 9 : d.kind === 'fire' ? 6 : 4.5, 0.55);
+      hit.b.erode(hit.x, hit.y + (HEAVY.has(d.kind) ? 3 : 1.5), dig, 0.55);
       d.alive = false;
       g.rockHit(hit.x, hit.y, big);
       continue;
     }
-    if (d.kind !== 'spear' && Math.random() < 0.35) {
+    if ((d.kind === 'dart' || d.kind === 'fire') && Math.random() < 0.35) {
       g.parts.spawn(d.x + rand(-1.5, 1.5), d.y - 6, rand(-8, 8), rand(-30, -10), d.kind === 'fire' ? 'red' : 'orange', rand(2, 3.5), 0.25, 1);
+    } else if (d.kind === 'water' && Math.random() < 0.25) {
+      g.parts.spawn(d.x, d.y - 5, rand(-6, 6), rand(-20, -5), 'cyan', rand(1.5, 2.5), 0.25, 0);
+    } else if (d.kind === 'wheel' && Math.random() < 0.5) {
+      g.parts.spawn(d.x + rand(-6, 6), d.y + 8, rand(-20, 20), rand(-10, 10), 'dust', rand(3, 5), 0.35, 0);
     }
     if (d.y > H + 30 || d.y < -60 || d.x < -40 || d.x > WORLD_W + 40) {
       d.alive = false;
       continue;
     }
     if (p.visible && g.playerVulnerable) {
-      const rr = d.r + (d.kind === 'spear' ? 8 : 10);
+      const rr = d.r + (HEAVY.has(d.kind) ? 8 : 10);
       if (dist2(d.x, d.y, p.x, p.y) < rr * rr) {
         d.alive = false;
-        g.damagePlayer(d.kind === 'spear' ? 'spear' : 'dart', d.x, d.y);
+        g.damagePlayer(HEAVY.has(d.kind) ? 'spear' : 'dart', d.x, d.y);
       }
     }
   }
@@ -593,6 +604,9 @@ export function drawDarts(ctx: CanvasRenderingContext2D, g: Game): void {
       ctx.globalCompositeOperation = 'source-over';
       blitRot(ctx, S.spear, d.x, d.y, rot, 1.15);
     }
+    else if (d.kind === 'wheel') blitRot(ctx, B.wheel, d.x, d.y, d.t * (d.vx >= 0 ? 9 : -9));
+    else if (d.kind === 'water') blit(ctx, B.drop, d.x, d.y);
+    else if (d.kind === 'shard') blitRot(ctx, B.shard, d.x, d.y, d.t * 6);
     else {
       ctx.globalCompositeOperation = 'lighter';
       blit(ctx, S.fireball, d.x, d.y, 1 + 0.1 * Math.sin(d.t * 30));

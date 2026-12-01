@@ -20,7 +20,7 @@ An embeddable, faith-themed arcade shooter in the spirit of Space Invaders, buil
 - **Progression**: Talents (money) are kept between runs. They buy seven upgrades and four weapons, so players can choose to be tanky, speedy or damage-focused.
 - **Content**:
   - 4 enemy types and the Golden Calf "mystery ship".
-  - 2 bosses: Goliath and the Dragon.
+  - 7 bosses with phases: Goliath, Apollyon, Pharaoh's Chariots, the Great Image, the Dragon, Leviathan and the Beast.
   - 8 kinds of falling pickups.
   - Scripture verses between waves.
 - **Chapters**: after every boss a new chapter begins with its own sky, background effects and music:
@@ -161,7 +161,7 @@ Weapons can be bought in the Armory, then upgraded there in 4 levels: a fresh we
 
 Some enemies carry a **dark ward**, a violet ring that absorbs hits and regenerates 2.2 s after the last hit. Focus your fire on one enemy, or use a charged shot to break it.
 
-Every 5th wave is a boss: **Goliath** (spear throws, dart fans, summons) and **the Dragon** (segmented body, fire breath, swoops, fire rain). Every boss ends a **chapter**. The next one changes the sky colours, the background effects (sand, bubbles, storm, light rays) and the music, and it opens with its own verse. See the chapter table in `docs/DESIGN.md`.
+Every 5th wave is a boss, seven in turn: **Goliath**, **Apollyon**, **Pharaoh's Chariots**, **the Great Image**, **the Dragon**, **Leviathan** and **the Beast**. Each fights in phases (2–7) with new attacks per phase; damage never skips a phase, and between phases the boss is briefly untouchable. Every boss ends a **chapter**. The next one changes the sky colours, the background effects (sand, bubbles, storm, light rays) and the music, and it opens with its own verse. See the chapter table in `docs/DESIGN.md`.
 
 Full mechanics, numbers and the audio API are in **[docs/DESIGN.md](docs/DESIGN.md)**.
 
@@ -172,7 +172,8 @@ src/game/
   main.ts              boot, main loop, host messages
   game.ts              game state machine, combat events, scoring
   core/                bridge (RN/web messaging + haptics), save, balance, i18n, input, layout
-  world/               player, shots & weapons, enemies & waves, bosses, pickups, bunkers (Rocks of Refuge)
+  world/               player, shots & weapons, enemies & waves, pickups, bunkers (Rocks of Refuge)
+  world/bosses/        one file per boss + base.ts (phases, entering, dying)
   render/              procedural sprites, background, HUD + joysticks, particles
   ui/overlay.ts        DOM menus: title, armory, pause, wave tally, game over
   audio/               WebAudio engine, 40 synthesised SFX, music sequencer (4 tracks)

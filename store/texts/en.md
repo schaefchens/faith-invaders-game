@@ -48,10 +48,10 @@ Bible arcade shooter & quiz
 ```
 
 ### Promotional text  
-<sub>149 / 170 characters</sub>
+<sub>165 / 170 characters</sub>
 
 ```text
-Put on the armour of light! Fly the Dove through five Bible chapters, face Goliath and the Dragon, and grow in wisdom with the Scroll of Wisdom quiz.
+Put on the armour of light! Fly the Dove through five Bible chapters, face seven bosses from Goliath to the Beast, and grow in wisdom with the Scroll of Wisdom quiz.
 ```
 
 ### Keywords  
@@ -69,7 +69,7 @@ First release: welcome aboard! Put on the armour of light and fly the Dove throu
 ```
 
 ### Description  
-<sub>1663 / 4000 characters</sub>
+<sub>1752 / 4000 characters</sub>
 
 ```text
 Put on the armour of light!
@@ -90,7 +90,7 @@ GROW STRONGER
 
 A JOURNEY THROUGH SCRIPTURE
 • Five chapters: Night of Bethlehem, The Wilderness, The Red Sea, Mount Sinai and New Jerusalem, each with its own sky and music
-• Boss battles against Goliath and the Dragon
+• Seven bosses fought in phases: Goliath, Apollyon, Pharaoh's chariots, the great image of Daniel, the Dragon, Leviathan and the Beast
 • Catch the Scroll of Wisdom and answer a Bible quiz for a blessing
 • A Bible verse opens every wave (King James Version and Luther 1912)
 
@@ -122,7 +122,7 @@ Arcade shooter with Bible verses, boss battles and a quiz. Armour of light!
 ```
 
 ### Full description  
-<sub>1663 / 4000 characters</sub>
+<sub>1752 / 4000 characters</sub>
 
 ```text
 Put on the armour of light!
@@ -143,7 +143,7 @@ GROW STRONGER
 
 A JOURNEY THROUGH SCRIPTURE
 • Five chapters: Night of Bethlehem, The Wilderness, The Red Sea, Mount Sinai and New Jerusalem, each with its own sky and music
-• Boss battles against Goliath and the Dragon
+• Seven bosses fought in phases: Goliath, Apollyon, Pharaoh's chariots, the great image of Daniel, the Dragon, Leviathan and the Beast
 • Catch the Scroll of Wisdom and answer a Bible quiz for a blessing
 • A Bible verse opens every wave (King James Version and Luther 1912)
 
@@ -161,7 +161,7 @@ Made by the grace of God and AI, by a servant of the Lord.
 ## Screenshot captions
 
 - **01-gameplay** — Shine light into the darkness · _Arcade action with a message of hope_
-- **02-goliath** — Face Goliath and the Dragon · _Epic boss battles every fifth wave_
+- **02-goliath** — Face Goliath and the Dragon · _Seven bosses, each fought in phases_
 - **03-quiz** — Grow in wisdom · _Catch the scroll, answer the quiz, be blessed_
 - **04-chapters** — From Bethlehem to New Jerusalem · _Five chapters, each with its own sky and music_
 - **05-refuge** — Take refuge behind the rock · _Brimstone, fiery darts and dark wards: play wisely_

@@ -96,10 +96,13 @@ const LATER: EnemyType[][] = [
   ['idol', 'idol', 'serpent', 'locust', 'shade'],
 ];
 
+/** One boss ends every chapter (wave 5, 10, 15 …) in this order; the list repeats, stronger each time. */
+export const BOSS_ORDER: readonly BossKind[] = ['goliath', 'apollyon', 'chariot', 'image', 'dragon', 'leviathan', 'beast'];
+
 export function waveSpec(n: number): WaveSpec {
   const cycle = Math.floor((n - 1) / 5);
   const idx = (n - 1) % 5;
-  const boss: BossKind | null = idx === 4 ? (cycle % 2 === 0 ? 'goliath' : 'dragon') : null;
+  const boss: BossKind | null = idx === 4 ? BOSS_ORDER[cycle % BOSS_ORDER.length] : null;
   const rows = boss ? [] : cycle === 0 ? EARLY[idx] : LATER[idx];
   return {
     n,

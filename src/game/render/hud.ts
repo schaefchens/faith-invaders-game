@@ -2,7 +2,7 @@ import { WAVE_LONG, WORLD_W } from '../core/balance';
 import { T, fmt } from '../core/i18n';
 import type { Rect } from '../core/layout';
 import { clamp, easeOutCubic, TAU } from '../core/math';
-import { stageFor } from '../core/stages';
+import { roman, stageFor } from '../core/stages';
 import type { Game } from '../game';
 import { S } from './sprites';
 
@@ -63,6 +63,13 @@ export function drawPlayOverlay(ctx: Ctx, g: Game): void {
       ctx.textBaseline = 'bottom';
       ctx.fillStyle = b.enraged ? '#ff8a6a' : '#ffd9a0';
       ctx.fillText(T.bosses[b.kind].name, x0, y + 1);
+      if (b.phaseCount > 1) {
+        // phase as a Roman numeral, right-aligned: "II / III"
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(255,217,160,0.85)';
+        ctx.fillText(`${roman(b.phase + 1)} / ${roman(b.phaseCount)}`, x0 + w, y + 1);
+        ctx.textAlign = 'left';
+      }
       roundRect(ctx, x0, y + 3, w, 6, 3);
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       ctx.fill();
@@ -72,11 +79,14 @@ export function drawPlayOverlay(ctx: Ctx, g: Game): void {
         const gr = ctx.createLinearGradient(x0, 0, x0 + w, 0);
         gr.addColorStop(0, '#ff4a5a');
         gr.addColorStop(1, '#ffb347');
-        ctx.fillStyle = gr;
-        ctx.globalAlpha = b.enraged ? 0.75 + 0.25 * Math.sin(g.t * 10) : 1;
+        ctx.fillStyle = b.transT > 0 ? '#fff2d0' : gr;
+        ctx.globalAlpha = b.transT > 0 ? 0.6 + 0.4 * Math.sin(g.t * 24) : b.enraged ? 0.8 + 0.2 * Math.sin(g.t * 10) : 1;
         ctx.fill();
         ctx.globalAlpha = 1;
       }
+      // notches where the phases end
+      ctx.fillStyle = 'rgba(10,6,20,0.9)';
+      for (const m of b.marks) ctx.fillRect(x0 + w * m - 0.6, y + 2, 1.2, 8);
     }
   }
 

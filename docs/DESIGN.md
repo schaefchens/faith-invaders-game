@@ -59,7 +59,7 @@ A full charge costs `shotCost × (1.5 + maxConsecutiveShots)` Light. Charging st
 
 *"The LORD is my rock, and my fortress"* (Ps 18:2). Three classic destructible bunkers stand above the Dove's line, centred at x = 90 / 180 / 270 of the 360-wide field. That leaves an open firing lane 66 units wide along each screen edge and 42-unit gaps between the rocks. Each is a grid of 24×16 small cells: a sandstone dome with cut corners, an arched notch underneath and a gold cross carved in. They are rebuilt at the start of every wave.
 
-- **Fiery darts** splat into them and chip a hole that digs slightly downward (radius about 4.5). Dragon fire takes a bigger bite (6), and Goliath's spear the biggest (9).
+- **Fiery darts** splat into them and chip a hole that digs slightly downward (radius about 4.5). Fire takes a bigger bite (6), Goliath's spear more (9) and a chariot wheel the most (11).
 - **The Dove's own shots are blocked too**, as in the original, and each chips a small piece. Players can carve a firing hole and shoot through it. The laser pulse stops at the first stone it meets. The charged Glory Orb and the sustained beam burn straight through.
 - **Invaders** that descend into the rocks, and divers that fly through them, plough the cells away.
 - Pickups and coins pass through.
@@ -201,8 +201,21 @@ Chapter data lives in `src/game/core/stages.ts`, and the names and verses in `sr
 
 ## Bosses (every 5th wave)
 
-- **Goliath** (waves 5, 15, 25…): a giant bronze-armoured warrior. Attacks: a telegraphed spear throw (aimed), dart fans, and summoning shades. Below 50 % HP he enters an enraged phase. *"I come to thee in the name of the LORD of hosts."* (1 Sam 17:45)
-- **The Dragon** (waves 10, 20…): a segmented serpent-dragon whose body follows the head. Only the head takes damage; segments block shots. Attacks: fire-breath fans and dive sweeps. *"And they overcame him by the blood of the Lamb, and by the word of their testimony."* (Rev 12:11)
+Seven bosses end the chapters in this order; after wave 35 the list repeats, stronger each time (`BOSS_ORDER` in `src/game/world/enemies.ts`). Each lives in its own file in `src/game/world/bosses/`.
+
+**Phases.** Every boss fights in phases; the health bar shows notches where a phase ends and the phase as "II / III". Damage never skips a phase: it stops at the notch. Then the boss is **untouchable for a short transition** (1.4 s; 0.9 s for the Beast, 1.6 s for the Great Image) with a roar, a flash and the next phase's title. All incoming fire is quenched, a gift drops (every second phase for bosses with many phases) and the phase is worth 500 × (cycle + 1) points. Shared logic: `BossBase` in `bosses/base.ts`.
+
+| Wave | Boss | Can be hurt | Phases |
+|---|---|---|---|
+| 5 | **Goliath** (1 Sam 17) | body, not his shield | I spear throws, dart fans, summoned shades · II *A spear like a weaver's beam*: faster spear, double fans · III *The shield bearer*: a bearer walks in front of him and blocks shots |
+| 10 | **Apollyon** (Rev 9) | body and head; the tail blocks | I locust swarms, scorpion-tail stings · II *The smoke of the pit*: telegraphed dive-bombs straight down · III *Abaddon*: bigger swarms, five-barb stings |
+| 15 | **Pharaoh's Chariots** (Ex 14) | the archer's box; the horses block | I charges across, arrow volleys, spears · II *The wheels come off*: wheels roll down and bounce off the walls (only the orb and the beam stop them) · III *The waters return*: curtains of water with one gap, announced by a shimmer |
+| 20 | **The Great Image** (Dan 2) | only the lowest part left | I feet of iron and clay: lobbed clay shards · II legs of iron: stomps send a shockwave (hide behind a rock) · III belly of brass: fire fans · IV breast of silver: bolts from both fists · V head of gold: columns of light aimed at the Dove (a rock above you shelters you). Each broken part lowers the statue. |
+| 25 | **The Dragon** (Rev 12) | head; the body blocks | I fire breath, swoops, fire rain · II *The great red dragon*: faster and wider · III *Cast out*: flies lower, double breath |
+| 30 | **Leviathan** (Job 41) | a head while it is above the water | Surfaces from whirlpools and dives again; coils of its body drift and block. I fans of fire · II *The deep boils*: the coils spit drops · III *The heads of Leviathan*: two heads |
+| 35 | **The Beast** (Rev 13) | only the marked head (golden aura) | Seven phases, one per head; a severed head is gone and the others fire faster. From phase IV, rings of slow fire from the body. |
+
+Boss health: base × (1 + 0.5 × cycle). Intro and fallen verses are in `src/game/core/i18n.ts` (KJV / Luther 1912).
 
 ## Scoring
 

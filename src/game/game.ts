@@ -16,6 +16,7 @@ import type { Verse } from './core/types';
 import { Background } from './render/background';
 import { Floaters, Particles, Rings, Souls } from './render/fx';
 import { drawControls, drawHud, drawPlayOverlay } from './render/hud';
+import { buildBossSprites } from './render/bossSprites';
 import { S, buildSprites, pickupColor } from './render/sprites';
 import type { Overlay } from './ui/overlay';
 import { createBoss, type Boss } from './world/boss';
@@ -202,6 +203,7 @@ export class Game {
     if (key !== this.spriteKey) {
       this.spriteKey = key;
       buildSprites(k);
+      buildBossSprites();
       this.bunkers.setScale(k);
     }
     // keep the Dove (and the rocks above it) on their line when the screen changes
@@ -915,15 +917,21 @@ export class Game {
   hitBoss(dmg: number, x: number, y: number, continuous = false): void {
     const b = this.boss;
     if (!b || !b.alive || b.entering || b.dying > 0) return;
-    b.hp -= dmg;
+    const res = b.takeDamage(this, dmg);
+    if (res === 'immune') {
+      // changing phase: the light glances off
+      this.bossBlock(x, y, continuous);
+      return;
+    }
     b.flashHit();
     if (!continuous || Math.random() < 0.2) {
       this.parts.burst(x, y, 6, 'gold', { speed: 140, size: 5, life: 0.3 });
       this.audio.play('bossHit', { pitch: rand(0.9, 1.1) });
       haptic('selection');
     }
-    if (b.hp <= 0) {
-      b.hp = 0;
+    if (res === 'phase') {
+      this.bossPhaseBreak(b);
+    } else if (res === 'dead') {
       b.dying = 2.2;
       this.addScore(2000 * (1 + this.spec.cycle), b.x, b.y, false);
       this.audio.play('bossDefeat');
@@ -935,6 +943,27 @@ export class Game {
       for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
       for (const e of this.enemies) if (e.alive) this.redeemEnemy(e, true);
     }
+  }
+
+  /**
+   * A boss lost a phase: a breather (incoming fire is quenched), a gift, and the next phase's title.
+   * The boss is untouchable for its short transition.
+   */
+  private bossPhaseBreak(b: Boss): void {
+    const n = b.phase; // the new phase (0-based)
+    this.addScore(500 * (1 + this.spec.cycle), b.x, b.y, false);
+    this.audio.play('bossDefeat', { volume: 0.55, pitch: 1.3 });
+    this.shakeIt(9);
+    this.flashIt(0.3, '255,240,210');
+    haptic('heavy');
+    for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
+    this.rings.add(b.x, b.y, 10, 130, 0.7, 'rgba(255,230,170,1)', 5);
+    this.parts.burst(b.x, b.y, 36, 'gold', { speed: 240, size: 8, life: 0.8 });
+    // a gift per phase (every second one for bosses with many phases)
+    if (b.phaseCount <= 3 || n % 2 === 0) spawnPickup(this, randomGift(this), b.x, b.y + 16, true);
+    const titles = T.bosses[b.kind].phases;
+    const title = titles[n - 1] ?? T.bossPhase(roman(n + 1));
+    this.setBanner(title, { sub: T.bossPhase(roman(n + 1)), color: '#ffb48a', dur: 2 });
   }
 
   bossBlock(x: number, y: number, quiet = false): void {
@@ -986,7 +1015,8 @@ export class Game {
   quenchDart(d: Dart, quiet = false): void {
     if (!d.alive) return;
     d.alive = false;
-    this.parts.burst(d.x, d.y, quiet ? 4 : 7, 'orange', { speed: 90, size: 4, life: 0.3 });
+    const col = d.kind === 'water' ? 'cyan' : d.kind === 'shard' ? 'dust' : 'orange';
+    this.parts.burst(d.x, d.y, quiet ? 4 : 7, col, { speed: 90, size: 4, life: 0.3 });
     this.parts.burst(d.x, d.y, 3, 'smoke', { speed: 30, size: 7, life: 0.4 });
     if (!quiet) this.audio.play('shieldBlock', { volume: 0.35, pitch: 1.4 });
   }

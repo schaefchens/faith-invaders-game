@@ -67,7 +67,9 @@ export interface Strings {
   moveHint: string;
   fireHint: string;
   light: string;
-  bosses: Record<BossKind, { name: string; intro: Verse; fallen: Verse }>;
+  /** Boss name, intro/fallen verses and the titles of phases II, III, … */
+  bosses: Record<BossKind, { name: string; intro: Verse; fallen: Verse; phases: string[] }>;
+  bossPhase: (n: string) => string;
   verses: Verse[];
   affordable: string;
   resetProgress: string;
@@ -217,6 +219,25 @@ const en: Strings = {
       name: 'GOLIATH',
       intro: { t: 'I come to thee in the name of the LORD of hosts.', r: '1 Samuel 17:45' },
       fallen: { t: "For the battle is the LORD's.", r: '1 Samuel 17:47' },
+      phases: ["A SPEAR LIKE A WEAVER'S BEAM", 'THE SHIELD BEARER'],
+    },
+    apollyon: {
+      name: 'APOLLYON',
+      intro: { t: 'And there came out of the smoke locusts upon the earth: and unto them was given power, as the scorpions of the earth have power.', r: 'Revelation 9:3' },
+      fallen: { t: 'Behold, I give unto you power to tread on serpents and scorpions, and over all the power of the enemy.', r: 'Luke 10:19' },
+      phases: ['THE SMOKE OF THE PIT', 'ABADDON'],
+    },
+    chariot: {
+      name: "PHARAOH'S CHARIOTS",
+      intro: { t: 'The LORD shall fight for you, and ye shall hold your peace.', r: 'Exodus 14:14' },
+      fallen: { t: 'I will sing unto the LORD, for he hath triumphed gloriously: the horse and his rider hath he thrown into the sea.', r: 'Exodus 15:1' },
+      phases: ['THE WHEELS COME OFF', 'THE WATERS RETURN'],
+    },
+    image: {
+      name: 'THE GREAT IMAGE',
+      intro: { t: 'Thou, O king, sawest, and behold a great image.', r: 'Daniel 2:31' },
+      fallen: { t: 'And the stone that smote the image became a great mountain, and filled the whole earth.', r: 'Daniel 2:35' },
+      phases: ['LEGS OF IRON', 'BELLY OF BRASS', 'BREAST OF SILVER', 'HEAD OF GOLD'],
     },
     dragon: {
       name: 'THE DRAGON',
@@ -225,8 +246,22 @@ const en: Strings = {
         r: 'Revelation 12:11',
       },
       fallen: { t: 'O death, where is thy sting? O grave, where is thy victory?', r: '1 Corinthians 15:55' },
+      phases: ['THE GREAT RED DRAGON', 'CAST OUT'],
+    },
+    leviathan: {
+      name: 'LEVIATHAN',
+      intro: { t: 'Canst thou draw out leviathan with an hook?', r: 'Job 41:1' },
+      fallen: { t: 'The LORD on high is mightier than the noise of many waters, yea, than the mighty waves of the sea.', r: 'Psalm 93:4' },
+      phases: ['THE DEEP BOILS', 'THE HEADS OF LEVIATHAN'],
+    },
+    beast: {
+      name: 'THE BEAST',
+      intro: { t: 'I stood upon the sand of the sea, and saw a beast rise up out of the sea, having seven heads and ten horns.', r: 'Revelation 13:1' },
+      fallen: { t: 'These shall make war with the Lamb, and the Lamb shall overcome them: for he is Lord of lords, and King of kings.', r: 'Revelation 17:14' },
+      phases: ['SIX HEADS', 'FIVE HEADS', 'FOUR HEADS', 'THREE HEADS', 'TWO HEADS', 'THE LAST HEAD'],
     },
   },
+  bossPhase: (n) => `PHASE ${n}`,
   verses: [
     { t: 'The light shineth in darkness; and the darkness comprehended it not.', r: 'John 1:5' },
     { t: 'Put on the whole armour of God, that ye may be able to stand against the wiles of the devil.', r: 'Ephesians 6:11' },
@@ -400,6 +435,25 @@ const de: Strings = {
       name: 'GOLIATH',
       intro: { t: 'Ich aber komme zu dir im Namen des HERRN Zebaoth.', r: '1. Samuel 17,45' },
       fallen: { t: 'Denn der Streit ist des HERRN.', r: '1. Samuel 17,47' },
+      phases: ['SEIN SPIESS WIE EIN WEBERBAUM', 'DER SCHILDTRÄGER'],
+    },
+    apollyon: {
+      name: 'APOLLYON',
+      intro: { t: 'Und aus dem Rauch kamen Heuschrecken auf die Erde; und ihnen ward Macht gegeben, wie die Skorpione auf Erden Macht haben.', r: 'Offenbarung 9,3' },
+      fallen: { t: 'Sehet, ich habe euch Macht gegeben, zu treten auf Schlangen und Skorpione, und über alle Gewalt des Feindes.', r: 'Lukas 10,19' },
+      phases: ['DER RAUCH DES ABGRUNDS', 'ABADDON'],
+    },
+    chariot: {
+      name: 'PHARAOS WAGEN',
+      intro: { t: 'Der HERR wird für euch streiten, und ihr werdet stille sein.', r: '2. Mose 14,14' },
+      fallen: { t: 'Ich will dem HERRN singen, denn er hat eine herrliche Tat getan; Roß und Wagen hat er ins Meer gestürzt.', r: '2. Mose 15,1' },
+      phases: ['DIE RÄDER FALLEN AB', 'DAS WASSER KEHRT WIEDER'],
+    },
+    image: {
+      name: 'DAS GROSSE BILD',
+      intro: { t: 'Du, König, sahst, und siehe, ein großes und hohes Bild stand vor dir.', r: 'Daniel 2,31' },
+      fallen: { t: 'Der Stein aber, der das Bild schlug, ward ein großer Berg, daß er die ganze Welt füllte.', r: 'Daniel 2,35' },
+      phases: ['SCHENKEL AUS EISEN', 'BAUCH AUS ERZ', 'BRUST AUS SILBER', 'HAUPT AUS GOLD'],
     },
     dragon: {
       name: 'DER DRACHE',
@@ -408,8 +462,22 @@ const de: Strings = {
         r: 'Offenbarung 12,11',
       },
       fallen: { t: 'Tod, wo ist dein Stachel? Hölle, wo ist dein Sieg?', r: '1. Korinther 15,55' },
+      phases: ['DER GROSSE ROTE DRACHE', 'AUSGEWORFEN'],
+    },
+    leviathan: {
+      name: 'LEVIATHAN',
+      intro: { t: 'Kannst du den Leviathan ziehen mit dem Haken?', r: 'Hiob 40,25' },
+      fallen: { t: 'Die Wasserwogen im Meer sind groß und brausen greulich; der HERR aber ist noch größer in der Höhe.', r: 'Psalm 93,4' },
+      phases: ['DIE TIEFE SIEDET', 'DIE KÖPFE DES LEVIATHAN'],
+    },
+    beast: {
+      name: 'DAS TIER',
+      intro: { t: 'Und ich trat an den Sand des Meeres und sah ein Tier aus dem Meer steigen, das hatte sieben Häupter und zehn Hörner.', r: 'Offenbarung 13,1' },
+      fallen: { t: 'Diese werden streiten mit dem Lamm, und das Lamm wird sie überwinden; denn es ist der HERR aller Herren und der König aller Könige.', r: 'Offenbarung 17,14' },
+      phases: ['SECHS HÄUPTER', 'FÜNF HÄUPTER', 'VIER HÄUPTER', 'DREI HÄUPTER', 'ZWEI HÄUPTER', 'DAS LETZTE HAUPT'],
     },
   },
+  bossPhase: (n) => `PHASE ${n}`,
   verses: [
     { t: 'Das Licht scheint in der Finsternis, und die Finsternis hat’s nicht begriffen.', r: 'Johannes 1,5' },
     { t: 'Ziehet an den Harnisch Gottes, daß ihr bestehen könnt gegen die listigen Anschläge des Teufels.', r: 'Epheser 6,11' },

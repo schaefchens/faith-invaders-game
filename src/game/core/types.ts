@@ -14,7 +14,7 @@ export type PickupKind =
 
 export type EnemyType = 'shade' | 'locust' | 'serpent' | 'idol' | 'brimstone';
 
-export type BossKind = 'goliath' | 'dragon';
+export type BossKind = 'goliath' | 'apollyon' | 'chariot' | 'image' | 'dragon' | 'leviathan' | 'beast';
 
 export interface Verse {
   t: string;

@@ -48,10 +48,10 @@ Bibel-Arcade-Shooter & Quiz
 ```
 
 ### Promotional text  
-<sub>152 / 170 characters</sub>
+<sub>167 / 170 characters</sub>
 
 ```text
-Leg die Waffen des Lichts an! Flieg die Taube durch fünf biblische Kapitel, stell dich Goliath und dem Drachen und wachse mit dem Bibelquiz in Weisheit.
+Leg die Waffen des Lichts an! Flieg die Taube durch fünf biblische Kapitel, stell dich sieben Bossen von Goliath bis zum Tier und wachse mit dem Bibelquiz in Weisheit.
 ```
 
 ### Keywords  
@@ -69,7 +69,7 @@ Die erste Version: willkommen an Bord! Leg die Waffen des Lichts an und flieg di
 ```
 
 ### Description  
-<sub>1841 / 4000 characters</sub>
+<sub>1929 / 4000 characters</sub>
 
 ```text
 Leg die Waffen des Lichts an!
@@ -90,7 +90,7 @@ WERDE STÄRKER
 
 EINE REISE DURCH DIE SCHRIFT
 • Fünf Kapitel: Nacht von Bethlehem, Die Wüste, Das Rote Meer, Der Berg Sinai und Das neue Jerusalem, jedes mit eigenem Himmel und eigener Musik
-• Bosskämpfe gegen Goliath und den Drachen
+• Sieben Bosse in mehreren Phasen: Goliath, Apollyon, Pharaos Wagen, das große Bild aus Daniel, der Drache, Leviathan und das Tier
 • Fang die Schriftrolle der Weisheit und beantworte ein Bibelquiz für einen Segen
 • Ein Bibelvers eröffnet jede Welle (Luther 1912 und King James)
 
@@ -122,7 +122,7 @@ Arcade-Shooter mit Bibelversen, Bosskämpfen und Quiz. Waffen des Lichts!
 ```
 
 ### Full description  
-<sub>1841 / 4000 characters</sub>
+<sub>1929 / 4000 characters</sub>
 
 ```text
 Leg die Waffen des Lichts an!
@@ -143,7 +143,7 @@ WERDE STÄRKER
 
 EINE REISE DURCH DIE SCHRIFT
 • Fünf Kapitel: Nacht von Bethlehem, Die Wüste, Das Rote Meer, Der Berg Sinai und Das neue Jerusalem, jedes mit eigenem Himmel und eigener Musik
-• Bosskämpfe gegen Goliath und den Drachen
+• Sieben Bosse in mehreren Phasen: Goliath, Apollyon, Pharaos Wagen, das große Bild aus Daniel, der Drache, Leviathan und das Tier
 • Fang die Schriftrolle der Weisheit und beantworte ein Bibelquiz für einen Segen
 • Ein Bibelvers eröffnet jede Welle (Luther 1912 und King James)
 
@@ -161,7 +161,7 @@ Gemacht durch Gottes Gnade und KI, von einem Diener des Herrn.
 ## Screenshot captions
 
 - **01-gameplay** — Bring Licht in die Finsternis · _Arcade-Action mit einer Botschaft der Hoffnung_
-- **02-goliath** — Stell dich Goliath und dem Drachen · _Epische Bosskämpfe in jeder fünften Welle_
+- **02-goliath** — Stell dich Goliath und dem Drachen · _Sieben Bosse, jeder in mehreren Phasen_
 - **03-quiz** — Wachse in Weisheit · _Fang die Schriftrolle, beantworte das Quiz, empfange Segen_
 - **04-chapters** — Von Bethlehem ins neue Jerusalem · _Fünf Kapitel mit eigenem Himmel und eigener Musik_
 - **05-refuge** — Such Zuflucht hinter dem Felsen · _Schwefel, feurige Pfeile und dunkle Schilde: spiel mit Weisheit_

@@ -52,19 +52,19 @@ export function blitRot(ctx: Ctx, s: Sprite, x: number, y: number, rot: number, 
 // helpers
 // ---------------------------------------------------------------------------
 
-function radial(g: Ctx, x: number, y: number, r: number, stops: [number, string][]): CanvasGradient {
+export function radial(g: Ctx, x: number, y: number, r: number, stops: [number, string][]): CanvasGradient {
   const gr = g.createRadialGradient(x, y, 0, x, y, r);
   for (const [o, c] of stops) gr.addColorStop(o, c);
   return gr;
 }
 
-function linear(g: Ctx, x0: number, y0: number, x1: number, y1: number, stops: [number, string][]): CanvasGradient {
+export function linear(g: Ctx, x0: number, y0: number, x1: number, y1: number, stops: [number, string][]): CanvasGradient {
   const gr = g.createLinearGradient(x0, y0, x1, y1);
   for (const [o, c] of stops) gr.addColorStop(o, c);
   return gr;
 }
 
-function glow(g: Ctx, r: number, color: string, alpha = 1, x = 0, y = 0): void {
+export function glow(g: Ctx, r: number, color: string, alpha = 1, x = 0, y = 0): void {
   g.save();
   g.globalAlpha = alpha;
   g.fillStyle = radial(g, x, y, r, [
@@ -77,7 +77,7 @@ function glow(g: Ctx, r: number, color: string, alpha = 1, x = 0, y = 0): void {
   g.restore();
 }
 
-function eye(g: Ctx, x: number, y: number, rx: number, ry: number, rot: number, core: string, outer: string): void {
+export function eye(g: Ctx, x: number, y: number, rx: number, ry: number, rot: number, core: string, outer: string): void {
   g.save();
   g.translate(x, y);
   g.rotate(rot);
