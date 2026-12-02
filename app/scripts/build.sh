@@ -3,7 +3,11 @@
 #
 #   bash scripts/build.sh android      release APK (install on a phone) + AAB (upload to Google Play)
 #   bash scripts/build.sh ios          Release build for the iOS Simulator (no Apple account needed)
-#   bash scripts/build.sh ios-archive  App Store archive: needs APPLE_TEAM_ID and Xcode signed in
+#   bash scripts/build.sh ios-device   Release build signed for development, installed + launched on the
+#                                      connected iPhone (IOS_DEVICE=<id> to pick one; xcrun devicectl list devices)
+#   bash scripts/build.sh ios-archive  App Store archive
+#
+# iOS signing uses the team in app.json (ios.appleTeamId) or APPLE_TEAM_ID; Xcode must be signed in to it.
 #   bash scripts/build.sh all          android + ios
 #
 # ios/ and android/ are regenerated from app.json on every build (expo prebuild --clean); never edit them.
@@ -19,6 +23,8 @@ mkdir -p "$OUT"
 VERSION=$(node -p "require('./app.json').expo.version")
 ANDROID_CODE=$(node -p "require('./app.json').expo.android.versionCode")
 IOS_BUILD=$(node -p "require('./app.json').expo.ios.buildNumber")
+BUNDLE_ID=$(node -p "require('./app.json').expo.ios.bundleIdentifier")
+APPLE_TEAM_ID="${APPLE_TEAM_ID:-$(node -p "require('./app.json').expo.ios.appleTeamId || ''")}"
 
 info() { printf '\033[34m==>\033[0m %s\n' "$*"; }
 ok() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
@@ -103,8 +109,47 @@ build_ios() {
   ok "$(basename "$zip")  $(du -h "$zip" | cut -f1)  (unzip, then drag the .app onto a running Simulator)"
 }
 
+# The first paired, available iPhone/iPad (or IOS_DEVICE).
+pick_device() {
+  if [ -n "${IOS_DEVICE:-}" ]; then echo "$IOS_DEVICE"; return; fi
+  local json="$OUT/devices.json"
+  xcrun devicectl list devices --json-output "$json" >/dev/null 2>&1 || return 1
+  node -e "
+    const d = require('$json').result.devices.filter((x) =>
+      x.connectionProperties && x.connectionProperties.pairingState === 'paired' &&
+      x.hardwareProperties && x.hardwareProperties.platform === 'iOS' &&
+      x.deviceProperties && x.deviceProperties.developerModeStatus === 'enabled');
+    if (!d.length) process.exit(1);
+    console.log(d[0].identifier);"
+}
+
+build_ios_device() {
+  [ -n "$APPLE_TEAM_ID" ] || die "set ios.appleTeamId in app.json or APPLE_TEAM_ID"
+  local device
+  device=$(pick_device) || die "no paired iPhone with Developer Mode found (connect it, trust this Mac, enable Developer Mode)"
+  ios_prebuild
+  info "iOS: Release build for a device, team $APPLE_TEAM_ID"
+  local log="$OUT/ios-device.log"
+  if ! xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release \
+    -destination 'generic/platform=iOS' -derivedDataPath ios/build \
+    DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates build >"$log" 2>&1; then
+    grep -E "error:|BUILD FAILED" "$log" | tail -n 30 >&2 || tail -n 40 "$log" >&2
+    die "device build failed — full log: $log"
+  fi
+  local app="ios/build/Build/Products/Release-iphoneos/$SCHEME.app"
+  info "iOS: installing on device $device"
+  xcrun devicectl device install app --device "$device" "$app" >"$OUT/ios-install.log" 2>&1 || {
+    tail -n 20 "$OUT/ios-install.log" >&2
+    die "install failed — full log: $OUT/ios-install.log"
+  }
+  ok "installed $BUNDLE_ID"
+  xcrun devicectl device process launch --device "$device" "$BUNDLE_ID" >/dev/null 2>&1 &&
+    ok "launched (unlock the phone if it doesn't show)" ||
+    printf '  \033[33m!\033[0m installed, but not launched: open it on the phone (first time: trust the developer in Settings → General → VPN & Device Management)\n'
+}
+
 build_ios_archive() {
-  [ -n "${APPLE_TEAM_ID:-}" ] || die "set APPLE_TEAM_ID (developer.apple.com → Account → Membership details)"
+  [ -n "$APPLE_TEAM_ID" ] || die "set ios.appleTeamId in app.json or APPLE_TEAM_ID"
   ios_prebuild
   info "iOS: App Store archive for team $APPLE_TEAM_ID"
   local archive="$OUT/FaithInvaders-$VERSION-$IOS_BUILD.xcarchive"
@@ -124,11 +169,12 @@ build_game
 case "$TARGET" in
   android) build_android ;;
   ios) build_ios ;;
+  ios-device) build_ios_device ;;
   ios-archive) build_ios_archive ;;
   all)
     build_android
     build_ios
     ;;
-  *) die "unknown target '$TARGET' (android | ios | ios-archive | all)" ;;
+  *) die "unknown target '$TARGET' (android | ios | ios-device | ios-archive | all)" ;;
 esac
 info "Done — $OUT"

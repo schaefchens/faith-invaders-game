@@ -22,7 +22,8 @@ cd app
 npm install
 npm run build:android      # → build/faith-invaders-<version>-<code>.apk and .aab
 npm run build:ios          # → build/faith-invaders-<version>-<build>-simulator.zip
-APPLE_TEAM_ID=XXXXXXXXXX npm run build:ios-archive   # → build/FaithInvaders-<version>-<build>.xcarchive
+npm run build:ios-device   # signed development build, installed + launched on the connected iPhone
+npm run build:ios-archive  # → build/FaithInvaders-<version>-<build>.xcarchive (App Store)
 ```
 
 `scripts/build.sh` rebuilds the game first (so the app ships the current version), regenerates
@@ -74,9 +75,12 @@ printf 'storeFile=upload-keystore.jks\nstorePassword=%s\nkeyAlias=upload\nkeyPas
   > credentials/android-signing.properties
 ```
 
-**iOS.** Simulator builds need no signing. For the App Store you need a paid Apple Developer account:
-sign Xcode into it (Xcode → Settings → Accounts), create the app in App Store Connect with the bundle ID
-above, then run `build:ios-archive` with your Team ID and upload the archive from Xcode's Organizer
+**iOS.** Simulator builds need no signing. Device and App Store builds use the team in `app.json`
+(`ios.appleTeamId`, override with `APPLE_TEAM_ID`); Xcode must be signed in to that account (Xcode →
+Settings → Accounts) and creates the certificates and profiles itself. For a phone: connect it, trust this
+Mac, enable Developer Mode (Settings → Privacy & Security), then `build:ios-device` (`IOS_DEVICE=<id>` picks
+one of several; `xcrun devicectl list devices`). For the App Store, create the app in App Store Connect with
+the bundle ID above, then run `build:ios-archive` and upload the archive from Xcode's Organizer
 (Distribute App → App Store Connect). Or open `ios/FaithInvaders.xcworkspace` after `npm run prebuild`
 and use Product → Archive.
 

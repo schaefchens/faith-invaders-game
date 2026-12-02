@@ -11,6 +11,7 @@
     "ios": {
       "bundleIdentifier": "de.schaefchens.games.faithinvaders",
       "buildNumber": "1",
+      "appleTeamId": "VC3XZYH73G",
       "supportsTablet": true,
       "requireFullScreen": true,
       "config": {

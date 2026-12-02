@@ -10,6 +10,7 @@
     "prebuild": "expo prebuild --clean",
     "build:android": "bash scripts/build.sh android",
     "build:ios": "bash scripts/build.sh ios",
+    "build:ios-device": "bash scripts/build.sh ios-device",
     "build:ios-archive": "bash scripts/build.sh ios-archive",
     "build": "bash scripts/build.sh all",
     "typecheck": "tsc --noEmit"
