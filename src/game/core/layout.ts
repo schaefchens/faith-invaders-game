@@ -27,6 +27,13 @@ export interface Layout {
   /** CSS px per world unit. */
   scale: number;
   worldH: number;
+  /**
+   * World units visible across the playfield. Phones show less than WORLD_W, so the game is drawn
+   * bigger, and the view pans with the Dove (Game.camX).
+   */
+  viewW: number;
+  /** World units at the top of the playfield that the HUD covers (portrait: the empty sky above the formation). */
+  top: number;
   panels: Rect[];
   move: StickLayout;
   fire: StickLayout;
@@ -34,7 +41,16 @@ export interface Layout {
 }
 
 const HUD_H = 46;
-const MIN_WORLD_H = 460;
+/**
+ * The world is at least this tall everywhere (landscape: exactly), so the formation has as far to
+ * fall on a phone as on a laptop. In portrait the HUD sits over the top of it, the empty sky above
+ * the formation.
+ */
+const MIN_WORLD_H = 440;
+/** Phones: draw the world at about this many CSS px per unit (a laptop shows ~1.8)… */
+const PHONE_SCALE = 1.45;
+/** …showing at least this much of its width; the rest pans into view as the Dove moves. */
+const MIN_VIEW_W = 288;
 
 export function computeLayout(cw: number, ch: number, dpr: number, safe: Insets): Layout {
   const landscape = cw > ch * 1.1;
@@ -42,15 +58,24 @@ export function computeLayout(cw: number, ch: number, dpr: number, safe: Insets)
   const playTop = safe.top + HUD_H;
 
   if (!landscape) {
-    const inner = clamp(ch * 0.22, 140, 200);
+    const inner = clamp(ch * 0.2, 132, 190);
     const panelH = inner + safe.bottom;
     const panel: Rect = { x: 0, y: ch - panelH, w: cw, h: panelH };
-    const playH = panel.y - playTop;
+    const playY = safe.top; // the HUD overlays the top of the playfield
+    const playH = panel.y - playY;
     let playW = cw - safe.left - safe.right;
-    if ((playH * WORLD_W) / playW < MIN_WORLD_H) playW = (playH * WORLD_W) / MIN_WORLD_H;
-    const play: Rect = { x: (cw - playW) / 2, y: playTop, w: playW, h: playH };
-    const scale = playW / WORLD_W;
-    const r = clamp(inner * 0.3, 40, 58);
+    // zoom in on small screens (narrower view, see MIN_VIEW_W), as far as the world's height allows
+    const want = playW / clamp(playW / PHONE_SCALE, MIN_VIEW_W, WORLD_W);
+    let scale = Math.min(want, playH / MIN_WORLD_H);
+    let viewW = playW / scale;
+    if (viewW > WORLD_W) {
+      // too short for the full width (tablets): a narrower playfield, centred
+      viewW = WORLD_W;
+      playW = WORLD_W * scale;
+    }
+    scale = playW / viewW;
+    const play: Rect = { x: (cw - playW) / 2, y: playY, w: playW, h: playH };
+    const r = clamp(inner * 0.32, 42, 58);
     const cy = panel.y + inner * 0.53;
     const moveCx = safe.left + r + 22;
     const fireCx = cw - safe.right - r - 22;
@@ -70,6 +95,8 @@ export function computeLayout(cw: number, ch: number, dpr: number, safe: Insets)
       play,
       scale,
       worldH: playH / scale,
+      viewW,
+      top: (hud.y + hud.h - playY) / scale,
       panels: [panel],
       move,
       fire,
@@ -111,6 +138,8 @@ export function computeLayout(cw: number, ch: number, dpr: number, safe: Insets)
     play,
     scale,
     worldH: playH / scale,
+    viewW: WORLD_W,
+    top: 0,
     panels: [
       { x: 0, y: 0, w: play.x, h: ch },
       { x: play.x + play.w, y: 0, w: cw - play.x - play.w, h: ch },

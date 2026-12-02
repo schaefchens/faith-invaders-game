@@ -89,6 +89,9 @@ and use Product → Archive.
 - **Patched dependency.** `patches/expo-modules-jsi+58.0.24.patch` (applied by `patch-package` on every
   `npm install`) fixes one line that Xcode 26.3's Swift 6.3 compiler rejects ("sending 'slot' risks
   causing data races"). Delete the patch once an Expo update builds without it.
+- **Silent mode (iOS).** The game is silent while the Ring/Silent switch is on, the usual rule for
+  games (the player's own music keeps playing). This is deliberate: the WebView does not set
+  `ignoreSilentHardwareSwitch`. "No sound" on an iPhone usually means the switch is on.
 - **Android system bars.** The navigation bar is transparent with light buttons over the game
   (`expo-navigation-bar`: `enforceContrast: false`, `style: light`); the status bar is hidden.
 - **Disk space.** Gradle (`.gradle-home/`), Xcode (`ios/build/`) and the generated projects take several

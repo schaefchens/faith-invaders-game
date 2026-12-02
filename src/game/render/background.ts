@@ -309,7 +309,7 @@ export class Background {
 
     // the guiding star
     const sx = L.play.x + L.play.w * 0.84;
-    const sy = L.play.y + Math.min(60, L.play.h * 0.08);
+    const sy = L.hud.y + L.hud.h + Math.min(60, L.play.h * 0.08);
     ctx.globalAlpha = (0.45 + 0.15 * Math.sin(t * 1.3)) * this.theme.flare;
     const fs = (0.9 + 0.08 * Math.sin(t * 2.1)) * Math.max(0.8, L.scale);
     blit(ctx, S.flare, sx, sy, fs);

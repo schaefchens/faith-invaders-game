@@ -31,6 +31,14 @@ Permanent progress always comes from the Armory (Talents), the Golden Calf (stan
 
 Two virtual joysticks in a control panel at the bottom of the screen (on landscape screens they sit in the side margins).
 
+### Screen and zoom
+
+The world is 360 units wide and at least 440 tall (landscape: exactly 440), so the formation has as far to fall on every screen. A laptop draws it at about 1.8 CSS px per unit. Phones (portrait) zoom in toward 1.45 px per unit (`core/layout.ts`: `PHONE_SCALE`, `MIN_VIEW_W`, `MIN_WORLD_H`):
+
+- They show only part of the width (at least 288 units). The view pans with the Dove: at a wall it shows that wall, in the middle the middle (`Game.camX`). Red chevrons at the edges mark enemies beyond them.
+- The top HUD lies over the empty sky above the formation. The boss bar sits just below the HUD. Banners and the boss bar stay put while the view pans.
+- How far they zoom is limited by the screen's height. Results: iPhone SE about 1.21 px/unit (sees 309 units), iPhone 17 about 1.33 (302 units), Pro Max 1.45. Tablets show the full width with a little room to spare, without panning.
+
 | Stick | Behaviour |
 |---|---|
 | **Left (move)** | Horizontal analog stick. Target velocity = deflection × max speed. Acceleration also scales with deflection, so a light push eases the Dove forward and a full push accelerates hard. Releasing brakes. *Agility* scales top speed and acceleration. |

@@ -166,7 +166,8 @@ export class Floaters {
     this.list = this.list.filter((f) => f.life > 0);
   }
 
-  draw(ctx: CanvasRenderingContext2D, worldW: number): void {
+  /** minX..maxX: the visible part of the world (texts are kept inside it). */
+  draw(ctx: CanvasRenderingContext2D, minX: number, maxX: number): void {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const f of this.list) {
@@ -175,7 +176,7 @@ export class Floaters {
       ctx.globalAlpha = Math.min(1, t * 2.2);
       ctx.font = `800 ${f.size * pop}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
       const w = ctx.measureText(f.text).width;
-      const x = Math.min(Math.max(f.x, w / 2 + 4), worldW - w / 2 - 4);
+      const x = Math.min(Math.max(f.x, minX + w / 2 + 4), maxX - w / 2 - 4);
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(10,6,30,0.75)';
       ctx.strokeText(f.text, x, f.y);

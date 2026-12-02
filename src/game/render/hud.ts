@@ -47,17 +47,18 @@ function icon(ctx: Ctx, name: string, x: number, y: number, size: number, alpha 
 }
 
 // ---------------------------------------------------------------------------
-// In-playfield overlay (world coordinates): banners, boss bar
+// In-playfield overlay (view coordinates: world units, 0..L.viewW, not panned): banners, boss bar
 // ---------------------------------------------------------------------------
 
 export function drawPlayOverlay(ctx: Ctx, g: Game): void {
+  const viewW = g.L.viewW;
   const b = g.boss;
   if (b && b.alive) {
     const k = b.entering ? 0 : 1;
     if (k > 0) {
-      const x0 = 24;
-      const w = WORLD_W - 48;
-      const y = 10;
+      const x0 = viewW < WORLD_W ? 14 : 24;
+      const w = viewW - 2 * x0;
+      const y = g.L.top + 10; // below the HUD
       ctx.font = `700 9px ${FONT_TITLE}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
@@ -96,7 +97,7 @@ export function drawPlayOverlay(ctx: Ctx, g: Game): void {
   const tOut = clamp((bn.dur - bn.t) / 0.5, 0, 1);
   const a = Math.min(tIn, tOut);
   if (a <= 0) return;
-  const cx = WORLD_W / 2;
+  const cx = viewW / 2;
   // below the formation, above the Rocks of Refuge
   let y = g.worldH * 0.5;
   ctx.save();
@@ -119,8 +120,13 @@ export function drawPlayOverlay(ctx: Ctx, g: Game): void {
   ctx.save();
   ctx.translate(cx, y);
   ctx.scale(sc, sc);
-  const size = bn.title.length > 16 ? 19 : 30;
+  let size = bn.title.length > 16 ? 19 : 30;
   ctx.font = `700 ${size}px ${FONT_TITLE}`;
+  const fit = (viewW - 24) / ctx.measureText(bn.title).width;
+  if (fit < 1) {
+    size *= fit;
+    ctx.font = `700 ${size}px ${FONT_TITLE}`;
+  }
   ctx.shadowColor = bn.color;
   ctx.shadowBlur = 14 * g.L.scale * g.L.dpr;
   const grad = ctx.createLinearGradient(0, -size / 2, 0, size / 2);
@@ -139,7 +145,7 @@ export function drawPlayOverlay(ctx: Ctx, g: Game): void {
   if (bn.verse) {
     ctx.font = `italic 12.5px ${FONT_VERSE}`;
     ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    const lines = wrap(ctx, `“${bn.verse.t}”`, 290);
+    const lines = wrap(ctx, `“${bn.verse.t}”`, Math.min(290, viewW - 30));
     for (const line of lines) {
       ctx.fillText(line, cx, y);
       y += 17;
@@ -162,6 +168,35 @@ export function drawPlayOverlay(ctx: Ctx, g: Game): void {
     ctx.fillText(bn.hint, cx, y + 1);
   }
   ctx.restore();
+}
+
+/**
+ * Phones see part of the world's width (the view pans with the Dove): small chevrons at the edges
+ * show enemies beyond them. World coordinates, drawn inside the panned view.
+ */
+export function drawOffscreen(ctx: Ctx, g: Game, cam: number): void {
+  const viewW = g.L.viewW;
+  if (viewW >= WORLD_W || g.scene !== 'play') return;
+  const right = cam + viewW;
+  const seen = new Set<number>();
+  ctx.fillStyle = '#ff6a5a';
+  for (const e of g.enemies) {
+    if (!e.alive || e.y < 0) continue;
+    const side = e.x + e.hw * 0.5 < cam ? -1 : e.x - e.hw * 0.5 > right ? 1 : 0;
+    if (!side) continue;
+    const key = side * 1000 + Math.round(e.y / 10);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const x = side < 0 ? cam + 3 : right - 3;
+    ctx.globalAlpha = 0.45 + 0.2 * Math.sin(g.t * 5 + e.y * 0.05);
+    ctx.beginPath();
+    ctx.moveTo(x, e.y);
+    ctx.lineTo(x - side * 6, e.y - 5);
+    ctx.lineTo(x - side * 6, e.y + 5);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 // ---------------------------------------------------------------------------

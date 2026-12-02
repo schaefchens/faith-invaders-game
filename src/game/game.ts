@@ -15,7 +15,7 @@ import type { MusicTrack } from './audio';
 import type { Verse } from './core/types';
 import { Background } from './render/background';
 import { Floaters, Particles, Rings, Souls } from './render/fx';
-import { drawControls, drawHud, drawPlayOverlay } from './render/hud';
+import { drawControls, drawHud, drawOffscreen, drawPlayOverlay } from './render/hud';
 import { buildBossSprites } from './render/bossSprites';
 import { S, buildSprites, pickupColor } from './render/sprites';
 import type { Overlay } from './ui/overlay';
@@ -174,6 +174,16 @@ export class Game {
   // -------------------------------------------------------------------------
   // getters
   // -------------------------------------------------------------------------
+
+  /**
+   * Left edge of the visible world. Phones show only part of the width (Layout.viewW) and pan with
+   * the Dove: at a wall the view shows that wall, in the middle the middle.
+   */
+  get camX(): number {
+    const L = this.L;
+    if (L.viewW >= WORLD_W) return 0;
+    return clamp((this.player.x - 20) / (WORLD_W - 40), 0, 1) * (WORLD_W - L.viewW);
+  }
 
   get worldH(): number {
     return this.L.worldH;
@@ -1231,11 +1241,13 @@ export class Game {
 
     const sx = this.shakeMag > 0 ? rand(-this.shakeMag, this.shakeMag) * 0.5 : 0;
     const sy = this.shakeMag > 0 ? rand(-this.shakeMag, this.shakeMag) * 0.5 : 0;
+    const cam = this.camX;
     ctx.save();
     ctx.translate(L.play.x + sx, L.play.y + sy);
     ctx.scale(L.scale, L.scale);
+    ctx.translate(-cam, 0);
     ctx.beginPath();
-    ctx.rect(-20, -8, WORLD_W + 40, this.worldH + 8);
+    ctx.rect(cam - 20, -8, L.viewW + 40, this.worldH + 8);
     ctx.clip();
 
     if (this.scene === 'title') {
@@ -1259,7 +1271,14 @@ export class Game {
     this.player.draw(ctx, this);
     this.parts.draw(ctx);
     this.rings.draw(ctx);
-    this.floats.draw(ctx, WORLD_W);
+    this.floats.draw(ctx, cam, cam + L.viewW);
+    drawOffscreen(ctx, this, cam);
+    ctx.restore();
+
+    // banners and the boss bar stay put while the view pans
+    ctx.save();
+    ctx.translate(L.play.x + sx, L.play.y + sy);
+    ctx.scale(L.scale, L.scale);
     drawPlayOverlay(ctx, this);
     ctx.restore();
 
