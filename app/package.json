@@ -1,0 +1,37 @@
+{
+  "name": "faith-invaders-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Faith Invaders as a standalone app for the App Store and Google Play.",
+  "main": "index.ts",
+  "scripts": {
+    "postinstall": "patch-package",
+    "start": "expo start",
+    "prebuild": "expo prebuild --clean",
+    "build:android": "bash scripts/build.sh android",
+    "build:ios": "bash scripts/build.sh ios",
+    "build:ios-archive": "bash scripts/build.sh ios-archive",
+    "build": "bash scripts/build.sh all",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~58.1.0",
+    "expo-haptics": "~58.0.8",
+    "expo-localization": "~58.0.5",
+    "expo-navigation-bar": "~58.0.4",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "faith-invaders": "file:..",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-webview": "14.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.3",
+    "patch-package": "^8.0.1",
+    "typescript": "~6.0.3"
+  }
+}

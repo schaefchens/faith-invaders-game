@@ -20,8 +20,11 @@ const OUT = path.join(ROOT, 'src/pwa/icons');
 const WING =
   'M3 -4 C9 -8 16 -12 23 -9 L20.5 -4.5 L21.5 -3 L17 -1 L17.5 1 L12.5 1.5 L12.5 3 C9 8 6 7 3 6 Z';
 
-/** @param {{ half: number; rounded: boolean }} o  half = half the viewBox size (bigger = smaller Dove) */
-export function svg({ half, rounded }) {
+/**
+ * @param {{ half: number; rounded: boolean; background?: boolean }} o
+ *   half = half the viewBox size (bigger = smaller Dove); background: false → just the Dove and its halo
+ */
+export function svg({ half, rounded, background = true }) {
   const s = half * 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-half} ${-half} ${s} ${s}">
   <defs>
@@ -50,14 +53,14 @@ export function svg({ half, rounded }) {
       <stop offset="1" stop-color="#b9cff7"/>
     </linearGradient>
   </defs>
-  <rect x="${-half}" y="${-half}" width="${s}" height="${s}" rx="${rounded ? s * 0.22 : 0}" fill="url(#bg)"/>
-  <g fill="#ffffff">
+  ${background ? `<rect x="${-half}" y="${-half}" width="${s}" height="${s}" rx="${rounded ? s * 0.22 : 0}" fill="url(#bg)"/>` : ''}
+  <g fill="#ffffff"${background ? '' : ' opacity="0"'}>
     <circle cx="${-half * 0.62}" cy="${-half * 0.55}" r="0.6" opacity="0.8"/>
     <circle cx="${-half * 0.35}" cy="${-half * 0.78}" r="0.45" opacity="0.6"/>
     <circle cx="${half * 0.7}" cy="${half * 0.35}" r="0.5" opacity="0.6"/>
     <circle cx="${-half * 0.72}" cy="${half * 0.42}" r="0.45" opacity="0.5"/>
   </g>
-  <path transform="translate(${half * 0.6} ${-half * 0.6}) scale(${half / 32})" d="M0 -5 L0.9 -0.9 L5 0 L0.9 0.9 L0 5 L-0.9 0.9 L-5 0 L-0.9 -0.9 Z" fill="#fff6dc"/>
+  ${background ? `<path transform="translate(${half * 0.6} ${-half * 0.6}) scale(${half / 32})" d="M0 -5 L0.9 -0.9 L5 0 L0.9 0.9 L0 5 L-0.9 0.9 L-5 0 L-0.9 -0.9 Z" fill="#fff6dc"/>` : ''}
   <circle r="29" cy="1" fill="url(#halo)"/>
   <g transform="translate(0 -1.5)" stroke-linejoin="round">
     <path d="${WING}" fill="url(#wing)" stroke="#d6aa4a" stroke-width="0.6"/>

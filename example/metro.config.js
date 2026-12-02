@@ -25,6 +25,7 @@ const existingBlockList = config.resolver.blockList;
 config.resolver.blockList = [
   ...(Array.isArray(existingBlockList) ? existingBlockList : existingBlockList ? [existingBlockList] : []),
   new RegExp(`^${escapeRegExp(path.join(gameRoot, 'node_modules'))}[\\\\/].*$`),
+  new RegExp(`^${escapeRegExp(path.join(gameRoot, 'app'))}[\\\\/].*$`),
 ];
 
 module.exports = config;

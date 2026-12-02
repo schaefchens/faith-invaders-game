@@ -18,6 +18,7 @@
     "dev": "node scripts/build.mjs --watch --serve",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p native/tsconfig.json --noEmit",
     "icons": "node scripts/gen-icons.mjs",
+    "app:icons": "node scripts/app-icons.mjs",
     "deploy": "bash scripts/deploy.sh",
     "deploy:dry": "bash scripts/deploy.sh --dry-run",
     "deploy:verify": "bash scripts/deploy.sh --verify-only",

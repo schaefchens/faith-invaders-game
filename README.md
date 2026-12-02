@@ -127,6 +127,19 @@ bash scripts/deploy.sh --verify-only --url http://…   # check over plain http,
 
 The server config (`.htaccess`: no caching for the app shell, gzip, manifest MIME type, dotfiles denied) is a template in `deploy/htaccess` and is uploaded with every deploy.
 
+### Store app (App Store & Google Play)
+
+**`app/`** is the game as a standalone app: an Expo shell around the component, full screen, the device's language, progress saved on the device. Name, bundle ID `de.schaefchens.games.faithinvaders`, version and icons are in `app/app.json`.
+
+```sh
+cd app && npm install
+npm run build:android      # release APK + AAB → app/build/
+npm run build:ios          # Simulator build → app/build/
+APPLE_TEAM_ID=… npm run build:ios-archive   # App Store archive
+```
+
+Signing (Android upload key, Apple team), versioning and the upload steps: **[app/README.md](app/README.md)**. The listing texts and screenshots are in `store/`.
+
 ### Cleaning up
 
 ```sh

@@ -3,7 +3,7 @@
 # them. Nothing outside the project is touched.
 #
 #   sh scripts/clean.sh              the web build (dist/web), the dev build and Expo's caches
-#   sh scripts/clean.sh --all        also every node_modules (here and in example/)
+#   sh scripts/clean.sh --all        also every node_modules (here, in example/ and app/) and app/'s Gradle cache
 #   sh scripts/clean.sh -n [...]     lists what would go, with sizes, and removes nothing
 #   sh scripts/clean.sh --force ...  runs even while processes are running out of the project
 #
@@ -13,7 +13,7 @@
 # In a git repository only paths git ignores are removed. Outside one (this project is not under
 # git yet), only the fixed list of generated paths below is.
 #
-# After a cleanup: `npm install` (and in example/, with --all), then `npm run build`.
+# After a cleanup: `npm install` (and in example/ and app/, with --all), then `npm run build`.
 set -eu
 cd "$(dirname "$0")/.."
 root=$(pwd)
@@ -29,10 +29,11 @@ for arg in "$@"; do
   esac
 done
 
-# Builds: the PWA and the dev server's build, and what Expo makes for the example app.
-builds='dist/web dist/faith-invaders.dev.html example/dist example/.expo example/ios example/android .expo'
+# Builds: the PWA and the dev server's build, and what Expo makes for the example and store apps.
+# (app/build/ holds the finished APK/AAB/archives and app/credentials/ the signing key: never touched.)
+builds='dist/web dist/faith-invaders.dev.html example/dist example/.expo example/ios example/android app/.expo app/ios app/android .expo'
 leftovers='coverage test-results playwright-report'
-deps='node_modules example/node_modules'
+deps='node_modules example/node_modules app/node_modules app/.gradle-home'
 
 # Refuse while something runs out of the project: a dev server, a build, a deploy.
 if [ $force = 0 ] && [ $dry = 0 ]; then
