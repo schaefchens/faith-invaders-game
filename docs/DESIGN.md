@@ -44,7 +44,9 @@ The world is 360 units wide and at least 440 tall (landscape: exactly 440), so t
 | **Left (move)** | Horizontal analog stick. Target velocity = deflection × max speed. Acceleration also scales with deflection, so a light push eases the Dove forward and a full push accelerates hard. Releasing brakes. *Agility* scales top speed and acceleration. |
 | **Right (fire)** | Reacts to pushes (touch-down anywhere in the right zone). **Tap** fires one shot. **Hold** (after ~0.2 s) charges a **power shot**. Releasing fires it. |
 
-Keyboard (desktop testing): ←/→ or A/D to move, Space or K to fire (hold to charge), P or Esc to pause.
+**Both sticks at once** fires the bought [special](#specials): let go of both, then tap them together (within 0.18 s). Holding one stick and tapping the other does nothing.
+
+Keyboard (desktop testing): ←/→ or A/D to move, Space or K to fire (hold to charge), Shift, E, S or ↓ for the special, P or Esc to pause.
 
 ## Ship stats
 
@@ -123,6 +125,19 @@ The charged **Ray of Glory** grows with its level:
 A picked-up capsule of a weapon you don't own fires at level 0. The Scroll of Wisdom and the Golden Calf can also grant a level of the equipped weapon.
 
 These upgrades support different play styles: *tanky* (Shield + Breastplate), *speedy* (Sandals + Crook), *max damage* (Sword + Trumpets + Oil).
+
+## Specials
+
+Late-game content, bought in the Armory's third tab. A special is **one charge for the next wave**: it is armed when that wave starts and lost when it ends, used or not. Only one can be bought at a time; buying another swaps it and refunds the first in full. Fire it by tapping both sticks at once (see Controls). A reminder label sits above the sticks during the intro and the first 4 s of the wave; the dash shows the special's icon with a dashed ring while it waits and a countdown ring while it runs.
+
+| Special | Cost | Effect |
+|---|---|---|
+| **Strong Tower** (Prov 18:10) | 120 | 3 s: a golden dome. No damage at all: shields and lives are untouched, darts near the Dove burn up, and an overcharge fizzles harmlessly. |
+| **Fire from Heaven** (1 Kings 18:38) | 220 | Instant: every enemy shot and shockwave on screen is gone, and every enemy on screen takes `SKYFIRE_DAMAGE × hpMul` (4 × the wave's HP multiplier); wards break outright. That kills every regular enemy except idols, which are left at about 20 %. Bosses are not hit. |
+| **Samson's Strength** (Judg 16:28) | 150 | 6 s: the weapon deals double damage (tap shots, charged shots and the Ray). Mighty shots glow orange. |
+| **Two by Two** (Gen 7:9) | 180 | 5 s: a second Dove mirrors yours on the other side of the field (`x → 360 − x`) and fires everything you fire, at full damage, including the Ray. It can't be hit and doesn't collect pickups; its shots don't count for accuracy or the combo. |
+
+Prices, durations and the damage are in `SPECIALS` and `SKYFIRE_DAMAGE` in `src/game/core/balance.ts`. A late wave earns about 30–45 Talents, so a special costs several waves of income.
 
 ## Falling pickups (in-run)
 

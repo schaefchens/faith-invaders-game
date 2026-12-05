@@ -29,6 +29,13 @@ export type WeaponId =
   | 'seekers' // Dove Seekers — homing
   | 'scatter'; // Sower's Seeds — spread
 
+/** Specials: bought in the Armory for the next wave only, one per wave, fired by tapping both sticks at once. */
+export type SpecialId =
+  | 'tower' // Strong Tower — 3 s untouchable, shields kept
+  | 'skyfire' // Fire from Heaven — quenches all enemy fire, strikes every enemy (not bosses)
+  | 'samson' // Samson's Strength — 6 s double damage
+  | 'mirror'; // Two by Two — 5 s a mirrored Dove does everything the player does
+
 export interface GameSettings {
   sound: boolean;
   music: boolean;
@@ -48,6 +55,8 @@ export interface SaveData {
   /** `levels`: Armory upgrade level per owned weapon (0–4); missing means 0. */
   weapons: { owned: WeaponId[]; equipped: WeaponId; levels?: Partial<Record<WeaponId, number>> };
   settings: GameSettings;
+  /** The special bought for the next wave (spent when that wave starts). */
+  special?: SpecialId | null;
   stats: { gamesPlayed: number; redeemed: number };
   tutorialDone: boolean;
 }

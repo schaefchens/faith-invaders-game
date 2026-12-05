@@ -1,4 +1,4 @@
-import type { Locale, UpgradeId, WeaponId } from '../../../native/protocol';
+import type { Locale, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
 import type { StageId } from './stages';
 import type { BossKind, PickupKind, Verse } from './types';
 
@@ -60,6 +60,15 @@ export interface Strings {
   pierces: string;
   pierceAll: string;
   weaponUnlockHint: string;
+  /** Armory, specials tab (one special per wave, fired by tapping both sticks). */
+  tabSpecials: string;
+  specials: Record<SpecialId, NamedDesc & { ref: string }>;
+  specialsNote: string;
+  specialReady: string;
+  specialLasts: (seconds: number) => string;
+  specialInstant: string;
+  /** In-game reminder while a bought special waits to be used. */
+  specialHint: string;
   pickups: Record<PickupKind, string>;
   noLight: string;
   darknessAdvances: string;
@@ -195,6 +204,18 @@ const en: Strings = {
   pierces: 'Pierces',
   pierceAll: 'all',
   weaponUnlockHint: 'Buy it to unlock 4 upgrades',
+  tabSpecials: 'Specials',
+  specials: {
+    tower: { name: 'Strong Tower', desc: 'Nothing can hurt you, and your shields stay whole', ref: 'Prov 18:10' },
+    skyfire: { name: 'Fire from Heaven', desc: 'Burns up all enemy fire and strikes every enemy hard (not bosses)', ref: '1 Kings 18:38' },
+    samson: { name: "Samson's Strength", desc: 'Your weapon does double damage', ref: 'Judg 16:28' },
+    mirror: { name: 'Two by Two', desc: 'A mirrored Dove flies on the other side and does all you do', ref: 'Gen 7:9' },
+  },
+  specialsNote: 'One special per wave, bought for the next wave only. Unused, it is gone when the wave ends. To use it: let go of both sticks, then tap both at once.',
+  specialReady: 'READY',
+  specialLasts: (s) => `Lasts ${s} s`,
+  specialInstant: 'Instant',
+  specialHint: 'Tap both sticks at once',
   pickups: {
     manna: 'MANNA',
     shield: 'SHIELD +1',
@@ -412,6 +433,18 @@ const de: Strings = {
   pierces: 'Durchdringt',
   pierceAll: 'alle',
   weaponUnlockHint: 'Kaufen schaltet 4 Verbesserungen frei',
+  tabSpecials: 'Specials',
+  specials: {
+    tower: { name: 'Fester Turm', desc: 'Nichts kann dir schaden, und deine Schilde bleiben ganz', ref: 'Spr 18,10' },
+    skyfire: { name: 'Feuer vom Himmel', desc: 'Verzehrt alle feindlichen Geschosse und trifft jeden Feind schwer (keine Bosse)', ref: '1 Kön 18,38' },
+    samson: { name: 'Simsons Kraft', desc: 'Deine Waffe macht doppelten Schaden', ref: 'Ri 16,28' },
+    mirror: { name: 'Zwei und zwei', desc: 'Eine gespiegelte Taube fliegt auf der anderen Seite und tut alles, was du tust', ref: '1 Mose 7,9' },
+  },
+  specialsNote: 'Ein Special pro Welle, gekauft nur für die nächste Welle. Unbenutzt verfällt es am Ende der Welle. So löst du es aus: beide Sticks loslassen, dann beide gleichzeitig antippen.',
+  specialReady: 'BEREIT',
+  specialLasts: (s) => `Dauer ${s} s`,
+  specialInstant: 'Sofort',
+  specialHint: 'Beide Sticks gleichzeitig antippen',
   pickups: {
     manna: 'MANNA',
     shield: 'SCHILD +1',

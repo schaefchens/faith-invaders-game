@@ -18,7 +18,7 @@ An embeddable, faith-themed arcade shooter in the spirit of Space Invaders, buil
 - **Scroll of Wisdom**: shoot the scroll that flies past once per wave to get a Bible quiz after the wave. A right answer gives a free permanent upgrade; a wrong one means no shield next wave.
 - **Installable PWA** that works offline. `npm run deploy` publishes it.
 - **Rocks of Refuge**: classic destructible bunkers to hide behind. They block fiery darts, and your own shots carve through them.
-- **Progression**: Talents (money) are kept between runs. They buy seven upgrades and four weapons, so players can choose to be tanky, speedy or damage-focused.
+- **Progression**: Talents (money) are kept between runs. They buy seven upgrades and four weapons, so players can choose to be tanky, speedy or damage-focused. Late in the game they also buy one-wave specials.
 - **Content**:
   - 4 enemy types and the Golden Calf "mystery ship".
   - 7 bosses with phases: Goliath, Apollyon, Pharaoh's Chariots, the Great Image, the Dragon, Leviathan and the Beast.
@@ -170,6 +170,12 @@ The cleanup never removes `.env`, `.deploy/`, the shipped builds (`dist/faith-in
 - Sower's Seeds (spread). Charged: a harvest burst.
 
 Weapons can be bought in the Armory, then upgraded there in 4 levels: a fresh weapon charges at reduced power, the top level at full strength. Weapon capsules that fall during play let you try them for one life.
+
+**Specials** (late game, Armory): one charge bought for the next wave, lost when the wave ends. Tap both sticks at once to fire it.
+- Strong Tower: 3 s of no damage at all.
+- Fire from Heaven: clears every enemy shot and hits every enemy on screen hard (not bosses).
+- Samson's Strength: double damage for 6 s.
+- Two by Two: a mirrored second Dove fires with you for 5 s.
 
 **Pickups** fall from the top every 14–22 s ("manna from heaven"). Golden "blessed" enemies, the Golden Calf and bosses drop them too. Catch them before they leave the screen, and don't shoot them: your own shots destroy falling powerups and Talent coins.
 

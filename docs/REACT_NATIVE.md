@@ -96,7 +96,7 @@ Messages sent before the game reports `ready` are queued and delivered once it d
 
 ## Persistence
 
-Progress (Talents, upgrades, weapons, high score, settings) is one JSON object (`SaveData`, `v: 1`).
+Progress (Talents, upgrades, weapons, the special bought for the next wave, high score, settings) is one JSON object (`SaveData`, `v: 1`).
 The game never relies on WebView `localStorage`, because it is not reliable for inline-HTML WebViews.
 Instead:
 

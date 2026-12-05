@@ -1,4 +1,4 @@
-import type { WeaponId } from '../../../native/protocol';
+import type { SpecialId, WeaponId } from '../../../native/protocol';
 import { haptic } from '../core/bridge';
 import { BUFF_TIME, OVERCHARGE_SAFE, OVERCHARGE_WARN, WAVE_LONG, WORLD_W, chargeCost, type ShipStats, weaponDef } from '../core/balance';
 import { approach, clamp, damp, rand, TAU } from '../core/math';
@@ -27,6 +27,24 @@ export interface SustainedBeam {
 const HOLD_TO_CHARGE = 0.2;
 const MIN_CHARGE = 0.2;
 
+/** A special that is running (Strong Tower, Samson's Strength, Two by Two). */
+export interface ActiveSpecial {
+  id: SpecialId;
+  t: number;
+  dur: number;
+}
+
+/**
+ * The mirrored Dove of "Two by Two": the same ship on the other side of the field. Firing code
+ * reads x / vx from it and everything else (weapon, level, buffs, stats) from the real Dove.
+ */
+export function mirrorOf(p: Player): Player {
+  const m = Object.create(p) as Player;
+  m.x = WORLD_W - p.x;
+  m.vx = -p.vx;
+  return m;
+}
+
 export class Player {
   x = WORLD_W / 2;
   y = 400;
@@ -51,6 +69,7 @@ export class Player {
   weapon: WeaponId = 'bolt';
   equipped: WeaponId = 'bolt';
   beam: SustainedBeam | null = null;
+  special: ActiveSpecial | null = null;
   /** Armory upgrade level of a weapon (wired to the save by the game). */
   levelOf: (w: WeaponId) => number = () => 0;
   visible = true;
@@ -91,6 +110,18 @@ export class Player {
     this.reloadT = 0;
     this.cancelCharge();
     this.beam = null;
+    this.special = null;
+  }
+
+  /** Damage multiplier stat with Samson's Strength applied. */
+  get damage(): number {
+    return this.stats.damage * (this.special?.id === 'samson' ? 2 : 1);
+  }
+  get mirrored(): boolean {
+    return this.special?.id === 'mirror';
+  }
+  get tower(): boolean {
+    return this.special?.id === 'tower';
   }
 
   /** Upgrade level of the weapon in hand (a picked-up capsule of an unowned weapon is level 0). */
@@ -131,6 +162,10 @@ export class Player {
   update(g: Game, dt: number, controls: boolean): void {
     this.flapT += dt * (2.2 + Math.abs(this.vx) / 60);
     this.invuln = Math.max(0, this.invuln - dt);
+    if (this.special) {
+      this.special.t -= dt;
+      if (this.special.t <= 0) this.special = null;
+    }
     this.hitFlash = Math.max(0, this.hitFlash - dt);
     this.shieldFlash = Math.max(0, this.shieldFlash - dt);
     this.muzzle = Math.max(0, this.muzzle - dt);
@@ -290,7 +325,14 @@ export class Player {
   private releaseCharge(g: Game): void {
     g.audio.chargeStop();
     if (this.charge >= MIN_CHARGE) {
+      const n = g.shots.length;
       fireCharged(g, this, this.charge);
+      // the mirrored Dove fires too; a charged Ray is mirrored by updateBeam
+      if (this.mirrored && this.weapon !== 'laser') {
+        const charge = this.charge;
+        g.mirrorFire(() => fireCharged(g, mirrorOf(this), charge));
+      }
+      this.markMighty(g, n);
       this.burst = 0;
       this.reloadT = 0;
       haptic('heavy');
@@ -316,15 +358,25 @@ export class Player {
     }
     this.burst -= 1;
     this.energy -= cost;
+    const n = g.shots.length;
     fireTap(g, this);
+    if (this.mirrored) g.mirrorFire(() => fireTap(g, mirrorOf(this)));
+    this.markMighty(g, n);
     g.firedCount++;
     this.muzzle = 0.08;
     haptic('selection');
     return true;
   }
 
+  /** Shots fired under Samson's Strength look mightier. */
+  private markMighty(g: Game, from: number): void {
+    if (this.special?.id !== 'samson') return;
+    for (let i = from; i < g.shots.length; i++) g.shots[i].mighty = true;
+  }
+
   draw(ctx: CanvasRenderingContext2D, g: Game): void {
     if (!this.visible) return;
+    if (this.special) this.drawSpecial(ctx, g);
     if (this.invuln > 0.65 && this.hitFlash <= 0) {
       // blinking while invulnerable; with Flashes off it stays steadily see-through instead
       if (!g.save.data.settings.flashes) ctx.globalAlpha = 0.55;
@@ -341,11 +393,21 @@ export class Player {
     const jy = shake ? rand(-shake, shake) * 0.6 : 0;
     blitRot(ctx, frames[f], this.x + jx, this.y + jy, tilt + (shake ? rand(-0.05, 0.05) * shake : 0), sx, 1);
     ctx.globalAlpha = 1;
+    if (this.mirrored && this.special) {
+      // Two by Two: the mirrored Dove on the other side, a little translucent
+      ctx.globalAlpha = 0.8 * this.specialFade(this.special);
+      blitRot(ctx, frames[f], WORLD_W - this.x - jx, this.y + jy, -tilt, sx, 1);
+      ctx.globalAlpha = 1;
+    }
 
     // shield: a subtle bubble with one rim segment per charge, so the player always sees what's left
     if (g.scene === 'play') this.drawShield(ctx, g);
 
-    // charge orb at the beak
+    // charge orb at the beak (and at the mirrored Dove's)
+    for (const cx of this.mirrored ? [this.x, WORLD_W - this.x] : [this.x]) this.drawBeak(ctx, g, cx);
+  }
+
+  private drawBeak(ctx: CanvasRenderingContext2D, g: Game, x: number): void {
     if (this.charging && this.charge > 0.02) {
       ctx.globalCompositeOperation = 'lighter';
       const c = this.charge;
@@ -354,21 +416,21 @@ export class Player {
       const s = (6 + c * 14) * pulse;
       ctx.globalAlpha = 0.6 + c * 0.4;
       const hot = this.overheat > 0;
-      ctx.drawImage(S.glow[hot ? 'red' : full ? 'gold' : 'white'].c, this.x - s, this.y - 20 - s, s * 2, s * 2);
+      ctx.drawImage(S.glow[hot ? 'red' : full ? 'gold' : 'white'].c, x - s, this.y - 20 - s, s * 2, s * 2);
       if (hot) {
         // pulsing red danger ring around the ship
         ctx.globalAlpha = 0.35 + 0.45 * Math.abs(Math.sin(g.t * (14 + this.overheat * 16)));
         ctx.strokeStyle = '#ff4a5a';
         ctx.lineWidth = 2 + this.overheat * 2;
         ctx.beginPath();
-        ctx.arc(this.x, this.y - 4, 30 + this.overheat * 4, 0, TAU);
+        ctx.arc(x, this.y - 4, 30 + this.overheat * 4, 0, TAU);
         ctx.stroke();
         ctx.globalAlpha = 0.6 + c * 0.4;
       }
       ctx.globalAlpha = c;
       const fs = 0.25 + c * 0.35;
       ctx.save();
-      ctx.translate(this.x, this.y - 20);
+      ctx.translate(x, this.y - 20);
       ctx.rotate(g.t * 2);
       ctx.drawImage(S.flare.c, (-S.flare.w * fs) / 2, (-S.flare.h * fs) / 2, S.flare.w * fs, S.flare.h * fs);
       ctx.restore();
@@ -380,10 +442,58 @@ export class Player {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = this.muzzle / 0.08;
       const s = 12;
-      ctx.drawImage(S.glow.gold.c, this.x - s, this.y - 22 - s, s * 2, s * 2);
+      ctx.drawImage(S.glow.gold.c, x - s, this.y - 22 - s, s * 2, s * 2);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }
+  }
+
+  /** 0..1: fades a special's visuals in and out. */
+  private specialFade(sp: ActiveSpecial): number {
+    return clamp(Math.min((sp.dur - sp.t) / 0.25, sp.t / 0.5), 0, 1);
+  }
+
+  /** Behind the Dove: the Strong Tower's dome, Samson's glow, the mirrored Dove's halo. */
+  private drawSpecial(ctx: CanvasRenderingContext2D, g: Game): void {
+    const sp = this.special;
+    if (!sp) return;
+    const k = this.specialFade(sp);
+    ctx.globalCompositeOperation = 'lighter';
+    if (sp.id === 'tower') {
+      const R = 34 + 1.5 * Math.sin(g.t * 5);
+      ctx.globalAlpha = 0.35 * k;
+      ctx.drawImage(S.glow.gold.c, this.x - R * 1.5, this.y - 2 - R * 1.5, R * 3, R * 3);
+      ctx.globalAlpha = 0.85 * k;
+      ctx.strokeStyle = '#ffe7a8';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      // a ring of stones of light, turning slowly
+      const n = 10;
+      for (let i = 0; i < n; i++) {
+        const a0 = g.t * 0.9 + (i / n) * TAU;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y - 2, R, a0, a0 + (TAU / n) * 0.62);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 0.18 * k;
+      ctx.fillStyle = 'rgb(255,226,150)';
+      ctx.beginPath();
+      ctx.arc(this.x, this.y - 2, R, 0, TAU);
+      ctx.fill();
+    } else if (sp.id === 'samson') {
+      const s = 30 + 3 * Math.sin(g.t * 6);
+      ctx.globalAlpha = 0.55 * k;
+      ctx.drawImage(S.glow.orange.c, this.x - s, this.y - 4 - s, s * 2, s * 2);
+      ctx.globalAlpha = 0.35 * k;
+      ctx.drawImage(S.glow.red.c, this.x - s * 0.7, this.y - 4 - s * 0.7, s * 1.4, s * 1.4);
+    } else if (sp.id === 'mirror') {
+      const s = 28;
+      const mx = WORLD_W - this.x;
+      ctx.globalAlpha = 0.45 * k;
+      ctx.drawImage(S.glow.cyan.c, mx - s, this.y - 2 - s, s * 2, s * 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   private drawShield(ctx: CanvasRenderingContext2D, g: Game): void {

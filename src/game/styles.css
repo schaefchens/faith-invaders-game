@@ -766,6 +766,13 @@ h1 .l2 {
   background: linear-gradient(180deg, rgba(32, 32, 70, 0.88), rgba(16, 16, 40, 0.92));
 }
 
+.tab-note {
+  margin: 0 2px 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
 .item.equipped {
   border-color: rgba(242, 193, 78, 0.6);
   box-shadow: 0 0 18px rgba(242, 193, 78, 0.12);

@@ -309,6 +309,39 @@ export function drawControls(ctx: Ctx, g: Game): void {
   drawFireStick(ctx, g);
   drawDash(ctx, g, L.dash);
   drawHints(ctx, g);
+  drawSpecialHint(ctx, g);
+}
+
+/** A bought special waits: remind the player at the start of the wave how to fire it. */
+function drawSpecialHint(ctx: Ctx, g: Game): void {
+  if (!g.special || g.specialUsed || g.paused) return;
+  const early = g.phase === 'intro' || (g.phase === 'combat' && g.phaseT < 4);
+  if (!early || (g.tutorial.active && g.wave === 1)) return;
+  const L = g.L;
+  const text = `${T.specials[g.special].name} · ${T.specialHint}`;
+  ctx.font = `700 12px ${FONT_UI}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  let tw = ctx.measureText(text).width + 40;
+  if (tw > L.cw - 16) {
+    ctx.font = `700 10px ${FONT_UI}`;
+    tw = Math.min(L.cw - 8, ctx.measureText(text).width + 36);
+  }
+  const x = L.cw / 2;
+  const y = Math.min(L.move.cy, L.fire.cy) - Math.max(L.move.r, L.fire.r) - 30;
+  const fade = g.phase === 'combat' ? clamp((4 - g.phaseT) / 0.6, 0, 1) : clamp(g.phaseT / 0.4, 0, 1);
+  ctx.globalAlpha = fade;
+  roundRect(ctx, x - tw / 2, y - 13, tw, 26, 13);
+  ctx.fillStyle = 'rgba(10,10,30,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = `rgba(255,214,120,${0.5 + 0.3 * Math.sin(g.t * 4)})`;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  icon(ctx, g.special, x - tw / 2 + 15, y, 16, fade);
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = '#fff4d6';
+  ctx.fillText(text, x + 8, y + 0.5);
+  ctx.globalAlpha = 1;
 }
 
 function stickBase(ctx: Ctx, cx: number, cy: number, r: number, warm: boolean, active: boolean): void {
@@ -599,6 +632,27 @@ function drawDash(ctx: Ctx, g: Game, d: Rect): void {
     ctx.arc(bx, y, 9.5, -Math.PI / 2, -Math.PI / 2 + frac * TAU);
     ctx.stroke();
     bx += 21;
+  }
+  // the special bought for this wave: waiting (gently pulsing, dashed ring) or running (ring counts down)
+  const sp = p.special;
+  if (sp || (g.special && !g.specialUsed)) {
+    const id = sp ? sp.id : g.special!;
+    const wait = !sp;
+    icon(ctx, id, bx, y, 17, wait ? 0.75 + 0.25 * Math.sin(g.t * 3) : 1);
+    ctx.strokeStyle = wait ? 'rgba(255,214,120,0.7)' : 'rgba(255,236,170,0.95)';
+    ctx.lineWidth = wait ? 1.2 : 1.8;
+    ctx.beginPath();
+    if (wait) {
+      for (let i = 0; i < 8; i++) {
+        const a0 = g.t * 0.8 + (i / 8) * TAU;
+        ctx.moveTo(bx + Math.cos(a0) * 10, y + Math.sin(a0) * 10);
+        ctx.arc(bx, y, 10, a0, a0 + (TAU / 8) * 0.55);
+      }
+    } else {
+      ctx.arc(bx, y, 10, -Math.PI / 2, -Math.PI / 2 + Math.max(0, sp!.t / sp!.dur) * TAU);
+    }
+    ctx.stroke();
+    bx += 22;
   }
   if (g.scrollCaught) {
     // caught the Scroll of Wisdom: quiz after this wave

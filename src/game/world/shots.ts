@@ -4,7 +4,7 @@ import { B } from '../render/bossSprites';
 import { S, blit, blitRot } from '../render/sprites';
 import type { Game } from '../game';
 import { PICKUP_HIT_R, pickupShootable } from './pickups';
-import type { Player } from './player';
+import type { Player, SustainedBeam } from './player';
 
 export interface Target {
   x: number;
@@ -29,6 +29,8 @@ export interface Shot {
   target: Target | null;
   hit: Set<object> | null;
   counted: boolean;
+  /** Fired under Samson's Strength (drawn mightier). */
+  mighty?: boolean;
   alive: boolean;
 }
 
@@ -66,7 +68,7 @@ function shot(kind: ShotKind, x: number, y: number, vx: number, vy: number, r: n
 // ---------------------------------------------------------------------------
 
 export function fireTap(g: Game, p: Player): void {
-  const dmg = p.stats.damage * weaponDef(p.weapon).dmg * tapMul(p.weaponLevel);
+  const dmg = p.damage * weaponDef(p.weapon).dmg * tapMul(p.weaponLevel);
   const loaves = p.buffs.loaves > 0;
   const y = p.y - 20;
   switch (p.weapon) {
@@ -108,7 +110,7 @@ export function fireTap(g: Game, p: Player): void {
 
 export function fireCharged(g: Game, p: Player, charge: number): void {
   const level = p.weaponLevel;
-  const full = chargePower(p.stats.damage, p.maxBurst) * chargeMul(weaponDef(p.weapon), level);
+  const full = chargePower(p.damage, p.maxBurst) * chargeMul(weaponDef(p.weapon), level);
   const power = full * charge;
   const y = p.y - 22;
   g.rings.add(p.x, y, 6, 40 + 30 * charge, 0.45, 'rgba(255,236,180,1)', 4);
@@ -403,14 +405,18 @@ function orbBurst(g: Game, s: Shot): void {
   g.rings.add(s.x, s.y, 4, 46, 0.4, 'rgba(255,230,160,1)', 3);
 }
 
-/** Sustained laser (charged Ray of Glory). */
+/** Sustained laser (charged Ray of Glory) — from the Dove, and from its mirror during Two by Two. */
 export function updateBeam(g: Game, dt: number): void {
   const p = g.player;
   const b = p.beam;
   if (!b) return;
-  const x = p.x;
+  g.beamTop = beamAt(g, b, p.x, p.y - 20, dt);
+  if (p.mirrored) g.mirrorBeamTop = beamAt(g, b, WORLD_W - p.x, p.y - 20, dt);
+}
+
+/** One beam column at x: burns what it reaches, returns where it ends (top). */
+function beamAt(g: Game, b: SustainedBeam, x: number, y0: number, dt: number): number {
   const hw = b.w / 2;
-  const y0 = p.y - 20;
   let top = -20;
   const dmg = b.dps * dt;
   // what the beam can strike, nearest first: it burns through `pierce` of them, then stops
@@ -453,8 +459,8 @@ export function updateBeam(g: Game, dt: number): void {
   }
   const sc = g.scroll;
   if (sc && sc.alive && Math.abs(sc.x - x) < sc.hw + hw && sc.y < y0 && sc.y + sc.hh > top) g.catchScroll();
-  g.beamTop = top;
   if (Math.random() < 0.8) g.parts.spawn(x + rand(-hw, hw), rand(Math.max(top, 0), y0), rand(-30, 30), rand(-60, 0), 'gold', rand(2, 4), 0.35, 2);
+  return top;
 }
 
 export function updateDarts(g: Game, dt: number): void {
@@ -490,7 +496,11 @@ export function updateDarts(g: Game, dt: number): void {
       d.alive = false;
       continue;
     }
-    if (p.visible && g.playerVulnerable) {
+    if (p.visible && p.tower) {
+      // the Strong Tower: enemy fire breaks on its walls
+      const rr = d.r + 34;
+      if (dist2(d.x, d.y, p.x, p.y - 2) < rr * rr) g.quenchDart(d);
+    } else if (p.visible && g.playerVulnerable) {
       const rr = d.r + (HEAVY.has(d.kind) ? 8 : 10);
       if (dist2(d.x, d.y, p.x, p.y) < rr * rr) {
         d.alive = false;
@@ -519,9 +529,16 @@ function compact<T extends { alive: boolean }>(arr: T[]): void {
 export function drawShots(ctx: CanvasRenderingContext2D, g: Game): void {
   ctx.globalCompositeOperation = 'lighter';
   for (const s of g.shots) {
+    if (s.mighty) {
+      // Samson's Strength: a hot glow around every shot
+      const gs = s.r * 3 + 5;
+      ctx.globalAlpha = 0.75;
+      ctx.drawImage(S.glow.orange.c, s.x - gs, s.y - gs, gs * 2, gs * 2);
+      ctx.globalAlpha = 1;
+    }
     switch (s.kind) {
       case 'bolt':
-        blit(ctx, S.bolt, s.x, s.y);
+        blit(ctx, S.bolt, s.x, s.y, s.mighty ? 1.3 : 1);
         break;
       case 'seed':
         blit(ctx, S.seed, s.x, s.y, s.r > 3.5 ? 1.25 : 1);
@@ -563,31 +580,32 @@ export function drawShots(ctx: CanvasRenderingContext2D, g: Game): void {
   // sustained beam
   const p = g.player;
   if (p.beam) {
-    const b = p.beam;
-    const x = p.x;
-    const y0 = p.y - 20;
-    const top = g.beamTop;
-    const fadeIn = Math.min(1, b.t / 0.08);
-    const fadeOut = Math.min(1, (b.dur - b.t) / 0.2);
-    const k = fadeIn * fadeOut;
-    const w = b.w * (0.85 + 0.15 * Math.sin(g.t * 40));
-    const grad = ctx.createLinearGradient(x - w * 1.6, 0, x + w * 1.6, 0);
-    grad.addColorStop(0, 'rgba(255,200,90,0)');
-    grad.addColorStop(0.3, 'rgba(255,215,120,0.55)');
-    grad.addColorStop(0.5, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.7, 'rgba(255,215,120,0.55)');
-    grad.addColorStop(1, 'rgba(255,200,90,0)');
-    ctx.globalAlpha = k;
-    ctx.fillStyle = grad;
-    ctx.fillRect(x - w * 1.6, top, w * 3.2, y0 - top);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x - w * 0.22, top, w * 0.44, y0 - top);
-    const gs = w * 2.2;
-    ctx.drawImage(S.glow.gold.c, x - gs, y0 - gs, gs * 2, gs * 2);
-    if (top > -10) blitRot(ctx, S.flare, x, top, g.t * 4, w / 14);
-    ctx.globalAlpha = 1;
+    drawBeam(ctx, g, p.beam, p.x, p.y - 20, g.beamTop);
+    if (p.mirrored) drawBeam(ctx, g, p.beam, WORLD_W - p.x, p.y - 20, g.mirrorBeamTop);
   }
   ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawBeam(ctx: CanvasRenderingContext2D, g: Game, b: SustainedBeam, x: number, y0: number, top: number): void {
+  const fadeIn = Math.min(1, b.t / 0.08);
+  const fadeOut = Math.min(1, (b.dur - b.t) / 0.2);
+  const k = fadeIn * fadeOut;
+  const w = b.w * (0.85 + 0.15 * Math.sin(g.t * 40));
+  const grad = ctx.createLinearGradient(x - w * 1.6, 0, x + w * 1.6, 0);
+  grad.addColorStop(0, 'rgba(255,200,90,0)');
+  grad.addColorStop(0.3, 'rgba(255,215,120,0.55)');
+  grad.addColorStop(0.5, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.7, 'rgba(255,215,120,0.55)');
+  grad.addColorStop(1, 'rgba(255,200,90,0)');
+  ctx.globalAlpha = k;
+  ctx.fillStyle = grad;
+  ctx.fillRect(x - w * 1.6, top, w * 3.2, y0 - top);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x - w * 0.22, top, w * 0.44, y0 - top);
+  const gs = w * 2.2;
+  ctx.drawImage(S.glow.gold.c, x - gs, y0 - gs, gs * 2, gs * 2);
+  if (top > -10) blitRot(ctx, S.flare, x, top, g.t * 4, w / 14);
+  ctx.globalAlpha = 1;
 }
 
 export function drawDarts(ctx: CanvasRenderingContext2D, g: Game): void {

@@ -1,7 +1,17 @@
-import type { GameSettings, UpgradeId, WeaponId } from '../../native/protocol';
+import type { GameSettings, SpecialId, UpgradeId, WeaponId } from '../../native/protocol';
 import { AudioEngine } from './audio';
 import { config, haptic, send, setHapticsEnabled } from './core/bridge';
-import { LASER_CAPSULE_TIME, UPGRADES, WAVE_LONG, WEAPON_MAX_LEVEL, WORLD_W, computeStats, type ShipStats } from './core/balance';
+import {
+  LASER_CAPSULE_TIME,
+  SKYFIRE_DAMAGE,
+  UPGRADES,
+  WAVE_LONG,
+  WEAPON_MAX_LEVEL,
+  WORLD_W,
+  computeStats,
+  specialDef,
+  type ShipStats,
+} from './core/balance';
 import { T } from './core/i18n';
 import type { Input } from './core/input';
 import type { Layout } from './core/layout';
@@ -85,6 +95,9 @@ export interface TallyData {
   blessings: string[];
 }
 
+/** Seconds a Fire from Heaven column burns. */
+const FIRE_FX_TIME = 0.55;
+
 const COIN_CHANCE: Record<Enemy['type'], number> = { shade: 0.05, locust: 0.07, serpent: 0.12, idol: 0.45, brimstone: 0.1 };
 
 export class Game {
@@ -138,6 +151,15 @@ export class Game {
   /** Brimstone blasts sweeping the screen. */
   shockwaves: Shockwave[] = [];
   beamTop = 0;
+  /** Where the mirrored Dove's Ray ends (Two by Two). */
+  mirrorBeamTop = 0;
+  /** True while the mirrored Dove fires: its shots don't count for accuracy or the combo. */
+  private mirrorFiring = false;
+  /** The special bought for this wave (one per wave; lost when the wave ends), and whether it was used. */
+  special: SpecialId | null = null;
+  specialUsed = false;
+  /** Fire from Heaven: columns of fire falling on each enemy. */
+  private fireFx: { x: number; y: number; t: number }[] = [];
 
   enemyFireT = 2;
   diveT = 4;
@@ -190,7 +212,7 @@ export class Game {
   }
 
   get playerVulnerable(): boolean {
-    return this.player.invuln <= 0 && (this.phase === 'combat' || this.phase === 'intro');
+    return this.player.invuln <= 0 && !this.player.tower && (this.phase === 'combat' || this.phase === 'intro');
   }
 
   get controlsActive(): boolean {
@@ -296,6 +318,13 @@ export class Game {
     this.player.y = this.worldH - 36;
     this.bunkers.build(this.player.y); // fresh Rocks of Refuge every wave
     this.ws = { shots: 0, hits: 0, redeemed: 0, damaged: false, talents: 0, blessings: [] };
+    // the special bought in the Armory belongs to this wave
+    this.special = this.save.data.special ?? null;
+    this.specialUsed = false;
+    if (this.special) {
+      this.save.data.special = null;
+      this.save.commit();
+    }
     this.enemyFireT = 2.2;
     this.diveT = this.spec.diveEvery + 1.5;
     this.calfT = rand(16, 24);
@@ -372,6 +401,7 @@ export class Game {
     this.calf = null;
     this.scroll = null;
     this.shockwaves = [];
+    this.fireFx.length = 0;
     this.parts.clear();
     this.floats.clear();
     this.rings.clear();
@@ -391,6 +421,9 @@ export class Game {
   private waveCleared(): void {
     this.phase = 'cleared';
     this.phaseT = 0;
+    // a special lasts for its wave only, used or not
+    this.special = null;
+    this.player.special = null;
     const acc = this.ws.shots > 0 ? clamp(this.ws.hits / this.ws.shots, 0, 1) : 1;
     const waveBonus = this.wave * 100;
     const accuracyBonus = Math.round(acc * this.wave * 60);
@@ -559,6 +592,14 @@ export class Game {
   overchargeExplode(): void {
     if (this.phase === 'dying' || this.phase === 'over') return;
     const p = this.player;
+    if (p.tower) {
+      // the Strong Tower holds: the charge fizzles out harmlessly
+      this.audio.chargeStop();
+      p.cancelCharge();
+      this.parts.burst(p.x, p.y - 20, 18, 'gold', { speed: 140, size: 5, life: 0.4 });
+      this.audio.play('shieldBlock', { pitch: 0.8 });
+      return;
+    }
     this.audio.chargeStop();
     p.cancelCharge();
     this.floats.add(p.x, p.y - 40, T.overcharged, '#ff7a6a', 15, 2);
@@ -594,6 +635,8 @@ export class Game {
     this.phaseT = 0;
     const p = this.player;
     p.visible = false;
+    p.special = null;
+    this.special = null;
     p.beam = null;
     this.audio.beamStop();
     this.audio.chargeStop();
@@ -731,6 +774,9 @@ export class Game {
     const controls = this.controlsActive;
     this.input.enabled = controls;
     this.player.update(this, dt, controls);
+    if (this.input.consumeSpecials() > 0 && controls) this.useSpecial();
+    for (const f of this.fireFx) f.t += dt;
+    if (this.fireFx.length) this.fireFx = this.fireFx.filter((f) => f.t < FIRE_FX_TIME);
     if (this.tutorial.active && Math.abs(this.player.vx) > 30) this.tutorial.moved += dt;
 
     updateEnemies(this, dt);
@@ -823,6 +869,116 @@ export class Game {
       this.parts.spawn(rand(0, WORLD_W), rand(0, this.worldH), rand(-5, 5), rand(-20, -5), chance(0.5) ? 'gold' : 'white', rand(2, 4), rand(1, 2), 0.2);
     }
     this.parts.update(dt);
+  }
+
+  // -------------------------------------------------------------------------
+  // specials (Armory, one per wave; both sticks tapped at once)
+  // -------------------------------------------------------------------------
+
+  /** Fires the special bought for this wave, once. */
+  useSpecial(): void {
+    const id = this.special;
+    const p = this.player;
+    if (!id || this.specialUsed || !p.visible) return;
+    if (this.phase !== 'intro' && this.phase !== 'combat') return;
+    this.specialUsed = true;
+    const def = specialDef(id);
+    haptic('heavy');
+    this.floats.add(p.x, p.y - 48, T.specials[id].name, '#ffe08a', 13, 1.4);
+    switch (id) {
+      case 'skyfire':
+        this.skyfire();
+        break;
+      case 'tower':
+        p.special = { id, t: def.dur, dur: def.dur };
+        this.audio.play('specialTower');
+        this.rings.add(p.x, p.y - 2, 10, 46, 0.5, 'rgba(255,226,150,1)', 4);
+        this.parts.burst(p.x, p.y, 24, 'gold', { speed: 170, size: 6, life: 0.6 });
+        break;
+      case 'samson':
+        p.special = { id, t: def.dur, dur: def.dur };
+        this.audio.play('specialSamson');
+        this.shakeIt(6);
+        this.rings.add(p.x, p.y - 4, 8, 50, 0.45, 'rgba(255,150,70,1)', 4);
+        this.parts.burst(p.x, p.y, 26, 'orange', { speed: 190, size: 6, life: 0.55 });
+        break;
+      case 'mirror': {
+        p.special = { id, t: def.dur, dur: def.dur };
+        this.audio.play('specialMirror');
+        const mx = WORLD_W - p.x;
+        this.rings.add(mx, p.y, 8, 44, 0.45, 'rgba(150,240,255,1)', 3);
+        this.parts.burst(mx, p.y, 24, 'cyan', { speed: 160, size: 6, life: 0.55 });
+        break;
+      }
+    }
+  }
+
+  /**
+   * Fire from Heaven: every enemy on screen is struck (wards break outright), then all enemy fire
+   * and blast waves burn up. Bosses are untouched; their fire is not.
+   */
+  private skyfire(): void {
+    this.audio.play('specialFire');
+    this.shakeIt(12);
+    const dmg = SKYFIRE_DAMAGE * this.spec.hpMul;
+    let wards = false;
+    for (const e of this.enemies) {
+      if (!e.alive || e.y < -12) continue;
+      this.fireFx.push({ x: e.x, y: e.y + e.hh * 0.5, t: 0 });
+      this.parts.burst(e.x, e.y, 10, 'orange', { speed: 120, size: 6, life: 0.5 });
+      if (e.ward > 0) {
+        e.ward = 0;
+        e.wardT = 0;
+        wards = true;
+        this.parts.burst(e.x, e.y, 10, 'purple', { speed: 140, size: 5, life: 0.4 });
+      }
+      this.hitEnemy(e, dmg, e.x, e.y);
+    }
+    if (wards) this.audio.play('shieldBreak', { pitch: 0.75, volume: 0.6 });
+    // after the strike: a Brimstone it redeemed must not burst afterwards
+    for (const d of this.darts) this.quenchDart(d, true);
+    this.shockwaves = [];
+  }
+
+  /**
+   * Two by Two: runs the mirrored Dove's firing. Its shots deal full damage but count neither
+   * for accuracy nor for the combo.
+   */
+  mirrorFire(fn: () => void): void {
+    const from = this.shots.length;
+    const shots = this.ws.shots;
+    this.mirrorFiring = true;
+    try {
+      fn();
+    } finally {
+      this.mirrorFiring = false;
+    }
+    for (let i = from; i < this.shots.length; i++) this.shots[i].counted = false;
+    this.ws.shots = shots;
+  }
+
+  private drawFireFx(ctx: CanvasRenderingContext2D): void {
+    if (!this.fireFx.length) return;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const f of this.fireFx) {
+      const k = f.t / FIRE_FX_TIME;
+      // the column falls fast, then burns out
+      const reach = Math.min(1, k * 4);
+      const y1 = -20 + (f.y + 20) * reach;
+      const a = (1 - k) * (1 - k);
+      const w = 9 * (1 - k * 0.5);
+      const grad = ctx.createLinearGradient(0, -20, 0, y1);
+      grad.addColorStop(0, 'rgba(255,90,20,0)');
+      grad.addColorStop(0.6, 'rgba(255,140,40,0.55)');
+      grad.addColorStop(1, 'rgba(255,230,150,1)');
+      ctx.globalAlpha = a;
+      ctx.fillStyle = grad;
+      ctx.fillRect(f.x - w, -20, w * 2, y1 + 20);
+      const s = 20 * (0.6 + reach * 0.6);
+      ctx.drawImage(S.glow.orange.c, f.x - s, y1 - s, s * 2, s * 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   // -------------------------------------------------------------------------
@@ -1170,6 +1326,7 @@ export class Game {
   }
 
   onHit(): void {
+    if (this.mirrorFiring) return;
     this.ws.hits++;
     this.combo++;
     const m = Math.min(5, 1 + Math.floor(this.combo / 8));
@@ -1181,6 +1338,7 @@ export class Game {
   }
 
   onMiss(): void {
+    if (this.mirrorFiring) return;
     this.combo = 0;
     this.mult = 1;
   }
@@ -1266,6 +1424,7 @@ export class Game {
     if (this.boss) this.boss.draw(ctx, this);
     drawShots(ctx, this);
     drawDarts(ctx, this);
+    this.drawFireFx(ctx);
     this.player.draw(ctx, this);
     this.parts.draw(ctx);
     this.rings.draw(ctx);

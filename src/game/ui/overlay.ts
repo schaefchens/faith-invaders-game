@@ -1,13 +1,15 @@
-import type { GameSettings, UpgradeId, WeaponId } from '../../../native/protocol';
+import type { GameSettings, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
 import { BUILD, VERSION, config, haptic, openUrl, privacyUrl, send } from '../core/bridge';
 import {
   QUIZ_TIME,
+  SPECIALS,
   UPGRADES,
   WEAPONS,
   WEAPON_MAX_LEVEL,
   chargeMul,
   computeStats,
   raySpec,
+  specialDef,
   upgradeCost,
   weaponUpgradeCost,
   type ShipStats,
@@ -54,7 +56,7 @@ export class Overlay {
   private pauseBtn: HTMLButtonElement;
   private screen: Screen = 'title';
   private armoryReturn: ArmoryReturn = 'title';
-  private armoryTab: 'armor' | 'weapons' = 'armor';
+  private armoryTab: 'armor' | 'weapons' | 'specials' = 'armor';
   private iconCache = new Map<string, string>();
   private quizState: { round: QuizRound; answered: boolean } | null = null;
   private quizRaf = 0;
@@ -582,6 +584,26 @@ export class Overlay {
           }
         </div>`;
       }
+    } else if (this.armoryTab === 'specials') {
+      // bought for the next wave only, one per wave; a different one can be swapped in (full refund)
+      cards += `<p class="tab-note">${esc(T.specialsNote)}</p>`;
+      const refund = d.special ? specialDef(d.special).cost : 0;
+      for (const s of SPECIALS) {
+        const tr = T.specials[s.id];
+        const armed = d.special === s.id;
+        const action = armed
+          ? `<div class="maxed eq">${T.specialReady}</div>`
+          : `<button class="buy ${s.cost > d.talents + refund ? 'poor' : ''}" data-act="buys" data-id="${s.id}">${this.coin(16)}${fmt(s.cost)}</button>`;
+        cards += `<div class="item ${flashId === s.id ? 'flash' : ''} ${armed ? 'equipped' : ''}">
+          ${this.icon(s.id, 44)}
+          <div class="info">
+            <div class="name">${esc(tr.name)} <span class="ref">${esc(tr.ref)}</span></div>
+            <div class="desc">${esc(tr.desc)}</div>
+            <div class="stat">${esc(s.dur > 0 ? T.specialLasts(s.dur) : T.specialInstant)}</div>
+          </div>
+          ${action}
+        </div>`;
+      }
     } else {
       for (const w of WEAPONS) {
         const owned = d.weapons.owned.includes(w.id);
@@ -630,6 +652,7 @@ export class Overlay {
         <div class="tabs">
           <button class="${this.armoryTab === 'armor' ? 'on' : ''}" data-act="tab" data-id="armor">${T.tabArmor}</button>
           <button class="${this.armoryTab === 'weapons' ? 'on' : ''}" data-act="tab" data-id="weapons">${T.tabWeapons}</button>
+          <button class="${this.armoryTab === 'specials' ? 'on' : ''}" data-act="tab" data-id="specials">${T.tabSpecials}</button>
         </div>
         <div class="list scroll">${cards}</div>
         <footer><button class="btn primary big" data-act="armory-done">${back}</button></footer>
@@ -724,7 +747,7 @@ export class Overlay {
         this.leaveArmory(act === 'armory-done');
         break;
       case 'tab':
-        this.armoryTab = el.dataset.id === 'weapons' ? 'weapons' : 'armor';
+        this.armoryTab = el.dataset.id === 'weapons' ? 'weapons' : el.dataset.id === 'specials' ? 'specials' : 'armor';
         this.renderArmory(false);
         break;
       case 'buy':
@@ -735,6 +758,9 @@ export class Overlay {
         break;
       case 'upw':
         this.upgradeWeapon(el.dataset.id as WeaponId, el);
+        break;
+      case 'buys':
+        this.buySpecial(el.dataset.id as SpecialId, el);
         break;
       case 'equip': {
         const w = el.dataset.id as WeaponId;
@@ -825,6 +851,22 @@ export class Overlay {
     if (cost > d.talents) return this.deny(el);
     d.talents -= cost;
     g.save.setWeaponLevel(id, lvl + 1);
+    g.save.commit();
+    g.audio.play('uiBuy');
+    haptic('success');
+    this.renderArmory(false, id);
+  }
+
+  /** A special for the next wave. Buying another one swaps it (the first is refunded in full). */
+  private buySpecial(id: SpecialId, el: HTMLElement): void {
+    const g = this.g;
+    const d = g.save.data;
+    const def = SPECIALS.find((s) => s.id === id);
+    if (!def || d.special === id) return;
+    const refund = d.special ? specialDef(d.special).cost : 0;
+    if (def.cost > d.talents + refund) return this.deny(el);
+    d.talents += refund - def.cost;
+    d.special = id;
     g.save.commit();
     g.audio.play('uiBuy');
     haptic('success');

@@ -28,6 +28,7 @@ export type {
   Insets,
   Locale,
   SaveData,
+  SpecialId,
   UpgradeId,
   WeaponId,
 } from './protocol';

@@ -1383,6 +1383,124 @@ export function drawIcon(g: Ctx, kind: string, s = 1): void {
       drawScrollShape(g);
       break;
     }
+    // ---- specials
+    case 'tower': {
+      // Strong Tower: a stone tower with a lit window
+      glow(g, 11, 'rgba(255,215,130,0.55)', 0.9, 0, -1);
+      g.fillStyle = linear(g, -5, 0, 5, 0, [
+        [0, '#8d8478'],
+        [0.5, '#efe7d8'],
+        [1, '#7a7166'],
+      ]);
+      g.beginPath();
+      g.moveTo(-5.2, 9);
+      g.lineTo(-4.2, -4.5);
+      g.lineTo(4.2, -4.5);
+      g.lineTo(5.2, 9);
+      g.closePath();
+      g.fill();
+      for (const mx of [-5.6, -1.5, 2.6]) g.fillRect(mx, -8.6, 3, 4.6);
+      g.strokeStyle = 'rgba(80,70,60,0.45)';
+      g.lineWidth = 0.6;
+      g.beginPath();
+      g.moveTo(-4.6, 1.5);
+      g.lineTo(4.6, 1.5);
+      g.moveTo(-4.9, 5.2);
+      g.lineTo(4.9, 5.2);
+      g.stroke();
+      g.fillStyle = '#3a2f24';
+      g.beginPath();
+      g.moveTo(-1.7, 9);
+      g.lineTo(-1.7, 6.6);
+      g.arc(0, 6.6, 1.7, Math.PI, 0);
+      g.lineTo(1.7, 9);
+      g.fill();
+      g.fillStyle = '#ffd56a';
+      g.fillRect(-0.9, -2.6, 1.8, 3);
+      glow(g, 4, 'rgba(255,220,120,0.9)', 0.9, 0, -1.1);
+      break;
+    }
+    case 'skyfire': {
+      // Fire from Heaven: flames falling from a cloud
+      for (const [fx, fy, k] of [
+        [-4.5, 2.5, 0.55],
+        [4.6, 1.5, 0.5],
+        [0, 3.5, 0.8],
+      ] as const) {
+        g.save();
+        g.translate(fx, fy);
+        g.scale(k, k);
+        g.beginPath();
+        g.moveTo(0, 8);
+        g.bezierCurveTo(5, 4, 4.5, -1, 0, -7);
+        g.bezierCurveTo(-4.5, -1, -5, 4, 0, 8);
+        g.fillStyle = linear(g, 0, -7, 0, 8, [
+          [0, '#d6300a'],
+          [0.5, '#ff7a1a'],
+          [1, '#ffe08a'],
+        ]);
+        g.fill();
+        g.restore();
+      }
+      glow(g, 6, 'rgba(255,150,60,0.8)', 0.8, 0, 6);
+      g.fillStyle = linear(g, 0, -10, 0, -3, [
+        [0, '#ffffff'],
+        [1, '#b9c2d8'],
+      ]);
+      g.beginPath();
+      g.arc(-4, -5, 3.3, 0, TAU);
+      g.arc(0.5, -6.8, 4, 0, TAU);
+      g.arc(4.8, -5, 3, 0, TAU);
+      g.rect(-4, -5, 8.8, 3);
+      g.fill();
+      break;
+    }
+    case 'samson': {
+      // Samson's Strength: a chain snapping apart
+      g.lineWidth = 2;
+      g.strokeStyle = linear(g, -8, 0, 8, 0, [
+        [0, '#8f97a8'],
+        [0.5, '#f4f6fb'],
+        [1, '#8f97a8'],
+      ]);
+      g.beginPath();
+      g.ellipse(-4.8, 3.2, 3.8, 2.3, -0.65, 0.35, TAU - 0.35);
+      g.stroke();
+      g.beginPath();
+      g.ellipse(4.8, -3.2, 3.8, 2.3, -0.65, Math.PI + 0.35, Math.PI + TAU - 0.35);
+      g.stroke();
+      glow(g, 6, 'rgba(255,170,70,0.9)', 0.9);
+      g.strokeStyle = '#ffd56a';
+      g.lineWidth = 1.1;
+      g.lineCap = 'round';
+      g.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU + 0.3;
+        g.moveTo(Math.cos(a) * 1.4, Math.sin(a) * 1.4);
+        g.lineTo(Math.cos(a) * 3.6, Math.sin(a) * 3.6);
+      }
+      g.stroke();
+      break;
+    }
+    case 'mirror': {
+      // Two by Two: two Doves, mirrored
+      for (const sx of [-1, 1]) {
+        g.save();
+        g.translate(sx * 4.8, 0.5);
+        g.scale(sx * 0.66, 0.66);
+        drawMiniDove(g, 0.3);
+        g.restore();
+      }
+      g.strokeStyle = 'rgba(150,240,255,0.8)';
+      g.lineWidth = 0.8;
+      g.setLineDash([1.6, 1.4]);
+      g.beginPath();
+      g.moveTo(0, -8.5);
+      g.lineTo(0, 8.5);
+      g.stroke();
+      g.setLineDash([]);
+      break;
+    }
   }
   g.restore();
 }
@@ -1588,7 +1706,7 @@ export function buildSprites(k: number): void {
   glowS.smoke = makeSprite(16, 16, drawSmoke, 0, Math.min(k, 3));
   glowS.dust = makeSprite(16, 16, drawDust, 0, Math.min(k, 3));
   const icons: Record<string, Sprite> = {};
-  for (const name of ['lamp', 'shield', 'dove', 'wings', 'fire', 'loaves', 'manna', 'bolt', 'laser', 'seekers', 'scatter', 'gold', 'scroll']) {
+  for (const name of ['lamp', 'shield', 'dove', 'wings', 'fire', 'loaves', 'manna', 'bolt', 'laser', 'seekers', 'scatter', 'gold', 'scroll', 'tower', 'skyfire', 'samson', 'mirror']) {
     icons[name] = makeSprite(20, 20, (g) => drawIcon(g, name), 2);
   }
   S = {

@@ -1,4 +1,4 @@
-import type { UpgradeId, WeaponId } from '../../../native/protocol';
+import type { SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
 
 /** The playfield is always 360 world units wide; its height depends on the screen. */
 export const WORLD_W = 360;
@@ -91,6 +91,30 @@ const RAY: readonly RaySpec[] = [
 export function raySpec(level: number): RaySpec {
   return RAY[Math.max(0, Math.min(RAY.length - 1, Math.round(level)))];
 }
+
+export interface SpecialDef {
+  id: SpecialId;
+  /** Talents, for one wave. */
+  cost: number;
+  /** Seconds it lasts (0: instant). */
+  dur: number;
+}
+
+/**
+ * Specials: late-game content. Each is bought in the Armory for the NEXT wave only (one per wave)
+ * and is lost when that wave ends, used or not. Fired by tapping both sticks at once.
+ */
+export const SPECIALS: readonly SpecialDef[] = [
+  { id: 'tower', cost: 120, dur: 3 },
+  { id: 'skyfire', cost: 220, dur: 0 },
+  { id: 'samson', cost: 150, dur: 6 },
+  { id: 'mirror', cost: 180, dur: 5 },
+];
+
+export const specialDef = (id: SpecialId): SpecialDef => SPECIALS.find((s) => s.id === id) ?? SPECIALS[0];
+
+/** Fire from Heaven: damage to every enemy on screen, × the wave's enemy HP multiplier (wards break outright). */
+export const SKYFIRE_DAMAGE = 4;
 
 export interface ShipStats {
   maxEnergy: number;

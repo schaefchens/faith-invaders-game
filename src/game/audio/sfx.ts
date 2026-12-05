@@ -45,7 +45,11 @@ export type SfxName =
   | 'uiTap'
   | 'uiOpen'
   | 'uiBuy'
-  | 'uiDeny';
+  | 'uiDeny'
+  | 'specialTower'
+  | 'specialFire'
+  | 'specialSamson'
+  | 'specialMirror';
 
 export interface SfxDef {
   fn: (s: Synth) => number;
@@ -480,6 +484,53 @@ export const SFX: Record<SfxName, SfxDef> = {
       s.bell(hz('B6'), { at: 0.07, dur: 0.7, gain: 0.08, wet: 0.4 });
       s.tone({ type: 'square', freq: hz('B5'), gain: 0.03, dur: 0.06, filter: { type: 'lowpass', freq: 6000 } });
       return Math.max(s.t0 + 0.8, sparkles(s, 5, 0.35, 0.035, 0.1));
+    },
+  },
+
+  // ------------------------------------------------------------- specials
+  specialTower: {
+    priority: true,
+    duck: 1.2,
+    fn: (s) => {
+      // stone walls rising around the Dove, crowned with a bright chord
+      s.noise({ gain: 0.16, dur: 0.5, attack: 0.02, filter: { type: 'lowpass', freq: 420, freqEnd: 120, glide: 0.45 }, wet: 0.3 });
+      s.tone({ type: 'sine', freq: 70, freqEnd: 45, glide: 0.4, gain: 0.25, dur: 0.5 });
+      s.pad(['G4', 'B4', 'D5', 'G5'].map(hz), { at: 0.08, dur: 1.2, gain: 0.09, attack: 0.05, release: 0.6, cutoff: 3200, wet: 0.5 });
+      return Math.max(s.t0 + 1.3, sparkles(s, 6, 0.6, 0.04, 0.1));
+    },
+  },
+  specialFire: {
+    priority: true,
+    duck: 1.6,
+    fn: (s) => {
+      // a rushing fall of fire, then the roar of the strike
+      s.noise({ gain: 0.2, dur: 0.45, attack: 0.25, filter: { type: 'bandpass', freq: 4500, freqEnd: 500, glide: 0.4, q: 0.8 }, wet: 0.3 });
+      s.noise({ at: 0.35, gain: 0.3, dur: 1.1, attack: 0.01, filter: { type: 'lowpass', freq: 1800, freqEnd: 200, glide: 0.9 }, wet: 0.35 });
+      s.tone({ type: 'sine', at: 0.35, freq: 110, freqEnd: 32, glide: 0.8, gain: 0.32, dur: 0.9 });
+      brass(s, hz('D4'), 0.38, 0.5, 0.06, 0.4);
+      return brass(s, hz('A4'), 0.38, 0.7, 0.05, 0.4);
+    },
+  },
+  specialSamson: {
+    priority: true,
+    duck: 1.0,
+    fn: (s) => {
+      // a heavy, rising growl of strength
+      s.tone({ type: 'sawtooth', freq: 55, freqEnd: 110, glide: 0.5, gain: 0.12, dur: 0.6, hold: true, release: 0.2, filter: { type: 'lowpass', freq: 400, freqEnd: 1600, glide: 0.5 }, wet: 0.2 });
+      s.noise({ gain: 0.12, dur: 0.35, attack: 0.02, filter: { type: 'bandpass', freq: 300, freqEnd: 900, q: 1 }, wet: 0.2 });
+      brass(s, hz('D4'), 0.3, 0.18, 0.07);
+      return brass(s, hz('G4'), 0.48, 0.5, 0.08);
+    },
+  },
+  specialMirror: {
+    priority: true,
+    duck: 1.0,
+    fn: (s) => {
+      // two voices answering each other from left and right
+      s.bell(hz('E6'), { dur: 0.6, gain: 0.08, pan: -0.6, wet: 0.45 });
+      s.bell(hz('E6'), { at: 0.12, dur: 0.6, gain: 0.08, pan: 0.6, wet: 0.45 });
+      s.bell(hz('B6'), { at: 0.24, dur: 0.7, gain: 0.07, pan: -0.6, wet: 0.45 });
+      return s.bell(hz('B6'), { at: 0.36, dur: 0.9, gain: 0.07, pan: 0.6, wet: 0.45 });
     },
   },
   uiDeny: {

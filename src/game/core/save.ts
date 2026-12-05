@@ -1,6 +1,6 @@
-import type { GameSettings, SaveData, UpgradeId, WeaponId } from '../../../native/protocol';
+import type { GameSettings, SaveData, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
 import { config, send } from './bridge';
-import { UPGRADES, WEAPONS, WEAPON_MAX_LEVEL } from './balance';
+import { SPECIALS, UPGRADES, WEAPONS, WEAPON_MAX_LEVEL } from './balance';
 
 const LS_KEY = 'faith-invaders:save:v1';
 
@@ -23,6 +23,7 @@ export function defaultSave(): SaveData {
     upgrades: {},
     weapons: { owned: ['bolt'], equipped: 'bolt', levels: {} },
     settings: { sound: true, music: true, haptics: true, flashes: !reducedMotion() },
+    special: null,
     stats: { gamesPlayed: 0, redeemed: 0 },
     tutorialDone: false,
   };
@@ -71,6 +72,7 @@ export function sanitizeSave(raw: unknown): SaveData {
       haptics: bool(sIn.haptics, true),
       flashes: bool(sIn.flashes, d.settings.flashes),
     },
+    special: SPECIALS.some((s) => s.id === r.special) ? (r.special as SpecialId) : null,
     stats: { gamesPlayed: num(stIn.gamesPlayed, 0), redeemed: num(stIn.redeemed, 0) },
     tutorialDone: bool(r.tutorialDone, false),
   };

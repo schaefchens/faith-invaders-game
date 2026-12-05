@@ -18,9 +18,13 @@ export class FireStick {
   knobY = 0;
   /** Seconds since the last press (for the press animation). */
   pressAnim = 1;
+  /** This touch fired a special: it neither shoots nor charges. */
+  special = false;
 }
 
 const DEADZONE = 0.07;
+/** Both sticks tapped within this many ms (each from rest) fire the special. */
+const SPECIAL_WINDOW = 180;
 
 export class Input {
   readonly move = new MoveStick();
@@ -32,6 +36,10 @@ export class Input {
 
   private presses = 0;
   private releases = 0;
+  private specials = 0;
+  /** When each stick was last touched, and whether the other stick was free at that moment. */
+  private downAt = { move: -1e9, fire: -1e9 };
+  private fromRest = { move: false, fire: false };
   private keyLeft = false;
   private keyRight = false;
   private keyFire = false;
@@ -95,8 +103,15 @@ export class Input {
     return r;
   }
 
+  /** Special gestures since the last call (both sticks tapped at once, or the special key). */
+  consumeSpecials(): number {
+    const n = this.specials;
+    this.specials = 0;
+    return n;
+  }
+
   get fireHeld(): boolean {
-    return this.fire.down || this.keyFire;
+    return (this.fire.down && !this.fire.special) || this.keyFire;
   }
 
   get moveValue(): number {
@@ -125,6 +140,7 @@ export class Input {
     this.move.value = 0;
     this.fire.down = false;
     this.fire.pointerId = -1;
+    this.fire.special = false;
     this.keyLeft = this.keyRight = this.keyFire = false;
   }
 
@@ -132,6 +148,25 @@ export class Input {
     this.releaseAll();
     this.presses = 0;
     this.releases = 0;
+    this.specials = 0;
+  }
+
+  /**
+   * A stick was just touched. If the other stick is held and was itself touched from rest (both
+   * sticks free) a moment ago, the two taps together fire the special. The fire tap that belongs
+   * to it doesn't shoot (when it came second) and never charges.
+   */
+  private touched(which: 'move' | 'fire', now: number): void {
+    const other = which === 'move' ? 'fire' : 'move';
+    const otherDown = other === 'move' ? this.move.active : this.fire.down;
+    this.downAt[which] = now;
+    this.fromRest[which] = !otherDown;
+    if (otherDown && this.fromRest[other] && now - this.downAt[other] <= SPECIAL_WINDOW) {
+      this.specials++;
+      this.fromRest.move = this.fromRest.fire = false;
+      this.fire.special = true;
+      if (which === 'fire') this.presses = Math.max(0, this.presses - 1);
+    }
   }
 
   private setMove(x: number, y: number): void {
@@ -160,12 +195,15 @@ export class Input {
       this.move.active = true;
       this.move.pointerId = e.pointerId;
       this.setMove(x, y);
+      this.touched('move', e.timeStamp);
     } else if (!this.fire.down && inRect(L.fire.zone, x, y)) {
       this.fire.down = true;
       this.fire.pointerId = e.pointerId;
       this.fire.pressAnim = 0;
+      this.fire.special = false;
       this.presses++;
       this.setFireKnob(x, y);
+      this.touched('fire', e.timeStamp);
     } else {
       return;
     }
@@ -195,7 +233,8 @@ export class Input {
     if (e.pointerId === this.fire.pointerId) {
       this.fire.down = false;
       this.fire.pointerId = -1;
-      this.releases++;
+      if (!this.fire.special) this.releases++;
+      this.fire.special = false;
     }
   };
 
@@ -208,6 +247,9 @@ export class Input {
     if (!this.enabled) return;
     if (k === 'ArrowLeft' || k === 'KeyA') this.keyLeft = true;
     else if (k === 'ArrowRight' || k === 'KeyD') this.keyRight = true;
+    else if (k === 'ShiftLeft' || k === 'ShiftRight' || k === 'KeyE' || k === 'ArrowDown' || k === 'KeyS') {
+      if (!e.repeat) this.specials++;
+    }
     else if (k === 'Space' || k === 'KeyK' || k === 'KeyJ' || k === 'ArrowUp' || k === 'KeyW') {
       e.preventDefault();
       if (!this.keyFire && !e.repeat) {
