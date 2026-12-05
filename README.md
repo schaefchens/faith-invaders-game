@@ -15,7 +15,7 @@ An embeddable, faith-themed arcade shooter in the spirit of Space Invaders, buil
   - Arcade (`?mode=arcade`): classic rules, pickups persist.
 - **Brimstone** enemies burst into a ring of fire when shot: take cover behind a rock.
 - **Overcharge**: hold the charge too long and the ship explodes. The ship shakes and the phone vibrates about 1 s before.
-- **Scroll of Wisdom**: shoot the scroll that flies past once per wave to get a Bible quiz after the wave. A right answer gives a free permanent upgrade; a wrong one means no shield next wave.
+- **Scroll of Wisdom**: shoot the scroll that flies past once per wave to get a Bible quiz after the wave. A right answer brings a blessing: a free permanent upgrade, a free special for the next wave or Talents; a wrong one means no shield next wave. The Golden Calf brings a blessing too.
 - **Installable PWA** that works offline. `npm run deploy` publishes it.
 - **Rocks of Refuge**: classic destructible bunkers to hide behind. They block fiery darts, and your own shots carve through them.
 - **Progression**: Talents (money) are kept between runs. They buy seven upgrades and four weapons, so players can choose to be tanky, speedy or damage-focused. Late in the game they also buy one-wave specials.

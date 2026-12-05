@@ -2,7 +2,10 @@ import type { GameSettings, SpecialId, UpgradeId, WeaponId } from '../../native/
 import { AudioEngine } from './audio';
 import { config, haptic, send, setHapticsEnabled } from './core/bridge';
 import {
+  BLESSING_LEVEL_CHANCE,
+  BLESSING_SPECIAL_CHANCE,
   LASER_CAPSULE_TIME,
+  SPECIALS,
   SKYFIRE_KILL_CHANCE,
   SKYFIRE_LEFT_MAX,
   SKYFIRE_SPREAD,
@@ -10,6 +13,7 @@ import {
   WAVE_LONG,
   WEAPON_MAX_LEVEL,
   WORLD_W,
+  blessingTalents,
   computeStats,
   specialDef,
   type ShipStats,
@@ -111,6 +115,14 @@ interface FireStrike {
   delay: number;
   left: number;
   hit: boolean;
+}
+
+/** What a blessing brought: exactly one of these is set. */
+interface Blessing {
+  upgrade?: UpgradeId;
+  weapon?: WeaponId;
+  special?: SpecialId;
+  talents?: number;
 }
 
 const COIN_CHANCE: Record<Enemy['type'], number> = { shade: 0.05, locust: 0.07, serpent: 0.12, idol: 0.45, brimstone: 0.1 };
@@ -356,6 +368,7 @@ export class Game {
     this.specialUsed = false;
     if (this.special) {
       this.save.data.special = null;
+      this.save.data.specialGift = false;
       this.save.commit();
     }
     this.enemyFireT = 2.2;
@@ -515,24 +528,17 @@ export class Game {
   }
 
   /** The player picked an answer. Returns what happened so the quiz card can show it. */
-  answerQuiz(choice: number): { correct: boolean; upgrade?: UpgradeId; weapon?: WeaponId; talents?: number } {
+  answerQuiz(choice: number): { correct: boolean } & Partial<Blessing> {
     const q = this.quiz;
     if (!q || this.phase !== 'quiz') return { correct: false };
     const correct = choice === q.correct;
     send({ type: 'quizAnswered', correct, question: q.question, timedOut: choice < 0 });
-    let result: { correct: boolean; upgrade?: UpgradeId; weapon?: WeaponId; talents?: number };
+    let result: { correct: boolean } & Partial<Blessing>;
     if (correct) {
-      const b = this.grantBlessing(false); // weapon levels from a quiz would be too strong
-      if (b) {
-        result = { correct, upgrade: b.upgrade, weapon: b.weapon };
-        this.tally!.quiz = { correct, text: T.quizRewardShort(b.name) };
-      } else {
-        this.addTalents(50);
-        this.tally!.talents += 50;
-        this.save.commit();
-        result = { correct, talents: 50 };
-        this.tally!.quiz = { correct, text: `+50 ${T.talents}` };
-      }
+      const b = this.bless(false); // weapon levels from a quiz would be too strong
+      if (b.talents) this.tally!.talents += b.talents; // the tally already counted the wave's Talents
+      result = { correct, ...b };
+      this.tally!.quiz = { correct, text: this.blessingText(b) };
       this.audio.play('lifeUp');
       haptic('success');
     } else {
@@ -566,10 +572,41 @@ export class Game {
   }
 
   /**
-   * A random lasting blessing (quiz reward, Golden Calf): one level of an Armory upgrade that
-   * isn't maxed, or (only if `weapons`) of the equipped weapon. `null` when everything is maxed.
+   * A blessing (quiz reward, Golden Calf), by chance: a permanent level (see grantLevel), a free
+   * special for the next wave, or Talents (see BLESSING_LEVEL_CHANCE).
    */
-  private grantBlessing(weapons: boolean): { upgrade?: UpgradeId; weapon?: WeaponId; name: string } | null {
+  private bless(weapons: boolean): Blessing {
+    const d = this.save.data;
+    const roll = Math.random();
+    if (roll < BLESSING_LEVEL_CHANCE) {
+      const b = this.grantLevel(weapons);
+      if (b) return b;
+    } else if (roll < BLESSING_LEVEL_CHANCE + BLESSING_SPECIAL_CHANCE && !d.special) {
+      const special = pick(SPECIALS).id;
+      d.special = special;
+      d.specialGift = true;
+      this.save.commit();
+      return { special };
+    }
+    const talents = blessingTalents(this.wave);
+    this.addTalents(talents);
+    this.save.commit();
+    return { talents };
+  }
+
+  /** What a blessing brought, short (tally, floating text). */
+  private blessingText(b: Blessing): string {
+    if (b.upgrade) return T.quizRewardShort(T.upgrades[b.upgrade].name);
+    if (b.weapon) return T.quizRewardShort(T.weapons[b.weapon].name);
+    if (b.special) return T.blessSpecialShort(T.specials[b.special].name);
+    return `+${b.talents ?? 0} ${T.talents}`;
+  }
+
+  /**
+   * A permanent level: of an Armory upgrade that isn't maxed, or (only if `weapons`) of the
+   * equipped weapon. `null` when everything is maxed.
+   */
+  private grantLevel(weapons: boolean): Blessing | null {
     const d = this.save.data;
     const pool: ({ upgrade: UpgradeId } | { weapon: WeaponId })[] = UPGRADES.filter((u) => (d.upgrades[u.id] ?? 0) < u.max).map((u) => ({
       upgrade: u.id,
@@ -580,24 +617,16 @@ export class Game {
     const b = pick(pool);
     if ('upgrade' in b) {
       this.grantUpgrade(b.upgrade);
-      return { upgrade: b.upgrade, name: T.upgrades[b.upgrade].name };
+      return { upgrade: b.upgrade };
     }
     this.save.setWeaponLevel(b.weapon, this.save.weaponLevel(b.weapon) + 1);
     this.save.commit();
-    return { weapon: b.weapon, name: T.weapons[b.weapon].name };
+    return { weapon: b.weapon };
   }
 
-  /** Standard mode: the fallen Golden Calf yields a permanent Armory upgrade. */
+  /** Standard mode: the fallen Golden Calf brings a blessing (a level may be the weapon's). */
   private calfBlessing(x: number, y: number): void {
-    const b = this.grantBlessing(true);
-    let text: string;
-    if (b) {
-      text = T.quizRewardShort(b.name);
-    } else {
-      this.addTalents(50);
-      this.save.commit();
-      text = `+50 ${T.talents}`;
-    }
+    const text = this.blessingText(this.bless(true));
     this.ws.blessings.push(text);
     this.floats.add(x, y + 26, `${T.calfBlessing} ${text}`, '#ffe08a', 12, 2.4);
     this.audio.play('lifeUp');

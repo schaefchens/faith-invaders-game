@@ -58,6 +58,8 @@ export interface SaveData {
   settings: GameSettings;
   /** The special bought for the next wave (spent when that wave starts). */
   special?: SpecialId | null;
+  /** That special was a blessing, not bought: swapping it in the Armory refunds nothing. */
+  specialGift?: boolean;
   stats: { gamesPlayed: number; redeemed: number };
   tutorialDone: boolean;
 }

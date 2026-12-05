@@ -109,14 +109,16 @@ export function waveSpec(n: number): WaveSpec {
     boss,
     rows,
     cols: n <= 2 ? 7 : 8,
-    march: Math.min(12 + 2.1 * n, 48),
-    fireRate: Math.min(0.42 + 0.11 * n, 2.4),
-    dartSpeed: Math.min(135 + 7 * n, 270),
-    diveEvery: Math.max(1.4, 4.6 - 0.28 * n),
+    // a slow climb to the top values: dives reach theirs at wave 46, Brimstones at 52, wards at
+    // 60, march speed at 69, fire rate at 72, dart speed at 78
+    march: Math.min(12 + 0.525 * n, 48),
+    fireRate: Math.min(0.42 + 0.0275 * n, 2.4),
+    dartSpeed: Math.min(135 + 1.75 * n, 270),
+    diveEvery: Math.max(1.4, 4.6 - 0.07 * n),
     hpMul: 1 + 0.15 * cycle + (n > 10 ? 0.04 * (n - 10) : 0),
     blessed: Math.min(2 + Math.floor(n / 4), 4),
-    wardChance: n >= 6 ? Math.min(0.15 + 0.03 * (n - 6), 0.4) : 0,
-    brimstones: boss ? 0 : n >= 4 ? Math.min(1 + Math.floor((n - 4) / 3), 4) : 0,
+    wardChance: n >= 6 ? Math.min(0.15 + (n - 6) / 216, 0.4) : 0,
+    brimstones: boss ? 0 : n >= 4 ? Math.min(1 + Math.floor((n - 4) / 16), 4) : 0,
     cycle,
   };
 }

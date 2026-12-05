@@ -321,7 +321,9 @@ export class Overlay {
         ? `${this.icon(res.upgrade, 28)}${esc(T.quizReward(T.upgrades[res.upgrade].name))}`
         : res.weapon
           ? `${this.icon(res.weapon, 28)}${esc(T.quizReward(T.weapons[res.weapon].name))}`
-          : esc(T.quizRewardTalents(res.talents ?? 0));
+          : res.special
+            ? `${this.icon(res.special, 28)}${esc(T.blessSpecial(T.specials[res.special].name))}`
+            : esc(T.quizRewardTalents(res.talents ?? 0));
       html = `<b>${esc(T.quizRight)}</b><span class="reward">${reward}</span>`;
     } else {
       html = `<b>${esc(i < 0 ? T.quizTimeUp : T.quizWrong)}</b><span>${esc(T.quizAnswerWas(st.round.answers[st.round.correct]))}</span><span class="pen">${esc(T.quizPenalty)}</span>`;
@@ -464,7 +466,7 @@ export class Overlay {
       ? T.cheat.boss(T.bosses[spec.boss].name)
       : `${T.chapter(roman(stage.chapter))} · ${T.stages[stage.theme.id].name}`;
     const step = (d: number, label: string): string =>
-      `<button class="step" data-act="cheat-wave" data-d="${d}" ${w + d < 1 || w + d > CHEAT_MAX_WAVE ? 'disabled' : ''}>${label}</button>`;
+      `<button class="step" data-act="cheat-wave" data-d="${d}" ${(d < 0 ? w <= 1 : w >= CHEAT_MAX_WAVE) ? 'disabled' : ''}>${label}</button>`;
     const html = `<div class="card cheat-card">
         <h2>${esc(T.cheat.title)}</h2>
         <p class="body">${esc(T.cheat.note)}</p>
@@ -473,7 +475,7 @@ export class Overlay {
         ${row('skip', T.cheat.skip)}
         <div class="cheat-wave">
           <span>${esc(T.cheat.startWave)}</span>
-          <div class="stepper">${step(-5, '−5')}${step(-1, '−')}<b>${w}</b>${step(1, '+')}${step(5, '+5')}</div>
+          <div class="stepper">${step(-10, '−10')}${step(-1, '−')}<b>${w}</b>${step(1, '+')}${step(10, '+10')}</div>
           <small>${esc(where)}</small>
         </div>
         <button class="btn primary big" data-act="cheat-done"><span>${T.back}</span></button>
@@ -631,9 +633,10 @@ export class Overlay {
         </div>`;
       }
     } else if (this.armoryTab === 'specials') {
-      // bought for the next wave only, one per wave; a different one can be swapped in (full refund)
+      // bought for the next wave only, one per wave; a different one can be swapped in (full refund,
+      // none for a blessing's free special)
       cards += `<p class="tab-note">${esc(T.specialsNote)}</p>`;
-      const refund = d.special ? specialDef(d.special).cost : 0;
+      const refund = d.special && !d.specialGift ? specialDef(d.special).cost : 0;
       for (const s of SPECIALS) {
         const tr = T.specials[s.id];
         const armed = d.special === s.id;
@@ -956,16 +959,17 @@ export class Overlay {
     this.renderArmory(false, id);
   }
 
-  /** A special for the next wave. Buying another one swaps it (the first is refunded in full). */
+  /** A special for the next wave. Buying another one swaps it (a bought one is refunded in full). */
   private buySpecial(id: SpecialId, el: HTMLElement): void {
     const g = this.g;
     const d = g.save.data;
     const def = SPECIALS.find((s) => s.id === id);
     if (!def || d.special === id) return;
-    const refund = d.special ? specialDef(d.special).cost : 0;
+    const refund = d.special && !d.specialGift ? specialDef(d.special).cost : 0;
     if (def.cost > d.talents + refund) return this.deny(el);
     d.talents += refund - def.cost;
     d.special = id;
+    d.specialGift = false;
     g.save.commit();
     g.audio.play('uiBuy');
     haptic('success');

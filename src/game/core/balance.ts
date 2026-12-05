@@ -137,6 +137,15 @@ export const SPECIALS: readonly SpecialDef[] = [
 export const specialDef = (id: SpecialId): SpecialDef => SPECIALS.find((s) => s.id === id) ?? SPECIALS[0];
 
 /**
+ * A blessing (right quiz answer, fallen Golden Calf) brings one of three, by chance: a permanent
+ * level (BLESSING_LEVEL_CHANCE), a free special for the next wave (BLESSING_SPECIAL_CHANCE), or
+ * else Talents. With nothing left to level, or a special already waiting, it brings Talents.
+ */
+export const BLESSING_LEVEL_CHANCE = 1 / 3;
+export const BLESSING_SPECIAL_CHANCE = 1 / 3;
+export const blessingTalents = (wave: number): number => 20 + 2 * wave;
+
+/**
  * Fire from Heaven strikes every enemy on screen (wards break outright). Each strike burns the
  * enemy up with SKYFIRE_KILL_CHANCE, otherwise leaves it at a random 0 – SKYFIRE_LEFT_MAX of its
  * full health. The columns land one by one, spread over SKYFIRE_SPREAD seconds.

@@ -23,9 +23,16 @@ Chosen at start-up: `?mode=arcade` on the web, `mode="arcade"` for React Native,
 | Weapon capsules | until the end of the wave | until a life is lost |
 | Laser capsule (Ray of Glory) | **10 s** | **10 s** |
 | Grace (+1 life) | for that wave only: lives are capped to the permanent maximum at the next wave | persists |
-| Golden Calf | grants a **permanent** Armory upgrade or a level of the equipped weapon (+50 Talents if everything is maxed) | drops coins and a gift |
+| Golden Calf | drops coins and brings a **blessing** (see below) | drops coins and a gift |
 
-Permanent progress always comes from the Armory (Talents), the Golden Calf (standard) and the Scroll of Wisdom. The title screen shows an "Arcade mode" badge in arcade mode.
+Permanent progress always comes from the Armory (Talents), the Golden Calf (standard) and the Scroll of Wisdom.
+
+**Blessings.** A fallen Golden Calf (standard mode) and a right quiz answer each bring a blessing, by chance one of three (1 in 3 each, `BLESSING_*` in `balance.ts`):
+- a **permanent level**: +1 of a random Armory upgrade that isn't maxed. The Calf may also pick a level of the equipped weapon; the quiz never does (too strong).
+- a **free special for the next wave**: a random one, armed like a bought one. Swapping it in the Armory refunds nothing.
+- **Talents**: 20 + 2 × wave.
+
+With nothing left to level, or a special already waiting for the next wave, the blessing brings Talents instead. The title screen shows an "Arcade mode" badge in arcade mode.
 
 ## Controls
 
@@ -137,13 +144,13 @@ The charged **Ray of Glory** grows with its level:
 | 5–6 | the whole column | 1.7 s | 20 | 85 % |
 | 7–9 | the whole column | 1.7 s | 26 | 85 % |
 
-A picked-up weapon capsule fires at its own level or at the equipped weapon's level, whichever is higher, so a late capsule is never a step back. The Golden Calf can also grant a level of the equipped weapon (the Scroll of Wisdom can't).
+A picked-up weapon capsule fires at its own level or at the equipped weapon's level, whichever is higher, so a late capsule is never a step back. A Golden Calf's blessing can also be a level of the equipped weapon (a quiz's can't).
 
 These upgrades support different play styles: *tanky* (Shield + Breastplate), *speedy* (Sandals + Crook), *max damage* (Sword + Trumpets + Oil).
 
 ## Specials
 
-Late-game content, bought in the Armory's third tab. A special is **one charge for the next wave**: it is armed when that wave starts and lost when it ends, used or not. Only one can be bought at a time; buying another swaps it and refunds the first in full. Fire it by tapping both sticks at once (see Controls). A reminder label sits above the sticks during the intro and the first 4 s of the wave; the dash shows the special's icon with a dashed ring while it waits and a countdown ring while it runs.
+Late-game content, bought in the Armory's third tab. A special is **one charge for the next wave**: it is armed when that wave starts and lost when it ends, used or not. Only one can be bought at a time; buying another swaps it and refunds the first in full. A blessing may bring one for free (no refund when swapped). Fire it by tapping both sticks at once (see Controls). A reminder label sits above the sticks during the intro and the first 4 s of the wave; the dash shows the special's icon with a dashed ring while it waits and a countdown ring while it runs.
 
 | Special | Cost | Effect |
 |---|---|---|
@@ -166,7 +173,7 @@ The cheat menu (the badge or the "Cheats" link on the title screen) has separate
 - **99,999 Talents** (turning it off restores the real balance)
 - **Invincible**: no damage, an overcharge fizzles out
 - **"Clear wave" in the pause menu**: the wave, or its boss, is won on the spot
-- **Start at wave** 1–60, with the chapter or boss of that wave shown
+- **Start at wave** 1–200 (steps of 1 or 10), with the chapter or boss of that wave shown
 
 ## Falling pickups (in-run)
 
@@ -197,7 +204,7 @@ Once per wave, including boss waves, a glowing **Scroll of Wisdom** flutters acr
 
 When the wave is cleared, a **quiz** with 4 shuffled answers appears before the tally. A **timer bar runs down in 7 s** (`QUIZ_TIME`), turns red at the end, and ticks in the last seconds. **No answer in time counts as a wrong answer** ("Time's up"). The countdown only runs while the game is visible. There are 34 questions in English (KJV names) and German (Luther 1912), and none repeats within a run.
 
-- **Right answer:** a blessing, a free **permanent +1 level** of a random Armory upgrade that isn't maxed yet (never a weapon level: that would be too strong). If every upgrade is maxed, you get +50 Talents instead.
+- **Right answer:** a blessing (see Blessings above): a free **permanent +1 level** of a random Armory upgrade (never a weapon level), a free special for the next wave, or Talents, 1 in 3 each.
 - **Wrong answer:** the correct answer and its reference are shown, and **the next wave is played without any shield**. It starts at 0 and shield pickups don't restore it, so the first hit costs a life. A red banner hint announces it, and the tally shows the outcome.
 
 The game sends `{ type: 'quizAnswered', correct, question, timedOut }` to the host app. Questions live in `src/game/core/quiz.ts`.
@@ -210,10 +217,10 @@ The game sends `{ type: 'quizAnswered', correct, question, timedOut }` to the ho
 | Locust | 1 | 20 (40 diving) | Dives out of formation towards the player, then wraps back |
 | Serpent | 3 + ward 1 | 30 | Fires aimed darts |
 | Idol | 5 + ward 1 | 50 | Armoured and slow. Often drops talents |
-| Golden Calf | 4 | 100–300 | Crosses the top. Standard mode: grants a permanent upgrade |
-| Brimstone | 2 | 40 | A molten orb (Gen 19:24). From wave 4: 1 per wave, +1 every 3 waves (max 4). Never blessed. **When shot it bursts**: a ring of fire sweeps the whole screen at 270 u/s (see below) |
+| Golden Calf | 4 | 100–300 | Crosses the top. Standard mode: brings a blessing |
+| Brimstone | 2 | 40 | A molten orb (Gen 19:24). From wave 4: 1 per wave, +1 every 16 waves (max 4, from wave 52). Never blessed. **When shot it bursts**: a ring of fire sweeps the whole screen at 270 u/s (see below) |
 
-The formation marches side to side and steps down at the edges. It speeds up as it shrinks, like the original. If it reaches the Dove's line, the player loses a life and the formation is pushed back.
+The formation marches side to side and steps down at the edges. It speeds up as it shrinks, like the original. From wave to wave it climbs slowly to its top values: it marches faster (12 + 0.525 × wave units/s, up to 48 at wave 69), fires more often (0.42 + 0.0275 × wave darts/s, up to 2.4 at wave 72) and faster (135 + 1.75 × wave units/s, up to 270 at wave 78; bosses' shots scale with it), and sends divers more often (every 4.6 − 0.07 × wave s, down to 1.4 s at wave 46). All in `waveSpec` (`world/enemies.ts`). If it reaches the Dove's line, the player loses a life and the formation is pushed back.
 
 HP scales by +15 % per 5-wave cycle.
 
@@ -233,7 +240,7 @@ Some enemies carry a **dark ward**: a violet ring around them with one segment p
 - **Strategy:** keep hitting the same enemy until it falls. Switching targets lets its ward come back.
 - **Who has one:**
   - Serpents and Idols always have a 1-point ward.
-  - From wave 6, Shades and Locusts get a 1-point ward with a chance of 15 % plus 3 % per wave (up to 40 %).
+  - From wave 6, Shades and Locusts get a 1-point ward with a chance of 15 %, rising evenly to 40 % at wave 60.
   - Ward points are multiplied by (1 + 0.5 × cycle), rounded.
 - A hint appears in the intro banner of the first warded wave of each run. Fire rate and march speed scale per wave.
 

@@ -101,6 +101,9 @@ export interface Strings {
   quizReward: (upgrade: string) => string;
   quizRewardShort: (upgrade: string) => string;
   quizRewardTalents: (n: number) => string;
+  /** A blessing that brought a free special for the next wave: long (quiz card) and short. */
+  blessSpecial: (special: string) => string;
+  blessSpecialShort: (special: string) => string;
   quizPenalty: string;
   quizPenaltyShort: string;
   quizLabel: string;
@@ -345,6 +348,8 @@ const en: Strings = {
   quizReward: (u) => `Blessing: ${u} +1 (permanent)`,
   quizRewardShort: (u) => `${u} +1`,
   quizRewardTalents: (n) => `Blessing: +${n} Talents`,
+  blessSpecial: (s) => `Blessing: ${s} for the next wave`,
+  blessSpecialShort: (s) => `${s} (next wave)`,
   quizPenalty: 'Your shield is broken for the next wave. The first hit counts!',
   quizPenaltyShort: 'No shield next wave',
   quizLabel: 'Scroll of Wisdom',
@@ -596,6 +601,8 @@ const de: Strings = {
   quizReward: (u) => `Segen: ${u} +1 (dauerhaft)`,
   quizRewardShort: (u) => `${u} +1`,
   quizRewardTalents: (n) => `Segen: +${n} Talente`,
+  blessSpecial: (s) => `Segen: ${s} für die nächste Welle`,
+  blessSpecialShort: (s) => `${s} (nächste Welle)`,
   quizPenalty: 'Dein Schild ist in der nächsten Welle zerbrochen. Der erste Treffer zählt!',
   quizPenaltyShort: 'Kein Schild in der nächsten Welle',
   quizLabel: 'Schriftrolle',

@@ -9,7 +9,7 @@ export const CHEAT_TAPS = 7;
 /** Talents while the "rich" cheat is on. */
 export const CHEAT_RICH = 99_999;
 /** Highest wave a run can start at. */
-export const CHEAT_MAX_WAVE = 60;
+export const CHEAT_MAX_WAVE = 200;
 
 export interface CheatOptions {
   rich: boolean;
