@@ -195,7 +195,7 @@ Pickups drift down with a gentle sway and **must be caught before they leave the
 Sources:
 - **Manna from heaven**: a random pickup falls from the top every 14–22 s.
 - **Blessed enemies**: 2–4 enemies per wave glow gold and always drop a pickup.
-- **Golden Calf** (Ex 32): the "mystery ship". It crosses the top every 20–30 s and drops a shower of talents plus a pickup.
+- **Golden Calf** (Ex 32): the "mystery ship". It first crosses the top 16–24 s into a wave (not in boss waves), then every 20–30 s, and drops a shower of talents plus a pickup. Once one is shot down, no more come that wave (one Calf blessing per wave at most); missed ones keep coming back.
 - Any enemy has a small chance to drop a silver talent. Idols drop talents more often.
 
 ## Scroll of Wisdom (Bible quiz)

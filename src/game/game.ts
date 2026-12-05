@@ -196,6 +196,8 @@ export class Game {
   enemyFireT = 2;
   diveT = 4;
   calfT = 20;
+  /** A Golden Calf fell this wave: no more come until the next wave (one blessing per wave). */
+  private calfDown = false;
   mannaT = 16;
   private noLightT = 0;
   private verseIdx = Math.floor(Math.random() * 15);
@@ -374,6 +376,7 @@ export class Game {
     this.enemyFireT = 2.2;
     this.diveT = this.spec.diveEvery + 1.5;
     this.calfT = rand(16, 24);
+    this.calfDown = false;
     this.mannaT = rand(10, 16);
     this.phase = 'intro';
     this.phaseT = 0;
@@ -903,7 +906,7 @@ export class Game {
     }
     if (!this.boss) {
       this.calfT -= dt;
-      if (this.calfT <= 0 && !this.calf) {
+      if (this.calfT <= 0 && !this.calf && !this.calfDown) {
         this.calf = new Calf(this.spec.hpMul);
         this.calfT = rand(20, 30);
         this.audio.play('calfAppear');
@@ -1233,6 +1236,7 @@ export class Game {
     }
     if (c.hp <= 0) {
       c.alive = false;
+      this.calfDown = true;
       const pts = pick([100, 150, 200, 300]) * (1 + this.spec.cycle);
       this.score += pts;
       this.floats.add(c.x, c.y + 8, `${pts}`, '#ffd24a', 15, 1.3);
