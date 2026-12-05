@@ -200,7 +200,7 @@ Sources:
 
 ## Scroll of Wisdom (Bible quiz)
 
-Once per wave, including boss waves, a glowing **Scroll of Wisdom** flutters across the middle of the screen at a random moment. It appears 4–13 s into the combat and drifts sideways in a gentle wave. Shoot it with any weapon to catch it. A scroll icon then shows on the dashboard. If it flies off-screen, there is no quiz that wave.
+Once per wave, including boss waves, a glowing **Scroll of Wisdom** flutters across the middle of the screen at a random moment. It appears 4–13 s into the combat and flies sideways in a gentle wave, quickly (124–148 units/s, about 3 s across), so catching it takes aim. Shoot it with any weapon to catch it. A scroll icon then shows on the dashboard. If it flies off-screen, there is no quiz that wave.
 
 When the wave is cleared, a **quiz** with 4 shuffled answers appears before the tally. A **timer bar runs down in 7 s** (`QUIZ_TIME`), turns red at the end, and ticks in the last seconds. **No answer in time counts as a wrong answer** ("Time's up"). The countdown only runs while the game is visible. There are 34 questions in English (KJV names) and German (Luther 1912), and none repeats within a run.
 

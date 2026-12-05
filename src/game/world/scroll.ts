@@ -23,7 +23,7 @@ export class Scroll {
     this.x = this.dir > 0 ? -30 : WORLD_W + 30;
     this.baseY = worldH * rand(0.3, 0.4);
     this.y = this.baseY;
-    this.speed = rand(62, 74);
+    this.speed = rand(124, 148); // fast: it should take aim to catch, not a stray shot
   }
 
   update(g: Game, dt: number): void {
