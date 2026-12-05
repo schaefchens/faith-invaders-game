@@ -116,8 +116,8 @@ export function fireTap(g: Game, p: Player): void {
       break;
     }
     case 'seekers': {
-      // level 5: faster doves; level 7: three per shot; level 9: each flies through one more enemy
-      const n = perk(lvl, 1) ? (loaves ? 5 : 3) : loaves ? 2 : 1;
+      // level 5: faster doves; level 7: two per shot; level 9: three, each flying through one more enemy
+      const n = perk(lvl, 2) ? (loaves ? 5 : 3) : perk(lvl, 1) ? (loaves ? 4 : 2) : loaves ? 2 : 1;
       const fast = perk(lvl, 0);
       for (let i = 0; i < n; i++) {
         const k = n > 1 ? i - (n - 1) / 2 : 0;

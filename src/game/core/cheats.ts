@@ -26,6 +26,8 @@ export const NO_CHEATS: Readonly<CheatOptions> = { rich: false, invincible: fals
 export interface MelodyOnset {
   n: number;
   t: number;
+  /** A short ornament note (two of them often share one sung syllable): a tap may skip it. */
+  skip?: boolean;
 }
 
 /**
@@ -39,7 +41,10 @@ const MAX_OFFSET = 0.6;
 /** Seconds the taps' offsets to their notes may differ from each other, at most. */
 const MAX_SPREAD = 0.24;
 
-/** Counts taps that follow consecutive melody notes in rhythm. */
+/**
+ * Counts taps that follow the melody note by note, in rhythm. Short ornament notes may be tapped
+ * or skipped (people tap along with the syllables); any other note must not be skipped.
+ */
 export class TapAlong {
   /** Audio-clock times of the latest taps. */
   private taps: number[] = [];
@@ -63,20 +68,36 @@ export class TapAlong {
     if (!taps.length) return 0;
     const last = taps[taps.length - 1];
     let best = 0;
-    // try every note as the latest tap's, then walk back note by note, tap by tap
+    // try every note as the latest tap's, then walk back tap by tap: each earlier tap belongs to
+    // the note before, or to an earlier one when only ornament notes lie in between
     for (let k = 0; k < onsets.length; k++) {
       const d0 = last - onsets[k].t;
       if (d0 < MIN_OFFSET || d0 > MAX_OFFSET) continue;
       let lo = d0;
       let hi = d0;
+      let idx = k;
       let m = 1;
-      while (m < taps.length && k - m >= 0 && onsets[k - m].n === onsets[k].n - m) {
-        const d = taps[taps.length - 1 - m] - onsets[k - m].t;
-        const nlo = Math.min(lo, d);
-        const nhi = Math.max(hi, d);
-        if (nhi - nlo > MAX_SPREAD || nlo < MIN_OFFSET || nhi > MAX_OFFSET) break;
-        lo = nlo;
-        hi = nhi;
+      while (m < taps.length) {
+        const tap = taps[taps.length - 1 - m];
+        let found = -1;
+        let foundD = 0;
+        let bestFit = Infinity;
+        for (let j = idx - 1; j >= 0 && onsets[j].n === onsets[idx].n - (idx - j); j--) {
+          const d = tap - onsets[j].t;
+          const nlo = Math.min(lo, d);
+          const nhi = Math.max(hi, d);
+          const fit = Math.abs(d - (lo + hi) / 2);
+          if (nhi - nlo <= MAX_SPREAD && nlo >= MIN_OFFSET && nhi <= MAX_OFFSET && fit < bestFit) {
+            bestFit = fit;
+            found = j;
+            foundD = d;
+          }
+          if (!onsets[j].skip) break; // a main note can't be skipped
+        }
+        if (found < 0) break;
+        lo = Math.min(lo, foundD);
+        hi = Math.max(hi, foundD);
+        idx = found;
         m++;
       }
       best = Math.max(best, m);

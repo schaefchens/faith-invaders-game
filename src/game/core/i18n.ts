@@ -221,7 +221,7 @@ const en: Strings = {
   perks: {
     bolt: ['Bolts fly through one more enemy', 'Three bolts per shot', 'The Glory Orb ends in a holy explosion'],
     laser: ['Stronger beam with every level', 'Wider beam', 'Pulses pierce one more enemy'],
-    seekers: ['Faster doves', 'Three doves per shot', 'Doves fly through one more enemy'],
+    seekers: ['Faster doves', 'Two doves per shot', 'Three doves that fly through one more enemy'],
     scatter: ['Seeds explode on impact', 'Five seeds per shot', 'Bigger explosions'],
   },
   perkAt: (l, perk) => `Level ${l}: ${perk}`,
@@ -472,7 +472,7 @@ const de: Strings = {
   perks: {
     bolt: ['Pfeile durchschlagen einen Feind mehr', 'Drei Pfeile pro Schuss', 'Die Glanzkugel endet in einer heiligen Explosion'],
     laser: ['Stärkerer Strahl mit jeder Stufe', 'Breiterer Strahl', 'Impulse durchschlagen einen Feind mehr'],
-    seekers: ['Schnellere Tauben', 'Drei Tauben pro Schuss', 'Tauben durchschlagen einen Feind mehr'],
+    seekers: ['Schnellere Tauben', 'Zwei Tauben pro Schuss', 'Drei Tauben, die einen Feind mehr durchschlagen'],
     scatter: ['Samen explodieren beim Aufprall', 'Fünf Samen pro Schuss', 'Größere Explosionen'],
   },
   perkAt: (l, perk) => `Stufe ${l}: ${perk}`,

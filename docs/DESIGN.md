@@ -114,7 +114,7 @@ Once a weapon is bought, the Armory's weapons tab sells **9 upgrade levels** for
 | Light Bolts | bolts fly through one more enemy | three bolts per shot (five with Loaves) | the Glory Orb ends in a holy explosion: 50 % of its power to every enemy within 60, when its power is spent or once it has passed above every enemy |
 | Sower's Seeds | seeds explode on impact: 50 % of the hit to other enemies within 28 (the harvest burst too) | five seeds per shot (seven with Loaves) | bigger explosions: 70 % within 40 |
 | Ray of Glory | stronger beam with every level | wider beam (26 instead of 20) | tap pulses pierce one more enemy |
-| Dove Seekers | faster, nimbler doves (the flock too) | three doves per shot (five with Loaves) | doves fly through one more enemy, then seek the next |
+| Dove Seekers | faster, nimbler doves (the flock too) | two doves per shot (four with Loaves) | three doves per shot (five with Loaves); doves fly through one more enemy, then seek the next |
 
 Every bolt, seed and dove deals full damage. All numbers are in `WEAPONS`, `weaponUpgradeCost`, `tapMul`, `chargeMul`, `RAY`, `PERK_LEVELS` and the `*_BLAST` constants in `src/game/core/balance.ts`; the perks are in `src/game/world/shots.ts`.
 
@@ -137,7 +137,7 @@ The charged **Ray of Glory** grows with its level:
 | 5–6 | the whole column | 1.7 s | 20 | 85 % |
 | 7–9 | the whole column | 1.7 s | 26 | 85 % |
 
-A picked-up weapon capsule fires at its own level or at the equipped weapon's level, whichever is higher, so a late capsule is never a step back. The Scroll of Wisdom and the Golden Calf can also grant a level of the equipped weapon.
+A picked-up weapon capsule fires at its own level or at the equipped weapon's level, whichever is higher, so a late capsule is never a step back. The Golden Calf can also grant a level of the equipped weapon (the Scroll of Wisdom can't).
 
 These upgrades support different play styles: *tanky* (Shield + Breastplate), *speedy* (Sandals + Crook), *max damage* (Sword + Trumpets + Oil).
 
@@ -157,7 +157,7 @@ Prices and durations are in `SPECIALS`, the fire's odds and timing in `SKYFIRE_K
 
 ## Cheat mode (testing)
 
-A secret on the title screen: with the music on, tap the screen's background (anywhere but a button, the logo included) along with the melody of the title music, **7 taps in a row, one on each note**. Which notes doesn't matter, but they must follow each other: a skipped note, an off-beat tap or a second tap on the same note starts the count over. Taps are matched by rhythm, not by the exact moment (`core/cheats.ts`): every tap must sit the same distance from its note, within 0.24 s of each other, and that shared delay may be anything from 0.3 s early to 0.6 s late. So audio latency (Bluetooth headphones) and a touchpad's tap-to-click delay don't matter. Tap times are put on the audio clock by `AudioEngine.heardTime`. From the third tap in a row, each hit shows a soft ring.
+A secret on the title screen: with the music on, tap the screen's background (anywhere but a button, the logo included) along with the melody of the title music (the high tune, flute and bell, that the hymn is sung to; the soft choir chords below it don't count), **7 taps in a row, one on each note**. Which notes doesn't matter, but they must follow each other: a skipped note, an off-beat tap or a second tap on the same note starts the count over. The short half-beat notes (like the two sung on the "-zing" of "a-ma-zing") may be tapped or left out, so tapping along with the syllables works too. Taps are matched by rhythm, not by the exact moment (`core/cheats.ts`): every tap must sit the same distance from its note, within 0.24 s of each other, and that shared delay may be anything from 0.3 s early to 0.6 s late. So audio latency (Bluetooth headphones) and a touchpad's tap-to-click delay don't matter. Tap times are put on the audio clock by `AudioEngine.heardTime`. From the third tap in a row, each hit shows a soft ring.
 
 While cheat mode is on, **the save is locked** (`SaveStore.lock`): Talents, upgrades, weapons, records and stats may change in memory, but nothing of it is stored; only settings changes are saved. "Leave cheat mode" (or restarting the app) brings back the real progress. The title screen shows a red badge, the HUD a CHEAT tag next to the score, and a run in cheat mode sets no record.
 
@@ -197,7 +197,7 @@ Once per wave, including boss waves, a glowing **Scroll of Wisdom** flutters acr
 
 When the wave is cleared, a **quiz** with 4 shuffled answers appears before the tally. A **timer bar runs down in 7 s** (`QUIZ_TIME`), turns red at the end, and ticks in the last seconds. **No answer in time counts as a wrong answer** ("Time's up"). The countdown only runs while the game is visible. There are 34 questions in English (KJV names) and German (Luther 1912), and none repeats within a run.
 
-- **Right answer:** a blessing, a free **permanent +1 level** of a random Armory upgrade that isn't maxed yet, or of the equipped weapon. If everything is maxed, you get +50 Talents instead.
+- **Right answer:** a blessing, a free **permanent +1 level** of a random Armory upgrade that isn't maxed yet (never a weapon level: that would be too strong). If every upgrade is maxed, you get +50 Talents instead.
 - **Wrong answer:** the correct answer and its reference are shown, and **the next wave is played without any shield**. It starts at 0 and shield pickups don't restore it, so the first hit costs a life. A red banner hint announces it, and the tally shows the outcome.
 
 The game sends `{ type: 'quizAnswered', correct, question, timedOut }` to the host app. Questions live in `src/game/core/quiz.ts`.

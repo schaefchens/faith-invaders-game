@@ -169,7 +169,7 @@ The cleanup never removes `.env`, `.deploy/`, the shipped builds (`dist/faith-in
 - Dove Seekers (homing). Charged: a flock.
 - Sower's Seeds (spread). Charged: a harvest burst.
 
-Weapons can be bought in the Armory, then upgraded there in 9 levels. Levels 1–4 bring a fresh weapon to full strength; levels 5–9 are late-game power with a perk at levels 5, 7 and 9 (piercing and triple bolts with an exploding Glory Orb, exploding seeds, a stronger and wider Ray, faster and triple doves). Weapon capsules that fall during play let you try them, at least at your equipped weapon's level.
+Weapons can be bought in the Armory, then upgraded there in 9 levels. Levels 1–4 bring a fresh weapon to full strength; levels 5–9 are late-game power with a perk at levels 5, 7 and 9 (piercing and triple bolts with an exploding Glory Orb, exploding seeds, a stronger and wider Ray, faster, double and then triple doves). Weapon capsules that fall during play let you try them, at least at your equipped weapon's level.
 
 **Specials** (late game, Armory): one charge bought for the next wave, lost when the wave ends. Tap both sticks at once to fire it.
 - Widow's Oil: your Light is full again (the cheap one).

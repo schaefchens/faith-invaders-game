@@ -44,8 +44,11 @@ interface TrackDef {
   start?: number;
   layers: string[];
   levels?: (intensity: number) => Record<string, number>;
-  /** True on steps where a melody note starts (for tapping along). */
-  melody?: (step: number) => boolean;
+  /**
+   * Where a melody note starts (for tapping along): 'note', or 'grace' for a short ornament note
+   * (sung on the same syllable, so a tap may skip it).
+   */
+  melody?: (step: number) => 'note' | 'grace' | null;
   onStep(c: StepCtx): void;
 }
 
@@ -210,7 +213,10 @@ const TITLE: TrackDef = {
   steps: AG_STEPS,
   start: 90, // last bar: a soft G chord, then the pickup
   layers: ['main'],
-  melody: (step) => AG.has(step),
+  melody: (step) => {
+    const ev = AG.get(step);
+    return ev ? (ev.beats <= 0.5 ? 'grace' : 'note') : null;
+  },
   onStep(c) {
     const s = c.L.main;
     if (!s) return;
@@ -693,7 +699,7 @@ class TrackPlayer {
   private nextTime: number;
   private endAt = Infinity;
   /** Told the audio-clock time of every melody note scheduled while the track is current. */
-  onMelody: ((t: number) => void) | null = null;
+  onMelody: ((t: number, grace: boolean) => void) | null = null;
 
   constructor(
     private readonly ctx: BaseAudioContext,
@@ -787,7 +793,8 @@ class TrackPlayer {
     }
     try {
       this.def.onStep({ t: this.nextTime, sd, beat: sd * this.def.spb, step: this.step, loop: this.loop, L });
-      if (this.onMelody && this.def.melody?.(this.step)) this.onMelody(this.nextTime);
+      const mel = this.onMelody && this.def.melody?.(this.step);
+      if (mel) this.onMelody!(this.nextTime, mel === 'grace');
     } catch {
       /* never let a bad note kill the scheduler */
     }
@@ -831,9 +838,9 @@ export class MusicPlayer {
       const def = TRACKS[name];
       const p = new TrackPlayer(this.ctx, this.shared, this.dest, def);
       if (def.levels) p.setLevels(def.levels(this.intensity), true);
-      p.onMelody = (t) => {
-        this.onsets.push({ n: this.onsetN++, t });
-        if (this.onsets.length > 16) this.onsets.shift();
+      p.onMelody = (t, grace) => {
+        this.onsets.push({ n: this.onsetN++, t, skip: grace });
+        if (this.onsets.length > 24) this.onsets.shift();
       };
       this.players.push(p);
       this.current = p;
