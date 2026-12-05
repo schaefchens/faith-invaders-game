@@ -103,14 +103,27 @@ Weapons: Sower's Seeds 60, Dove Seekers 90, Ray of Glory 120 Talents.
 
 ### Weapon upgrades
 
-Once a weapon is bought, the Armory's weapons tab sells **4 upgrade levels** for it (Light Bolts, the starter, can be upgraded right away). Cost: `round(up × 1.7^level)`. A fresh weapon charges at reduced power, so a just-bought Ray of Glory can't clear the early waves on its own; the top level is the full strength. Each level also adds **+6 % tap damage**. All numbers are in `WEAPONS`, `chargeMul` and `RAY` in `src/game/core/balance.ts`.
+Once a weapon is bought, the Armory's weapons tab sells **9 upgrade levels** for it (Light Bolts, the starter, can be upgraded right away).
 
-| Weapon | Upgrade costs | Charge power, level 0 → 4 |
+**Levels 1–4** (classic): cost `round(up × 1.7^level)`. A fresh weapon charges at reduced power, so a just-bought Ray of Glory can't clear the early waves on its own; level 4 is the full strength. Each level adds **+6 % tap damage**.
+
+**Levels 5–9** (late game): 250, 350, 500, 700 and 950 Talents for every weapon. Each adds **+10 % tap damage** and **+8 % charge power** (the Ray: **+15 % beam damage**, × 1.75 at level 9). Levels 5, 7 and 9 also unlock a **perk**; the Armory card shows the next one. The pips of levels 5–9 are set apart and brighter.
+
+| Weapon | Level 5 | Level 7 | Level 9 |
+|---|---|---|---|
+| Light Bolts | bolts fly through one more enemy | three bolts per shot (five with Loaves) | the Glory Orb ends in a holy explosion: 50 % of its power to every enemy within 60, when its power is spent or once it has passed above every enemy |
+| Sower's Seeds | seeds explode on impact: 50 % of the hit to other enemies within 28 (the harvest burst too) | five seeds per shot (seven with Loaves) | bigger explosions: 70 % within 40 |
+| Ray of Glory | stronger beam with every level | wider beam (26 instead of 20) | tap pulses pierce one more enemy |
+| Dove Seekers | faster, nimbler doves (the flock too) | three doves per shot (five with Loaves) | doves fly through one more enemy, then seek the next |
+
+Every bolt, seed and dove deals full damage. All numbers are in `WEAPONS`, `weaponUpgradeCost`, `tapMul`, `chargeMul`, `RAY`, `PERK_LEVELS` and the `*_BLAST` constants in `src/game/core/balance.ts`; the perks are in `src/game/world/shots.ts`.
+
+| Weapon | Costs, levels 1–4 | Charge power, level 0 → 4 → 9 |
 |---|---|---|
-| Light Bolts | 20, 34, 58, 98 | 100 % → 135 % |
-| Sower's Seeds | 40, 68, 116, 197 | 65 % → 100 % |
-| Dove Seekers | 55, 94, 159, 270 | 65 % → 100 % |
-| Ray of Glory | 80, 136, 231, 393 | 55 % → 100 % |
+| Light Bolts | 20, 34, 58, 98 | 100 % → 135 % → 189 % |
+| Sower's Seeds | 40, 68, 116, 197 | 65 % → 100 % → 140 % |
+| Dove Seekers | 55, 94, 159, 270 | 65 % → 100 % → 140 % |
+| Ray of Glory | 80, 136, 231, 393 | 55 % → 100 % → 175 % |
 
 The charged **Ray of Glory** grows with its level:
 
@@ -121,8 +134,10 @@ The charged **Ray of Glory** grows with its level:
 | 2 | 4 | 1.2 s | 16 | 65 % |
 | 3 | 6 | 1.45 s | 18 | 75 % |
 | 4 | the whole column | 1.7 s | 20 | 85 % |
+| 5–6 | the whole column | 1.7 s | 20 | 85 % |
+| 7–9 | the whole column | 1.7 s | 26 | 85 % |
 
-A picked-up capsule of a weapon you don't own fires at level 0. The Scroll of Wisdom and the Golden Calf can also grant a level of the equipped weapon.
+A picked-up weapon capsule fires at its own level or at the equipped weapon's level, whichever is higher, so a late capsule is never a step back. The Scroll of Wisdom and the Golden Calf can also grant a level of the equipped weapon.
 
 These upgrades support different play styles: *tanky* (Shield + Breastplate), *speedy* (Sandals + Crook), *max damage* (Sword + Trumpets + Oil).
 

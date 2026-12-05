@@ -1,10 +1,11 @@
-import { WORLD_W, chargeMul, chargePower, raySpec, tapMul, weaponDef } from '../core/balance';
+import { ORB_BLAST, PERK_LEVELS, SEED_BLAST, SEED_BLAST_BIG, WORLD_W, chargeMul, chargePower, raySpec, tapMul, weaponDef } from '../core/balance';
 import { circleRect, clamp, dist2, rand, wrapAngle } from '../core/math';
 import { B } from '../render/bossSprites';
 import { S, blit, blitRot } from '../render/sprites';
 import type { Game } from '../game';
 import { PICKUP_HIT_R, pickupShootable } from './pickups';
 import type { Player, SustainedBeam } from './player';
+import type { Enemy } from './enemies';
 
 export interface Target {
   x: number;
@@ -31,7 +32,23 @@ export interface Shot {
   counted: boolean;
   /** Fired under Samson's Strength (drawn mightier). */
   mighty?: boolean;
+  /** Enemies it may still fly through (weapon perks). */
+  pierce?: number;
+  /** Explodes on impact (seeds level 5+, the Glory Orb level 9). */
+  blast?: { r: number; dmg: number };
+  /** Dove Seekers level 5+: faster, nimbler doves. */
+  fast?: boolean;
   alive: boolean;
+}
+
+/** Weapon perks: tier 0, 1, 2 unlock at PERK_LEVELS (5, 7, 9). */
+const perk = (level: number, tier: 0 | 1 | 2): boolean => level >= PERK_LEVELS[tier];
+
+/** Seeds explode from level 5 (bigger from level 9). */
+function seedBlast(level: number, dmg: number): Shot['blast'] {
+  if (!perk(level, 0)) return undefined;
+  const b = perk(level, 2) ? SEED_BLAST_BIG : SEED_BLAST;
+  return { r: b.r, dmg: dmg * b.share };
 }
 
 export type DartKind = 'dart' | 'spear' | 'fire' | 'wheel' | 'water' | 'shard';
@@ -68,31 +85,46 @@ function shot(kind: ShotKind, x: number, y: number, vx: number, vy: number, r: n
 // ---------------------------------------------------------------------------
 
 export function fireTap(g: Game, p: Player): void {
-  const dmg = p.damage * weaponDef(p.weapon).dmg * tapMul(p.weaponLevel);
+  const lvl = p.weaponLevel;
+  const dmg = p.damage * weaponDef(p.weapon).dmg * tapMul(lvl);
   const loaves = p.buffs.loaves > 0;
   const y = p.y - 20;
   switch (p.weapon) {
     case 'bolt': {
-      const xs = loaves ? [-7, 7] : [0];
-      for (const ox of xs) g.shots.push(shot('bolt', p.x + ox, y, p.vx * 0.06, -560, 3.5, dmg));
+      // level 7: three bolts per shot; level 5: each flies through one more enemy
+      const xs = perk(lvl, 1) ? (loaves ? [-16, -8, 0, 8, 16] : [-8, 0, 8]) : loaves ? [-7, 7] : [0];
+      for (const ox of xs) {
+        const s = shot('bolt', p.x + ox, y, p.vx * 0.06, -560, 3.5, dmg);
+        if (perk(lvl, 0)) s.pierce = 1;
+        g.shots.push(s);
+      }
       g.ws.shots += xs.length;
       g.audio.play('shootBolt', { pitch: rand(0.96, 1.05), pan: (p.x / WORLD_W) * 1.2 - 0.6 });
       break;
     }
     case 'scatter': {
-      const angs = loaves ? [-28, -14, 0, 14, 28] : [-14, 0, 14];
+      // level 7: five seeds per shot; level 5: they explode on impact
+      const angs = perk(lvl, 1) ? (loaves ? [-36, -24, -12, 0, 12, 24, 36] : [-28, -14, 0, 14, 28]) : loaves ? [-28, -14, 0, 14, 28] : [-14, 0, 14];
+      const blast = seedBlast(lvl, dmg);
       for (const a of angs) {
         const r = (a * Math.PI) / 180;
-        g.shots.push(shot('seed', p.x, y, Math.sin(r) * 470, -Math.cos(r) * 470, 3.2, dmg, false));
+        const s = shot('seed', p.x, y, Math.sin(r) * 470, -Math.cos(r) * 470, 3.2, dmg, false);
+        s.blast = blast;
+        g.shots.push(s);
       }
       g.audio.play('shootScatter', { pitch: rand(0.96, 1.05) });
       break;
     }
     case 'seekers': {
-      const n = loaves ? 2 : 1;
+      // level 5: faster doves; level 7: three per shot; level 9: each flies through one more enemy
+      const n = perk(lvl, 1) ? (loaves ? 5 : 3) : loaves ? 2 : 1;
+      const fast = perk(lvl, 0);
       for (let i = 0; i < n; i++) {
-        const s = shot('dove', p.x + (n > 1 ? (i ? 6 : -6) : 0), y, (n > 1 ? (i ? 70 : -70) : 0) + p.vx * 0.2, -250, 4.5, dmg);
+        const k = n > 1 ? i - (n - 1) / 2 : 0;
+        const s = shot('dove', p.x + k * 12, y, k * 140 + p.vx * 0.2, fast ? -320 : -250, 4.5, dmg);
         s.life = 2.6;
+        s.fast = fast;
+        if (perk(lvl, 2)) s.pierce = 1;
         g.shots.push(s);
       }
       g.ws.shots += n;
@@ -101,7 +133,7 @@ export function fireTap(g: Game, p: Player): void {
     }
     case 'laser': {
       const xs = loaves ? [p.x - 8, p.x + 8] : [p.x];
-      for (const x of xs) laserPulse(g, p, x, dmg);
+      for (const x of xs) laserPulse(g, p, x, dmg, perk(lvl, 2) ? 1 : 0); // level 9: pierces one more
       g.audio.play('shootLaser', { pitch: rand(0.97, 1.04) });
       break;
     }
@@ -120,6 +152,8 @@ export function fireCharged(g: Game, p: Player, charge: number): void {
       const s = shot('orb', p.x, y, 0, -360, 9 + 9 * charge, 0, false);
       s.pool = power;
       s.hit = new Set();
+      // level 9: when its power is spent, the orb ends in a holy explosion
+      if (perk(level, 2)) s.blast = { r: ORB_BLAST.r, dmg: power * ORB_BLAST.share };
       g.shots.push(s);
       g.audio.play('powerShot');
       break;
@@ -147,6 +181,8 @@ export function fireCharged(g: Game, p: Player, charge: number): void {
         const a = ((i / Math.max(1, n - 1)) - 0.5) * 2.4;
         const s = shot('dove', p.x, y, Math.sin(a) * 260, -Math.cos(a) * 200 - 60, 5, each, false);
         s.life = 3.2;
+        s.fast = perk(level, 0);
+        if (perk(level, 2)) s.pierce = 1;
         s.target = findTarget(g, p.x, y, taken);
         if (s.target) taken.add(s.target);
         g.shots.push(s);
@@ -158,10 +194,13 @@ export function fireCharged(g: Game, p: Player, charge: number): void {
       const n = 7 + 2 * p.maxBurst + (p.buffs.loaves > 0 ? 4 : 0);
       const each = (power / n) * 1.8;
       const spread = (110 * Math.PI) / 180;
+      const blast = seedBlast(level, each);
       for (let i = 0; i < n; i++) {
         const a = (i / (n - 1) - 0.5) * spread;
         const sp = rand(430, 500);
-        g.shots.push(shot('seed', p.x, y, Math.sin(a) * sp, -Math.cos(a) * sp, 4, each, false));
+        const s = shot('seed', p.x, y, Math.sin(a) * sp, -Math.cos(a) * sp, 4, each, false);
+        s.blast = blast;
+        g.shots.push(s);
       }
       g.audio.play('scatterBurst');
       break;
@@ -169,17 +208,20 @@ export function fireCharged(g: Game, p: Player, charge: number): void {
   }
 }
 
-function laserPulse(g: Game, p: Player, x: number, dmg: number): void {
+function laserPulse(g: Game, p: Player, x: number, dmg: number, pierce = 0): void {
   const y0 = p.y - 20;
   let bestY = -Infinity;
   let act: (() => void) | null = null;
+  let first: Enemy | null = null;
   for (const e of g.enemies) {
     if (!e.alive || e.state === 'enter') continue;
     if (Math.abs(e.x - x) <= e.hw + 2 && e.y < y0 && e.y + e.hh > bestY) {
       bestY = e.y + e.hh;
+      first = e;
       act = () => g.hitEnemy(e, dmg, x, e.y + e.hh * 0.5);
     }
   }
+  const enemyAct = act;
   const c = g.calf;
   if (c && c.alive && Math.abs(c.x - x) <= c.hw + 2 && c.y + c.hh > bestY) {
     bestY = c.y + c.hh;
@@ -230,7 +272,25 @@ function laserPulse(g: Game, p: Player, x: number, dmg: number): void {
   } else {
     g.onMiss();
   }
-  g.beamFx.push({ x, y0, y1: act ? bestY : -20, t: 0, max: 0.14, w: 4.5 });
+  let top = act ? bestY : -20;
+  if (pierce > 0 && first && act === enemyAct) {
+    // the pulse burns on through the next enemy above
+    const f = first;
+    let next: Enemy | null = null;
+    let nb = -Infinity;
+    for (const e of g.enemies) {
+      if (!e.alive || e === f || e.state === 'enter') continue;
+      if (Math.abs(e.x - x) <= e.hw + 2 && e.y + e.hh < f.y + f.hh && e.y + e.hh > nb) {
+        nb = e.y + e.hh;
+        next = e;
+      }
+    }
+    if (next) {
+      g.hitEnemy(next, dmg, x, next.y + next.hh * 0.5);
+      top = nb;
+    }
+  }
+  g.beamFx.push({ x, y0, y1: top, t: 0, max: 0.14, w: 4.5 });
 }
 
 // ---------------------------------------------------------------------------
@@ -266,11 +326,11 @@ export function updateShots(g: Game, dt: number): void {
     s.t += dt;
     if (s.kind === 'dove') {
       if (!s.target || !s.target.alive) s.target = findTarget(g, s.x, s.y);
-      const sp = Math.min(420, Math.hypot(s.vx, s.vy) + 300 * dt);
+      const sp = Math.min(s.fast ? 540 : 420, Math.hypot(s.vx, s.vy) + (s.fast ? 420 : 300) * dt);
       let ang = Math.atan2(s.vy, s.vx);
       if (s.target) {
         const want = Math.atan2(s.target.y - s.y, s.target.x - s.x);
-        const turn = (4 + s.t * 6) * dt;
+        const turn = (4 + s.t * 6) * (s.fast ? 1.3 : 1) * dt;
         ang += clamp(wrapAngle(want - ang), -turn, turn);
       }
       s.vx = Math.cos(ang) * sp;
@@ -278,6 +338,11 @@ export function updateShots(g: Game, dt: number): void {
       if (Math.random() < 0.5) g.parts.spawn(s.x, s.y, 0, 0, 'cyan', 2.5, 0.25, 0);
     } else if (s.kind === 'orb') {
       if (Math.random() < 0.9) g.parts.spawn(s.x + rand(-s.r, s.r) * 0.6, s.y + s.r * 0.6, rand(-20, 20), rand(30, 80), 'gold', rand(3, 6), 0.4, 2);
+      // level 9: an orb that tore through its column bursts once it is above every enemy
+      if (s.blast && s.hit!.size > 0 && !g.enemies.some((e) => e.alive && e.state !== 'enter' && e.y - e.hh < s.y)) {
+        orbBurst(g, s);
+        continue;
+      }
     }
     const px = s.x;
     const py = s.y;
@@ -360,9 +425,20 @@ function collideShot(g: Game, s: Shot): void {
       }
       continue;
     }
+    if (s.hit?.has(e)) continue; // already flown through
     g.hitEnemy(e, s.dmg, s.x, s.y);
+    if (s.blast) blastAt(g, s.x, s.y, s.blast.r, s.blast.dmg, e, false);
+    if (s.counted) {
+      g.onHit();
+      s.counted = false; // one shot, one hit for the accuracy
+    }
+    if (s.pierce) {
+      s.pierce--;
+      (s.hit ??= new Set()).add(e);
+      if (s.kind === 'dove') s.target = findTarget(g, s.x, s.y, s.hit as Set<Target>);
+      continue;
+    }
     s.alive = false;
-    if (s.counted) g.onHit();
     return;
   }
   const c = g.calf;
@@ -378,6 +454,7 @@ function collideShot(g: Game, s: Shot): void {
       return;
     }
     g.hitCalf(s.dmg, s.x, s.y);
+    if (s.blast) blastAt(g, s.x, s.y, s.blast.r, s.blast.dmg, null, false);
     s.alive = false;
     if (s.counted) g.onHit();
     return;
@@ -388,12 +465,18 @@ function collideShot(g: Game, s: Shot): void {
     if (r === 'hit') {
       g.hitBoss(s.kind === 'orb' ? s.pool : s.dmg, s.x, s.y);
       if (s.kind === 'orb') orbBurst(g, s);
-      else s.alive = false;
+      else {
+        s.alive = false;
+        if (s.blast) blastAt(g, s.x, s.y, s.blast.r, s.blast.dmg, null, false);
+      }
       if (s.counted) g.onHit();
     } else if (r === 'block') {
       g.bossBlock(s.x, s.y);
       if (s.kind === 'orb') orbBurst(g, s);
-      else s.alive = false;
+      else {
+        s.alive = false;
+        if (s.blast) blastAt(g, s.x, s.y, s.blast.r, s.blast.dmg, null, false);
+      }
     }
   }
 }
@@ -403,6 +486,27 @@ function orbBurst(g: Game, s: Shot): void {
   g.parts.burst(s.x, s.y, 22, 'gold', { speed: 220, size: 7, life: 0.6 });
   g.parts.burst(s.x, s.y, 10, 'white', { speed: 160, size: 6, life: 0.4 });
   g.rings.add(s.x, s.y, 4, 46, 0.4, 'rgba(255,230,160,1)', 3);
+  if (s.blast) blastAt(g, s.x, s.y, s.blast.r, s.blast.dmg, null, true);
+}
+
+/** An explosion (seeds, the Glory Orb): hurts every enemy within r, except the one hit directly. */
+function blastAt(g: Game, x: number, y: number, r: number, dmg: number, except: Enemy | null, big: boolean): void {
+  for (const e of g.enemies) {
+    if (!e.alive || e === except || e.state === 'enter') continue;
+    if (circleRect(x, y, r, e.x, e.y, e.hw, e.hh)) g.hitEnemy(e, dmg, e.x, e.y, true);
+  }
+  const pan = (x / WORLD_W) * 1.2 - 0.6;
+  if (big) {
+    g.rings.add(x, y, 6, r, 0.45, 'rgba(255,236,170,1)', 4);
+    g.parts.burst(x, y, 30, 'gold', { speed: 240, size: 8, life: 0.6 });
+    g.parts.burst(x, y, 12, 'white', { speed: 170, size: 7, life: 0.4 });
+    g.shakeIt(5);
+    g.audio.play('holyBlast', { pan });
+  } else {
+    g.rings.add(x, y, 2, r, 0.25, 'rgba(255,190,110,1)', 2);
+    g.parts.burst(x, y, 6, 'orange', { speed: 110, size: 4, life: 0.3 });
+    g.audio.play('seedBlast', { pan });
+  }
 }
 
 /** Sustained laser (charged Ray of Glory) — from the Dove, and from its mirror during Two by Two. */

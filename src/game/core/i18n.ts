@@ -55,6 +55,9 @@ export interface Strings {
   chargeLabel: string;
   owned: string;
   weapons: Record<WeaponId, NamedDesc & { charge: string }>;
+  /** Weapon perks unlocked at levels 5, 7 and 9. */
+  perks: Record<WeaponId, [string, string, string]>;
+  perkAt: (level: number, perk: string) => string;
   /** Armory, weapons tab. */
   chargeStat: string;
   pierces: string;
@@ -215,6 +218,13 @@ const en: Strings = {
     seekers: { name: 'Dove Seekers', desc: 'Doves that seek out the darkness.', charge: 'Charge: a whole flock' },
     scatter: { name: "Sower's Seeds", desc: 'Scatters seeds in a fan.', charge: 'Charge: a wide harvest burst' },
   },
+  perks: {
+    bolt: ['Bolts fly through one more enemy', 'Three bolts per shot', 'The Glory Orb ends in a holy explosion'],
+    laser: ['Stronger beam with every level', 'Wider beam', 'Pulses pierce one more enemy'],
+    seekers: ['Faster doves', 'Three doves per shot', 'Doves fly through one more enemy'],
+    scatter: ['Seeds explode on impact', 'Five seeds per shot', 'Bigger explosions'],
+  },
+  perkAt: (l, perk) => `Level ${l}: ${perk}`,
   chargeStat: 'Charge power',
   pierces: 'Pierces',
   pierceAll: 'all',
@@ -459,6 +469,13 @@ const de: Strings = {
     seekers: { name: 'Taubenschwarm', desc: 'Tauben, die die Finsternis aufspüren.', charge: 'Laden: ein ganzer Schwarm' },
     scatter: { name: 'Saat des Sämanns', desc: 'Streut Samen im Fächer.', charge: 'Laden: weiter Erntestoß' },
   },
+  perks: {
+    bolt: ['Pfeile durchschlagen einen Feind mehr', 'Drei Pfeile pro Schuss', 'Die Glanzkugel endet in einer heiligen Explosion'],
+    laser: ['Stärkerer Strahl mit jeder Stufe', 'Breiterer Strahl', 'Impulse durchschlagen einen Feind mehr'],
+    seekers: ['Schnellere Tauben', 'Drei Tauben pro Schuss', 'Tauben durchschlagen einen Feind mehr'],
+    scatter: ['Samen explodieren beim Aufprall', 'Fünf Samen pro Schuss', 'Größere Explosionen'],
+  },
+  perkAt: (l, perk) => `Stufe ${l}: ${perk}`,
   chargeStat: 'Ladekraft',
   pierces: 'Durchdringt',
   pierceAll: 'alle',

@@ -1000,6 +1000,33 @@ h1 .l2 {
   box-shadow: 0 0 6px rgba(242, 193, 78, 0.6);
 }
 
+/* weapons: 9 levels; 5–9 are the late-game ones, set apart and brighter */
+.pips.w9 {
+  gap: 3px;
+}
+
+.pips.w9 i {
+  width: 11px;
+}
+
+.pips.w9 i.late:nth-child(5) {
+  margin-left: 5px;
+}
+
+.pips.w9 i.late {
+  background: rgba(255, 240, 200, 0.18);
+}
+
+.pips.w9 i.late.on {
+  background: linear-gradient(90deg, #fff0bd, #ffffff);
+  box-shadow: 0 0 8px rgba(255, 236, 190, 0.9);
+}
+
+.stat.perk {
+  margin-top: 5px;
+  color: #ffe6a6;
+}
+
 .buy {
   flex: none;
   min-width: 80px;

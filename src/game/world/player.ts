@@ -125,8 +125,10 @@ export class Player {
   }
 
   /** Upgrade level of the weapon in hand (a picked-up capsule of an unowned weapon is level 0). */
+  /** A picked-up capsule fires at least at the level of the equipped weapon. */
   get weaponLevel(): number {
-    return this.levelOf(this.weapon);
+    const own = this.levelOf(this.weapon);
+    return this.weapon === this.equipped ? own : Math.max(own, this.levelOf(this.equipped));
   }
   get maxBurst(): number {
     return this.stats.maxBurst + (this.buffs.fire > 0 ? 2 : 0);

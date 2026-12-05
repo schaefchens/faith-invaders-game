@@ -32,8 +32,10 @@ export interface WeaponDef {
   cost_mul: number;
   /** Price of the first weapon upgrade; each further level costs ×1.7. */
   up: number;
-  /** Charge-shot power multiplier at level 0 and at WEAPON_MAX_LEVEL (linear in between). */
+  /** Charge-shot power multiplier at level 0 and at WEAPON_CLASSIC_LEVEL (linear in between). */
   charge: readonly [number, number];
+  /** Charge power gained per level beyond WEAPON_CLASSIC_LEVEL (the Ray: its beam damage). */
+  late: number;
 }
 
 /**
@@ -42,31 +44,46 @@ export interface WeaponDef {
  * just-bought Ray of Glory. Light Bolts (the starter) only gain from their upgrades.
  */
 export const WEAPONS: readonly WeaponDef[] = [
-  { id: 'bolt', cost: 0, dmg: 1, cost_mul: 1, up: 20, charge: [1, 1.35] },
-  { id: 'scatter', cost: 60, dmg: 0.5, cost_mul: 1.1, up: 40, charge: [0.65, 1] },
-  { id: 'seekers', cost: 90, dmg: 0.8, cost_mul: 1.15, up: 55, charge: [0.65, 1] },
-  { id: 'laser', cost: 120, dmg: 0.9, cost_mul: 1.3, up: 80, charge: [0.55, 1] },
+  { id: 'bolt', cost: 0, dmg: 1, cost_mul: 1, up: 20, charge: [1, 1.35], late: 0.08 },
+  { id: 'scatter', cost: 60, dmg: 0.5, cost_mul: 1.1, up: 40, charge: [0.65, 1], late: 0.08 },
+  { id: 'seekers', cost: 90, dmg: 0.8, cost_mul: 1.15, up: 55, charge: [0.65, 1], late: 0.08 },
+  { id: 'laser', cost: 120, dmg: 0.9, cost_mul: 1.3, up: 80, charge: [0.55, 1], late: 0.15 },
 ];
 
 export const weaponDef = (id: WeaponId): WeaponDef => WEAPONS.find((w) => w.id === id) ?? WEAPONS[0];
 
 /** Upgrade levels per weapon (on top of the bought weapon, level 0). */
-export const WEAPON_MAX_LEVEL = 4;
+export const WEAPON_MAX_LEVEL = 9;
+/** Levels 1–4 are the classic ones; levels 5–9 are late-game power with a perk at 5, 7 and 9. */
+export const WEAPON_CLASSIC_LEVEL = 4;
+/** Levels that unlock a weapon's perks (see PERKS in the docs and T.perks). */
+export const PERK_LEVELS = [5, 7, 9] as const;
+/** Price of levels 5–9, the same for every weapon. */
+const LATE_UPGRADE_COST = [250, 350, 500, 700, 950];
 
 export function weaponUpgradeCost(def: WeaponDef, level: number): number {
+  if (level >= WEAPON_CLASSIC_LEVEL) return LATE_UPGRADE_COST[Math.min(level - WEAPON_CLASSIC_LEVEL, LATE_UPGRADE_COST.length - 1)];
   return Math.round(def.up * Math.pow(1.7, level));
 }
 
-/** Tap-shot damage multiplier of a weapon level: +6 % per level. */
+/** Levels beyond the classic four. */
+const lateLevels = (level: number): number => Math.max(0, level - WEAPON_CLASSIC_LEVEL);
+
+/** Tap-shot damage multiplier of a weapon level: +6 % per level up to 4, then +10 % per level. */
 export function tapMul(level: number): number {
-  return 1 + 0.06 * level;
+  return 1 + 0.06 * Math.min(level, WEAPON_CLASSIC_LEVEL) + 0.1 * lateLevels(level);
 }
 
 /** Charge-shot power multiplier of a weapon level. */
 export function chargeMul(def: WeaponDef, level: number): number {
-  const f = Math.max(0, Math.min(1, level / WEAPON_MAX_LEVEL));
-  return def.charge[0] + (def.charge[1] - def.charge[0]) * f;
+  const f = Math.max(0, Math.min(1, level / WEAPON_CLASSIC_LEVEL));
+  return (def.charge[0] + (def.charge[1] - def.charge[0]) * f) * (1 + def.late * lateLevels(level));
 }
+
+/** Seeds (level 5+) and the Glory Orb (level 9) explode: radius and share of the hit's damage. */
+export const SEED_BLAST = { r: 28, share: 0.5 } as const;
+export const SEED_BLAST_BIG = { r: 40, share: 0.7 } as const;
+export const ORB_BLAST = { r: 60, share: 0.5 } as const;
 
 export interface RaySpec {
   /** Enemies the charged beam passes through before it stops (Infinity: the whole column). */
@@ -85,6 +102,11 @@ const RAY: readonly RaySpec[] = [
   { pierce: 4, dur: 1.2, width: 16, slow: 0.65 },
   { pierce: 6, dur: 1.45, width: 18, slow: 0.75 },
   { pierce: Infinity, dur: 1.7, width: 20, slow: 0.85 },
+  { pierce: Infinity, dur: 1.7, width: 20, slow: 0.85 },
+  { pierce: Infinity, dur: 1.7, width: 20, slow: 0.85 },
+  { pierce: Infinity, dur: 1.7, width: 26, slow: 0.85 }, // level 7: wider
+  { pierce: Infinity, dur: 1.7, width: 26, slow: 0.85 },
+  { pierce: Infinity, dur: 1.7, width: 26, slow: 0.85 },
 ];
 
 /** The charged Ray of Glory of a weapon level. */

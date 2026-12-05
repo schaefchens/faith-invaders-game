@@ -5,6 +5,8 @@ import {
   SPECIALS,
   UPGRADES,
   WEAPONS,
+  PERK_LEVELS,
+  WEAPON_CLASSIC_LEVEL,
   WEAPON_MAX_LEVEL,
   chargeMul,
   computeStats,
@@ -659,8 +661,14 @@ export class Overlay {
           // bought: upgrade it level by level, equip it
           const lvl = this.g.save.weaponLevel(w.id);
           const cost = weaponUpgradeCost(w, lvl);
-          const pips = Array.from({ length: WEAPON_MAX_LEVEL }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
-          info = `${this.weaponStats(w, lvl)}<div class="pips">${pips}</div>`;
+          // levels 5–9 (late-game power) look brighter; the next perk is shown below
+          const pips = Array.from(
+            { length: WEAPON_MAX_LEVEL },
+            (_, i) => `<i class="${i < lvl ? 'on' : ''} ${i >= WEAPON_CLASSIC_LEVEL ? 'late' : ''}"></i>`,
+          ).join('');
+          const tier = PERK_LEVELS.findIndex((l) => l > lvl);
+          const perk = tier >= 0 ? `<div class="stat perk">★ ${esc(T.perkAt(PERK_LEVELS[tier], T.perks[w.id][tier]))}</div>` : '';
+          info = `${this.weaponStats(w, lvl)}<div class="pips w9">${pips}</div>${perk}`;
           const up =
             lvl >= WEAPON_MAX_LEVEL
               ? `<div class="maxed">${T.max}</div>`

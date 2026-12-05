@@ -47,6 +47,8 @@ export type SfxName =
   | 'uiBuy'
   | 'uiDeny'
   | 'specialJar'
+  | 'seedBlast'
+  | 'holyBlast'
   | 'specialTower'
   | 'specialFire'
   | 'specialSamson'
@@ -488,6 +490,26 @@ export const SFX: Record<SfxName, SfxDef> = {
     },
   },
 
+  // ------------------------------------------------------- weapon blasts
+  seedBlast: {
+    throttle: 60,
+    fn: (s) => {
+      // a seed pops: a soft thump with a crackle
+      s.noise({ gain: 0.09, dur: 0.16, attack: 0.002, filter: { type: 'lowpass', freq: 2200, freqEnd: 300, glide: 0.14 }, wet: 0.15 });
+      return s.tone({ type: 'sine', freq: rnd(150, 180), freqEnd: 60, glide: 0.12, gain: 0.14, dur: 0.16 });
+    },
+  },
+  holyBlast: {
+    priority: true,
+    duck: 0.6,
+    fn: (s) => {
+      // the Glory Orb bursts: a deep boom crowned with a bright chord
+      s.noise({ gain: 0.26, dur: 0.7, attack: 0.005, filter: { type: 'lowpass', freq: 2600, freqEnd: 160, glide: 0.6 }, wet: 0.35 });
+      s.tone({ type: 'sine', freq: 95, freqEnd: 38, glide: 0.5, gain: 0.32, dur: 0.6 });
+      s.pad(['D5', 'A5', 'D6'].map(hz), { at: 0.03, dur: 0.8, gain: 0.06, attack: 0.02, release: 0.5, cutoff: 4000, wet: 0.5 });
+      return s.t0 + 0.9;
+    },
+  },
   // ------------------------------------------------------------- specials
   specialJar: {
     priority: true,
