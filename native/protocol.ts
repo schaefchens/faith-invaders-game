@@ -33,6 +33,8 @@ export interface GameSettings {
   sound: boolean;
   music: boolean;
   haptics: boolean;
+  /** Screen flashes (a boss's final blow, Sinai lightning). Off for light-sensitive players. */
+  flashes: boolean;
 }
 
 export interface SaveData {

@@ -18,6 +18,7 @@ export interface Strings {
   sound: string;
   music: string;
   haptics: string;
+  flashes: string;
   resume: string;
   restart: string;
   toTitle: string;
@@ -137,6 +138,7 @@ const en: Strings = {
   sound: 'Sound',
   music: 'Music',
   haptics: 'Vibration',
+  flashes: 'Flashes',
   resume: 'Resume',
   restart: 'Restart',
   toTitle: 'Main menu',
@@ -356,6 +358,7 @@ const de: Strings = {
   sound: 'Sound',
   music: 'Musik',
   haptics: 'Vibration',
+  flashes: 'Blitze',
   resume: 'Weiter',
   restart: 'Neu starten',
   toTitle: 'Hauptmenü',

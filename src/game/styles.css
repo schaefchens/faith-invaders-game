@@ -1152,6 +1152,44 @@ h1 .l2 {
   color: #ff9aa6;
 }
 
+/* short screens (iPhone SE and smaller): the quiz fits without scrolling, before and after answering */
+@media (max-height: 720px) {
+  .quiz-card {
+    gap: 9px;
+    padding-top: 18px;
+  }
+  .quiz-head .ic {
+    width: 42px;
+    height: 42px;
+  }
+  .quiz-q {
+    font-size: 16px;
+  }
+  .answer {
+    padding: 9px 12px;
+  }
+  .quiz-result {
+    gap: 4px;
+    padding: 10px 12px;
+  }
+}
+
+@media (max-height: 600px) {
+  .quiz-intro {
+    display: none;
+  }
+  .answer {
+    padding: 7px 12px;
+    font-size: 14px;
+  }
+  .quiz-result {
+    font-size: 13px;
+  }
+  .quiz-card .btn.big {
+    padding: 11px 16px;
+  }
+}
+
 /* ------------------------------------------------- short landscape screens */
 
 @media (orientation: landscape) and (max-height: 540px) {

@@ -190,7 +190,6 @@ export class Dragon extends BossBase {
           g.shockwaves.push(new Shockwave(this.x, this.y, g.worldH));
           g.audio.play('spear', { pitch: 0.55 });
           g.shakeIt(8);
-          g.flashIt(0.18, '255,70,60');
           haptic('heavy');
           this.wrathCd = rand(5.5, 7);
           this.toIdle();

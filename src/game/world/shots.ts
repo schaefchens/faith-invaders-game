@@ -120,7 +120,6 @@ export function fireCharged(g: Game, p: Player, charge: number): void {
       s.hit = new Set();
       g.shots.push(s);
       g.audio.play('powerShot');
-      g.flashIt(0.18 * charge, '255,240,200');
       break;
     }
     case 'laser': {
@@ -136,7 +135,6 @@ export function fireCharged(g: Game, p: Player, charge: number): void {
         slow: ray.slow,
       };
       g.audio.beamStart();
-      g.flashIt(0.12 * charge, '200,250,255');
       break;
     }
     case 'seekers': {

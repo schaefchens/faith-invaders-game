@@ -64,6 +64,8 @@ export class Background {
   private motes: Mote[] = [];
   private moteAcc = 0;
   private flashA = 0;
+  /** The Flashes setting: off, lightning still strikes but doesn't light up the sky. */
+  flashes = true;
   private flashT = 5;
   private bolt: Bolt | null = null;
   /** 0 = start of the chapter, 1 = its boss wave (the sky slowly brightens). */
@@ -178,7 +180,7 @@ export class Background {
       this.flashT -= dt;
       if (this.flashT <= 0) {
         this.flashT = rand(4, 9);
-        this.flashA = rand(0.25, 0.4);
+        this.flashA = this.flashes ? rand(0.25, 0.4) : 0;
         const pts: number[] = [];
         let x = rand(0.12, 0.88);
         let y = 0;

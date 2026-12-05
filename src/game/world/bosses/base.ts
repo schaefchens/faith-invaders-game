@@ -3,7 +3,7 @@
  *
  * Every boss fights in phases. `marks` are the health fractions where a phase ends (e.g. [0.66, 0.33]
  * → three phases). Damage never skips a phase: it stops at the mark, the boss becomes untouchable for
- * a short transition (roar, flash, the next phase's title), then fights on with new patterns.
+ * a short transition (roar, golden aura, the next phase's title), then fights on with new patterns.
  */
 import { WORLD_W } from '../../core/balance';
 import { rand } from '../../core/math';
@@ -178,7 +178,8 @@ export abstract class BossBase implements Boss {
     if (this.flash <= 0 && this.transT <= 0) return;
     ctx.globalCompositeOperation = 'lighter';
     if (this.flash > 0) {
-      ctx.globalAlpha = this.flash * 6;
+      // a softer glow with Flashes off: the boss is big and gets hit several times a second
+      ctx.globalAlpha = this.flash * (g.save.data.settings.flashes ? 6 : 2);
       ctx.drawImage(S.glow.white.c, x - r, y - r, r * 2, r * 2);
     }
     if (this.transT > 0) {

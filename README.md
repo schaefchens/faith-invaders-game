@@ -9,6 +9,7 @@ An embeddable, faith-themed arcade shooter in the spirit of Space Invaders, buil
   - Left stick: analog movement. Acceleration follows how far you push.
   - Right stick: tap to shoot, hold to charge a power shot.
 - **Haptics** through the React Native bridge: expo-haptics, react-native-haptic-feedback, or RN `Vibration`. In browsers it uses `navigator.vibrate`.
+- **Settings** on the title and pause screens: sound, music, vibration and **flashes**. The only full-screen flash is a boss's final blow; turning Flashes off removes it and the Sinai lightning glow (it starts off when the system asks to reduce motion).
 - **Two modes**:
   - Standard (default): pickups from the sky last until the end of the wave; permanent progress comes from the Armory, the Golden Calf and the quiz.
   - Arcade (`?mode=arcade`): classic rules, pickups persist.

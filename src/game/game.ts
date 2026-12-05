@@ -234,6 +234,8 @@ export class Game {
     this.audio.setSfxEnabled(st.sound);
     this.audio.setMusicEnabled(st.music);
     setHapticsEnabled(st.haptics);
+    this.bg.flashes = st.flashes;
+    if (!st.flashes) this.flash = 0;
   }
 
   refreshStats(): void {
@@ -411,7 +413,7 @@ export class Game {
     for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
     this.player.beam = null;
     this.audio.beamStop();
-    this.audio.play('waveClear');
+    if (!this.ws.damaged) this.audio.play('waveClear'); // the fanfare is the Perfect wave's reward
     this.audio.setIntensity(0.2);
     haptic('success');
     if (!this.spec.boss) {
@@ -599,7 +601,6 @@ export class Game {
     this.parts.burst(p.x, p.y, 40, 'gold', { speed: 200, size: 9, life: 1.2 });
     this.rings.add(p.x, p.y, 6, 120, 0.8, 'rgba(255,240,200,1)', 5);
     this.shakeIt(16);
-    this.flashIt(0.5, '255,255,255');
   }
 
   private gameOver(): void {
@@ -866,7 +867,6 @@ export class Game {
       this.parts.burst(e.x, e.y, 30, 'orange', { speed: 230, size: 8, life: 0.7 });
       this.audio.play('spear', { pitch: 0.7 });
       this.shakeIt(6);
-      this.flashIt(0.14, '255,120,50');
       haptic('medium');
     }
     const big = e.type === 'idol' || e.type === 'serpent';
@@ -947,7 +947,7 @@ export class Game {
       this.audio.play('bossDefeat');
       haptic('success');
       this.shakeIt(10);
-      this.flashIt(0.45, '255,250,230');
+      this.flashIt(0.6, '255,250,230'); // the one full-screen flash: the final blow
       this.player.beam = null;
       this.audio.beamStop();
       for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
@@ -965,7 +965,6 @@ export class Game {
     this.addScore(500 * (1 + this.spec.cycle), b.x, b.y, false);
     this.audio.play('bossDefeat', { volume: 0.55, pitch: 1.3 });
     this.shakeIt(9);
-    this.flashIt(0.3, '255,240,210');
     haptic('heavy');
     for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
     this.shockwaves = [];
@@ -992,7 +991,6 @@ export class Game {
     this.parts.burst(b.x, b.y, 40, 'white', { speed: 220, size: 9, life: 0.9 });
     this.rings.add(b.x, b.y, 10, 200, 1, 'rgba(255,240,200,1)', 6);
     for (let i = 0; i < 6; i++) this.souls.add(b.x + rand(-40, 40), b.y + rand(-20, 20));
-    this.flashIt(0.7, '255,250,235');
     this.shakeIt(14);
     const fallen = T.bosses[b.kind].fallen;
     this.setBanner(T.waveCleared, { verse: fallen, color: '#ffe3a3', dur: 3.6 });
@@ -1059,7 +1057,6 @@ export class Game {
     this.audio.play('playerHit');
     haptic('error');
     this.shakeIt(12);
-    this.flashIt(0.3, '255,90,110');
     this.parts.burst(p.x, p.y, 26, 'white', { speed: 200, size: 7, life: 0.7 });
     this.parts.burst(p.x, p.y, 18, 'red', { speed: 150, size: 6, life: 0.6 });
     p.weapon = p.equipped;
@@ -1081,7 +1078,6 @@ export class Game {
     this.setBanner(T.darknessAdvances, { color: '#ff9a9a', dur: 1.8 });
     this.audio.play('invade');
     this.rings.add(this.player.x, this.player.y, 10, 260, 0.8, 'rgba(255,240,200,1)', 6);
-    this.flashIt(0.3, '255,255,255');
     this.damagePlayer('invade', this.player.x, this.player.y);
   }
 
@@ -1216,7 +1212,9 @@ export class Game {
     this.shakeMag = Math.max(this.shakeMag, m);
   }
 
+  /** Full-screen flash. Only a boss's final blow uses it, and only while the Flashes setting is on. */
   flashIt(a: number, color: string): void {
+    if (!this.save.data.settings.flashes) return;
     if (a > this.flash) {
       this.flash = a;
       this.flashColor = color;

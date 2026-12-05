@@ -4,6 +4,15 @@ import { UPGRADES, WEAPONS, WEAPON_MAX_LEVEL } from './balance';
 
 const LS_KEY = 'faith-invaders:save:v1';
 
+/** The system's "reduce motion" setting turns screen flashes off by default. */
+function reducedMotion(): boolean {
+  try {
+    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
 export function defaultSave(): SaveData {
   return {
     v: 1,
@@ -13,7 +22,7 @@ export function defaultSave(): SaveData {
     bestWave: 0,
     upgrades: {},
     weapons: { owned: ['bolt'], equipped: 'bolt', levels: {} },
-    settings: { sound: true, music: true, haptics: true },
+    settings: { sound: true, music: true, haptics: true, flashes: !reducedMotion() },
     stats: { gamesPlayed: 0, redeemed: 0 },
     tutorialDone: false,
   };
@@ -60,6 +69,7 @@ export function sanitizeSave(raw: unknown): SaveData {
       sound: bool(sIn.sound, true),
       music: bool(sIn.music, true),
       haptics: bool(sIn.haptics, true),
+      flashes: bool(sIn.flashes, d.settings.flashes),
     },
     stats: { gamesPlayed: num(stIn.gamesPlayed, 0), redeemed: num(stIn.redeemed, 0) },
     tutorialDone: bool(r.tutorialDone, false),

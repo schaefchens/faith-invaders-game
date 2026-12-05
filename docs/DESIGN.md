@@ -211,7 +211,7 @@ Chapter data lives in `src/game/core/stages.ts`, and the names and verses in `sr
 
 Seven bosses end the chapters in this order; after wave 35 the list repeats, stronger each time (`BOSS_ORDER` in `src/game/world/enemies.ts`). Each lives in its own file in `src/game/world/bosses/`.
 
-**Phases.** Every boss fights in phases; the health bar shows notches where a phase ends and the phase as "II / III". Damage never skips a phase: it stops at the notch. Then the boss is **untouchable for a short transition** (1.4 s; 0.9 s for the Beast, 1.6 s for the Great Image) with a roar, a flash and the next phase's title. All incoming fire is quenched, a gift drops (every second phase for bosses with many phases) and the phase is worth 500 × (cycle + 1) points. Shared logic: `BossBase` in `bosses/base.ts`.
+**Phases.** Every boss fights in phases; the health bar shows notches where a phase ends and the phase as "II / III". Damage never skips a phase: it stops at the notch. Then the boss is **untouchable for a short transition** (1.4 s; 0.9 s for the Beast, 1.6 s for the Great Image) with a roar, a golden aura and the next phase's title. All incoming fire is quenched, a gift drops (every second phase for bosses with many phases) and the phase is worth 500 × (cycle + 1) points. Shared logic: `BossBase` in `bosses/base.ts`.
 
 | Wave | Boss | Can be hurt | Phases |
 |---|---|---|---|
@@ -230,7 +230,7 @@ Boss health: base × (1 + 0.5 × cycle). Intro and fallen verses are in `src/gam
 ## Scoring
 
 - Enemy score × combo multiplier. The combo grows with consecutive hits (x1…x5) and resets on a miss or when the player is hit.
-- Wave clear: `wave × 100` + accuracy bonus. A wave with no damage taken gives a **Perfect** bonus (+50 %).
+- Wave clear: `wave × 100` + accuracy bonus. A wave with no damage taken gives a **Perfect** bonus (+50 %) and the victory fanfare; other waves clear without it.
 - Talents per wave clear: `2 + wave`.
 
 ## Haptics
@@ -246,6 +246,12 @@ Boss health: base × (1 + 0.5 × cycle). Intro and fallen verses are in `src/gam
 | Life lost | `error` |
 | Wave clear / boss defeated / purchase | `success` |
 | Not enough Light / can't afford | `warning` |
+
+## Flashes
+
+The whole screen flashes **once per boss: on the final blow** (not between phases, not when the boss finally fades). Hits, deaths, power shots, blast waves and phase changes use shake, particles, rings and sound instead.
+
+The **Flashes** setting (title and pause screens, next to vibration) is for light-sensitive players. Off, it removes the final-blow flash and the glow of the Sinai lightning, softens the white glow on a boss being hit, and makes the Dove steadily see-through instead of blinking after a hit. It starts off when the system asks to reduce motion (`prefers-reduced-motion`).
 
 ---
 

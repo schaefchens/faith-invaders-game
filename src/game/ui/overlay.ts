@@ -37,6 +37,8 @@ const SVG = {
     '<svg viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.5" fill="currentColor"/><circle cx="16.5" cy="15.5" r="2.5" fill="currentColor"/></svg>',
   haptics:
     '<svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="wave" d="M4.5 8v8M19.5 8v8M2 10v4M22 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  flashes:
+    '<svg viewBox="0 0 24 24"><path d="M13.5 2.5 5.5 13.5h5.5l-1.5 8 8-11h-5.5z" fill="currentColor"/><path class="wave" d="M19 3.5l1.6-1.4M20.5 7.5h2.2M3.5 17.5l-1.6 1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
@@ -132,7 +134,7 @@ export class Overlay {
     const s = this.g.save.data.settings;
     const t = (key: keyof GameSettings, label: string): string =>
       `<button class="toggle ${s[key] ? 'on' : 'off'}" data-act="toggle" data-key="${key}" aria-pressed="${s[key]}">${SVG[key]}<span>${label}</span></button>`;
-    return `<div class="toggles">${t('sound', T.sound)}${t('music', T.music)}${t('haptics', T.haptics)}</div>`;
+    return `<div class="toggles">${t('sound', T.sound)}${t('music', T.music)}${t('haptics', T.haptics)}${t('flashes', T.flashes)}</div>`;
   }
 
   private exitBtn(): string {
@@ -315,8 +317,17 @@ export class Overlay {
       box.innerHTML = html;
       box.hidden = false;
     }
+    // the result takes the place of the timer and the closing verse, so the card stays short
+    for (const sel of ['.quiz-timer', '.quiz-verse']) {
+      const el = this.screenEl.querySelector(sel) as HTMLElement | null;
+      if (el) el.hidden = true;
+    }
     const cont = this.screenEl.querySelector('[data-act="quiz-continue"]') as HTMLElement | null;
-    if (cont) cont.hidden = false;
+    if (cont) {
+      cont.hidden = false;
+      // still too tall (tiny screens, large text)? the card scrolls: bring Continue into view
+      cont.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   // -------------------------------------------------------------------------

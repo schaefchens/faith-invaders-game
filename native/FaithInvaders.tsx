@@ -49,7 +49,7 @@ export interface FaithInvadersProps {
   storageKey?: string;
   /** Explicit save to boot with (takes precedence over `storage` loading). `null` = fresh start. */
   initialSave?: SaveData | null;
-  /** Overrides for sound / music / haptics settings. Changes are forwarded live. */
+  /** Overrides for sound / music / haptics / flashes settings. Changes are forwarded live. */
   settings?: Partial<GameSettings>;
   /** Extra safe-area padding in px (added on top of the WebView's own env(safe-area-inset-*)). Forwarded live. */
   safeAreaInsets?: Partial<Insets>;

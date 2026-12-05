@@ -325,8 +325,10 @@ export class Player {
 
   draw(ctx: CanvasRenderingContext2D, g: Game): void {
     if (!this.visible) return;
-    if (this.invuln > 0 && this.hitFlash <= 0 && Math.floor(this.invuln * 14) % 2 === 0 && this.invuln > 0.65) {
-      ctx.globalAlpha = 0.35;
+    if (this.invuln > 0.65 && this.hitFlash <= 0) {
+      // blinking while invulnerable; with Flashes off it stays steadily see-through instead
+      if (!g.save.data.settings.flashes) ctx.globalAlpha = 0.55;
+      else if (Math.floor(this.invuln * 14) % 2 === 0) ctx.globalAlpha = 0.35;
     }
     const frames = this.buffs.wings > 0 || this.buffs.fire > 0 ? S.doveGold : S.dove;
     const ph = (Math.sin(this.flapT * 5) + 1) / 2;

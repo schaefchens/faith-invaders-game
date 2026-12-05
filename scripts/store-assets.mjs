@@ -107,7 +107,7 @@ const SAVE = {
   bestWave: 14,
   upgrades: { trumpets: 3, sword: 2, oil: 2, sandals: 2, shield: 2, armor: 1, crook: 1 },
   weapons: { owned: ['bolt', 'scatter', 'laser'], equipped: 'bolt' },
-  settings: { sound: true, music: true, haptics: true },
+  settings: { sound: true, music: true, haptics: true, flashes: true },
   stats: { gamesPlayed: 23, redeemed: 4100 },
   tutorialDone: true,
 };

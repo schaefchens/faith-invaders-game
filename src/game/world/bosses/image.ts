@@ -147,7 +147,6 @@ export class GreatImage extends BossBase {
           g.audio.play('spear', { pitch: 0.6 });
           g.audio.play('bossRoar', { pitch: 0.6, volume: 0.7 });
           g.shakeIt(9);
-          g.flashIt(0.12, '200,210,240');
           haptic('heavy');
           g.parts.burst(this.x, this.y, 30, 'dust', { speed: 180, size: 12, life: 0.8 });
           this.stompT = rand(4.2, 5.2);

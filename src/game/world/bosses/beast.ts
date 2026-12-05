@@ -136,7 +136,6 @@ export class Beast extends BossBase {
         g.shockwaves.push(new Shockwave(this.x, this.y + 20, g.worldH));
         g.audio.play('spear', { pitch: 0.5 });
         g.shakeIt(8);
-        g.flashIt(0.16, '255,70,60');
         haptic('heavy');
         this.waveT = rand(6, 7);
       }

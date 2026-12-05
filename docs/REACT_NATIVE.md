@@ -57,7 +57,7 @@ A runnable Expo app is in [`example/`](../example). Run `cd example && npm insta
 | `storage` | `{ getItem, setItem }` | — | AsyncStorage-compatible. Loads the save before booting and writes every save (debounced 250 ms). |
 | `storageKey` | `string` | `faith-invaders:save:v1` | |
 | `initialSave` | `SaveData \| null` | — | Boot from this save instead of loading from `storage`. `null` starts fresh. |
-| `settings` | `Partial<{ sound, music, haptics }>` | — | Overrides the player's settings. Later changes are forwarded live. |
+| `settings` | `Partial<{ sound, music, haptics, flashes }>` | — | Overrides the player's settings. Later changes are forwarded live. |
 | `safeAreaInsets` | `Partial<{ top, right, bottom, left }>` | — | Safe-area padding in px, e.g. from `useSafeAreaInsets()`. Forwarded live. |
 | `onSave` | `(save: SaveData) => void` | — | Called every time the game persists progress. Use this if you store saves yourself, e.g. in a backend. |
 | `onReady` | `(version: string) => void` | — | The game has booted. |
