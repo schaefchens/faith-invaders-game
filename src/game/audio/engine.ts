@@ -16,6 +16,7 @@ import { MusicPlayer } from './music';
 import type { MusicTrack } from './music';
 import { Synth, clamp, createImpulse, createShared, disconnectAll } from './synth';
 import type { Shared } from './synth';
+import type { MelodyOnset } from '../core/cheats';
 
 export interface PlayOpts {
   /** Frequency multiplier (1 = unchanged). */
@@ -394,6 +395,36 @@ export class AudioEngine {
     } catch {
       /* ignore */
     }
+  }
+
+  /** Melody notes of the playing track (audio-clock times), for tapping along. Empty when silent. */
+  melodyOnsets(): readonly MelodyOnset[] {
+    const g = this.live();
+    return g && this.musicOn ? g.music.melodyOnsets() : [];
+  }
+
+  /**
+   * The audio-clock time the listener was hearing at `perfMs` (a performance.now() time, such as
+   * an event's timeStamp), or null without running audio.
+   */
+  heardTime(perfMs: number): number | null {
+    const g = this.live();
+    if (!g || g.ctx.state !== 'running') return null;
+    const ctx = g.ctx as AudioContext;
+    const now = nowMs();
+    if (!Number.isFinite(perfMs) || Math.abs(now - perfMs) > 5000) perfMs = now; // old epoch-based timestamps
+    const latency = (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
+    const rough = ctx.currentTime - latency - (now - perfMs) / 1000;
+    try {
+      const ts = ctx.getOutputTimestamp?.();
+      if (ts && ts.contextTime && ts.performanceTime) {
+        const t = ts.contextTime + (perfMs - ts.performanceTime) / 1000;
+        if (Math.abs(t - rough) < 0.3) return t;
+      }
+    } catch {
+      /* fall back to the rough estimate */
+    }
+    return rough;
   }
 
   /** Briefly lowers the music (for stingers / big moments). */

@@ -46,6 +46,7 @@ export type SfxName =
   | 'uiOpen'
   | 'uiBuy'
   | 'uiDeny'
+  | 'specialJar'
   | 'specialTower'
   | 'specialFire'
   | 'specialSamson'
@@ -488,6 +489,18 @@ export const SFX: Record<SfxName, SfxDef> = {
   },
 
   // ------------------------------------------------------------- specials
+  specialJar: {
+    priority: true,
+    duck: 0.9,
+    fn: (s) => {
+      // oil poured out in a few rising glugs, then the lamp flares up warm
+      for (let i = 0; i < 4; i++) {
+        s.tone({ type: 'sine', at: i * 0.08, freq: 260 + i * 70, freqEnd: 420 + i * 90, glide: 0.06, gain: 0.12, dur: 0.09, attack: 0.005, wet: 0.25 });
+      }
+      s.pad(['D4', 'F#4', 'A4', 'D5'].map(hz), { at: 0.3, dur: 0.9, gain: 0.08, attack: 0.08, release: 0.5, cutoff: 2600, wet: 0.5 });
+      return Math.max(s.t0 + 1.2, sparkles(s, 5, 0.5, 0.08, 0.35));
+    },
+  },
   specialTower: {
     priority: true,
     duck: 1.2,

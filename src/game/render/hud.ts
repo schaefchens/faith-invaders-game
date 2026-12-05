@@ -223,6 +223,13 @@ export function drawHud(ctx: Ctx, g: Game): void {
   ctx.font = `600 9px ${FONT_UI}`;
   ctx.fillStyle = 'rgba(255,236,200,0.55)';
   ctx.fillText(T.score.toUpperCase(), left, cy - 10);
+  if (g.cheatMode) {
+    // nothing counts for real: say so where the score is
+    const sw = ctx.measureText(T.score.toUpperCase()).width;
+    ctx.font = `800 9px ${FONT_UI}`;
+    ctx.fillStyle = 'rgba(255,130,110,0.95)';
+    ctx.fillText(T.cheat.hud, left + sw + 6, cy - 10);
+  }
   ctx.font = `700 18px ${FONT_TITLE}`;
   ctx.fillStyle = '#fff6dc';
   const scoreText = fmt(g.score);

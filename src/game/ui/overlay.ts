@@ -16,6 +16,9 @@ import {
   type WeaponDef,
 } from '../core/balance';
 import { T, fmt } from '../core/i18n';
+import { CHEAT_MAX_WAVE, CHEAT_RICH, CHEAT_TAPS } from '../core/cheats';
+import { roman, stageFor } from '../core/stages';
+import { waveSpec } from '../world/enemies';
 import type { Layout } from '../core/layout';
 import { iconCanvas } from '../render/sprites';
 import type { QuizRound } from '../core/quiz';
@@ -29,7 +32,7 @@ import {
 } from '../core/pwaInstall';
 import type { Game, TallyData } from '../game';
 
-type Screen = 'title' | 'hud' | 'pause' | 'tally' | 'gameover' | 'armory' | 'confirm-reset' | 'quiz';
+type Screen = 'title' | 'hud' | 'pause' | 'tally' | 'gameover' | 'armory' | 'confirm-reset' | 'quiz' | 'cheats';
 type ArmoryReturn = 'title' | 'tally' | 'gameover';
 
 const SVG = {
@@ -67,6 +70,7 @@ export class Overlay {
   private installState: 'idle' | 'checking' | 'ready' | 'manual' | 'prompting' | 'done' = 'idle';
   private installCleanup: (() => void) | null = null;
   private lastGameOver: { score: number; wave: number; talents: number; best: number; isNew: boolean } | null = null;
+  private recheckT: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     root: HTMLElement,
@@ -83,6 +87,7 @@ export class Overlay {
     root.appendChild(this.screenEl);
     root.appendChild(this.pauseBtn);
     root.addEventListener('click', this.onClick);
+    root.addEventListener('pointerdown', this.onPointerDown);
   }
 
   layout(L: Layout): void {
@@ -200,6 +205,7 @@ export class Overlay {
           <h1><span class="l1">${esc(T.title1)}</span><span class="l2">${esc(T.title2)}</span></h1>
           <p class="tagline">“${esc(T.tagline.t)}”<em>${esc(T.tagline.r)}</em></p>
           ${this.g.arcade ? `<div class="mode-badge">${esc(T.arcadeBadge)}</div>` : ''}
+          ${this.g.cheatMode ? `<button class="mode-badge cheat-badge" data-act="cheats">${esc(T.cheat.badge)}</button>` : ''}
         </div>
         <div class="title-spacer"></div>
         <div class="menu">
@@ -213,7 +219,13 @@ export class Overlay {
           <div><label>${T.waveShort}</label><b>${d.bestWave}</b></div>
           <div><label>${T.talents}</label><b>${this.coin(16)}${fmt(d.talents)}</b></div>
         </div>
-        ${config.showResetButton === false ? '' : `<button class="link-btn" data-act="reset-ask">${T.resetProgress}</button>`}
+        ${
+          this.g.cheatMode
+            ? `<button class="link-btn cheat-link" data-act="cheats">${esc(T.cheat.open)}</button>`
+            : config.showResetButton === false
+              ? ''
+              : `<button class="link-btn" data-act="reset-ask">${T.resetProgress}</button>`
+        }
         <p class="imprint">${T.imprint.split(' · ').map((l) => `<span>${esc(l)}</span>`).join('')}</p>
         <div class="build-stamp">v${esc(VERSION)}${BUILD ? ` · ${esc(BUILD)} UTC` : ''}${
           privacyUrl(T.locale) ? ` · <button class="stamp-link" data-act="privacy">${esc(T.privacy)}</button>` : ''
@@ -438,6 +450,37 @@ export class Overlay {
     });
   }
 
+  /** Cheat mode's options (opened by the secret on the title screen). */
+  showCheats(animate: boolean): void {
+    const c = this.g.cheats;
+    const row = (key: 'rich' | 'invincible' | 'skip', label: string): string =>
+      `<button class="cheat-row ${c[key] ? 'on' : ''}" data-act="cheat" data-key="${key}" aria-pressed="${c[key]}"><span>${esc(label)}</span><i class="switch"></i></button>`;
+    const w = c.startWave;
+    const spec = waveSpec(w);
+    const stage = stageFor(w);
+    const where = spec.boss
+      ? T.cheat.boss(T.bosses[spec.boss].name)
+      : `${T.chapter(roman(stage.chapter))} · ${T.stages[stage.theme.id].name}`;
+    const step = (d: number, label: string): string =>
+      `<button class="step" data-act="cheat-wave" data-d="${d}" ${w + d < 1 || w + d > CHEAT_MAX_WAVE ? 'disabled' : ''}>${label}</button>`;
+    const html = `<div class="card cheat-card">
+        <h2>${esc(T.cheat.title)}</h2>
+        <p class="body">${esc(T.cheat.note)}</p>
+        ${row('rich', T.cheat.rich(fmt(CHEAT_RICH)))}
+        ${row('invincible', T.cheat.invincible)}
+        ${row('skip', T.cheat.skip)}
+        <div class="cheat-wave">
+          <span>${esc(T.cheat.startWave)}</span>
+          <div class="stepper">${step(-5, '−5')}${step(-1, '−')}<b>${w}</b>${step(1, '+')}${step(5, '+5')}</div>
+          <small>${esc(where)}</small>
+        </div>
+        <button class="btn primary big" data-act="cheat-done"><span>${T.back}</span></button>
+        <button class="link-btn" data-act="cheat-leave">${esc(T.cheat.leave)}</button>
+      </div>`;
+    if (animate) this.set('cheats', html, 'center dim');
+    else this.screenEl.innerHTML = html;
+  }
+
   showHud(_visible: boolean): void {
     this.set('hud', '');
   }
@@ -450,6 +493,7 @@ export class Overlay {
         ${this.updateButton()}
         ${this.toggles()}
         <button class="btn primary big" data-act="resume">${SVG.play}<span>${T.resume}</span></button>
+        ${this.g.cheatMode && this.g.cheats.skip ? `<button class="btn cheat-btn" data-act="cheat-clear">${esc(T.cheat.clearWave)}</button>` : ''}
         <button class="btn" data-act="restart">${T.restart}</button>
         <button class="btn" data-act="title">${T.toTitle}</button>
         ${this.exitBtn()}
@@ -669,6 +713,29 @@ export class Overlay {
   // actions
   // -------------------------------------------------------------------------
 
+  /** Taps on the title screen's background: along with the melody, they open cheat mode. */
+  private onPointerDown = (ev: PointerEvent): void => {
+    if (this.screen !== 'title' || this.g.cheatMode) return;
+    if ((ev.target as HTMLElement).closest('button, a, input, [data-act]')) return;
+    const n = this.g.titleTap(ev.timeStamp);
+    // a soft ring once the taps are clearly on the beat
+    if (n >= 3 && n < CHEAT_TAPS) this.ripple(ev.clientX, ev.clientY);
+    clearTimeout(this.recheckT);
+    this.recheckT = setTimeout(() => {
+      if (this.screen === 'title') this.g.titleRecheck();
+    }, 350);
+  };
+
+  private ripple(x: number, y: number): void {
+    const r = this.root.getBoundingClientRect();
+    const el = document.createElement('span');
+    el.className = 'tap-ripple';
+    el.style.left = `${x - r.left}px`;
+    el.style.top = `${y - r.top}px`;
+    this.root.appendChild(el);
+    setTimeout(() => el.remove(), 700);
+  }
+
   private onClick = (ev: Event): void => {
     const el = (ev.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
     if (!el) return;
@@ -773,6 +840,30 @@ export class Overlay {
         this.renderArmory(false, w);
         break;
       }
+      case 'cheats':
+        g.audio.play('uiOpen');
+        this.showCheats(true);
+        break;
+      case 'cheat': {
+        const key = el.dataset.key as 'rich' | 'invincible' | 'skip';
+        g.setCheat(key, !g.cheats[key]);
+        this.showCheats(false);
+        break;
+      }
+      case 'cheat-wave':
+        g.cheats.startWave = Math.max(1, Math.min(CHEAT_MAX_WAVE, g.cheats.startWave + Number(el.dataset.d)));
+        this.showCheats(false);
+        break;
+      case 'cheat-done':
+        this.showTitle();
+        break;
+      case 'cheat-leave':
+        g.leaveCheats();
+        break;
+      case 'cheat-clear':
+        g.resume();
+        g.cheatClearWave();
+        break;
       case 'toggle': {
         const key = el.dataset.key as keyof GameSettings;
         const on = !g.save.data.settings[key];

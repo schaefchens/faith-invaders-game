@@ -172,12 +172,15 @@ The cleanup never removes `.env`, `.deploy/`, the shipped builds (`dist/faith-in
 Weapons can be bought in the Armory, then upgraded there in 4 levels: a fresh weapon charges at reduced power, the top level at full strength. Weapon capsules that fall during play let you try them for one life.
 
 **Specials** (late game, Armory): one charge bought for the next wave, lost when the wave ends. Tap both sticks at once to fire it.
+- Widow's Oil: your Light is full again (the cheap one).
 - Strong Tower: 3 s of no damage at all.
-- Fire from Heaven: clears every enemy shot and hits every enemy on screen hard (not bosses).
+- Fire from Heaven: clears every enemy shot, then fire rains on every enemy on screen (not bosses), burning most of them up and leaving the rest at 0–10 % health.
 - Samson's Strength: double damage for 6 s.
 - Two by Two: a mirrored second Dove fires with you for 5 s.
 
 **Pickups** fall from the top every 14–22 s ("manna from heaven"). Golden "blessed" enemies, the Golden Calf and bosses drop them too. Catch them before they leave the screen, and don't shoot them: your own shots destroy falling powerups and Talent coins.
+
+**Cheat mode** (for testing): tap the title screen along with the title melody, 7 notes in a row. While it is on, nothing is saved; it offers 99,999 Talents, invincibility, a "Clear wave" button and a start wave of your choice. See `docs/DESIGN.md`.
 
 Some enemies carry a **dark ward**, a violet ring that absorbs hits and regenerates 2.2 s after the last hit. Focus your fire on one enemy, or use a charged shot to break it.
 

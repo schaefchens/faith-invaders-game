@@ -105,6 +105,7 @@ export interface SpecialDef {
  * and is lost when that wave ends, used or not. Fired by tapping both sticks at once.
  */
 export const SPECIALS: readonly SpecialDef[] = [
+  { id: 'jar', cost: 50, dur: 0 },
   { id: 'tower', cost: 120, dur: 3 },
   { id: 'skyfire', cost: 220, dur: 0 },
   { id: 'samson', cost: 150, dur: 6 },
@@ -113,8 +114,14 @@ export const SPECIALS: readonly SpecialDef[] = [
 
 export const specialDef = (id: SpecialId): SpecialDef => SPECIALS.find((s) => s.id === id) ?? SPECIALS[0];
 
-/** Fire from Heaven: damage to every enemy on screen, × the wave's enemy HP multiplier (wards break outright). */
-export const SKYFIRE_DAMAGE = 4;
+/**
+ * Fire from Heaven strikes every enemy on screen (wards break outright). Each strike burns the
+ * enemy up with SKYFIRE_KILL_CHANCE, otherwise leaves it at a random 0 – SKYFIRE_LEFT_MAX of its
+ * full health. The columns land one by one, spread over SKYFIRE_SPREAD seconds.
+ */
+export const SKYFIRE_KILL_CHANCE = 2 / 3;
+export const SKYFIRE_LEFT_MAX = 0.1;
+export const SKYFIRE_SPREAD = 0.75;
 
 export interface ShipStats {
   maxEnergy: number;

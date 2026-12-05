@@ -90,6 +90,8 @@ function readLocal(): unknown {
 export class SaveStore {
   data: SaveData;
   private dirty = false;
+  /** Cheat mode: the real save, frozen. `data` may change freely meanwhile; only settings persist. */
+  private frozen: SaveData | null = null;
 
   constructor() {
     // Host-provided save wins (React Native storage); otherwise localStorage.
@@ -99,11 +101,39 @@ export class SaveStore {
   }
 
   replace(raw: unknown): void {
+    this.frozen = null;
     this.data = sanitizeSave(raw);
+  }
+
+  /** True while cheat mode keeps the real save frozen. */
+  get locked(): boolean {
+    return this.frozen !== null;
+  }
+
+  /** The real save while locked (else the live data). */
+  get real(): SaveData {
+    return this.frozen ?? this.data;
+  }
+
+  /** Cheat mode: from now on nothing but the settings is saved. */
+  lock(): void {
+    if (this.frozen) return;
+    this.commit();
+    this.frozen = JSON.parse(JSON.stringify(this.data)) as SaveData;
+  }
+
+  /** Leaves cheat mode: back to the real save, with the current settings. */
+  unlock(): void {
+    const real = this.frozen;
+    if (!real) return;
+    this.frozen = null;
+    this.data = { ...real, settings: { ...this.data.settings } };
+    this.commit();
   }
 
   /** Back to starting conditions; audio/vibration preferences survive. */
   reset(): void {
+    this.frozen = null; // a real reset also ends cheat mode
     const settings = { ...this.data.settings };
     this.data = defaultSave();
     this.data.settings = settings;
@@ -136,7 +166,8 @@ export class SaveStore {
   /** Persist now (localStorage + host). */
   commit(): void {
     this.dirty = false;
-    const json = JSON.stringify(this.data);
+    // locked (cheat mode): the real save stays as it was, only settings changes get through
+    const json = JSON.stringify(this.frozen ? { ...this.frozen, settings: this.data.settings } : this.data);
     try {
       window.localStorage.setItem(LS_KEY, json);
     } catch {

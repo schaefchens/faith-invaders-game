@@ -112,6 +112,21 @@ export interface Strings {
   brimstoneHint: string;
   sheltered: string;
   arcadeBadge: string;
+  /** Cheat mode (a secret on the title screen, for testing). */
+  cheat: {
+    badge: string;
+    hud: string;
+    title: string;
+    note: string;
+    open: string;
+    rich: (talents: string) => string;
+    invincible: string;
+    skip: string;
+    startWave: string;
+    boss: (name: string) => string;
+    clearWave: string;
+    leave: string;
+  };
   updateReady: string;
   imprint: string;
   privacy: string;
@@ -206,8 +221,9 @@ const en: Strings = {
   weaponUnlockHint: 'Buy it to unlock 4 upgrades',
   tabSpecials: 'Specials',
   specials: {
+    jar: { name: "Widow's Oil", desc: 'The jar never runs dry: your Light is full again', ref: '1 Kings 17:16' },
     tower: { name: 'Strong Tower', desc: 'Nothing can hurt you, and your shields stay whole', ref: 'Prov 18:10' },
-    skyfire: { name: 'Fire from Heaven', desc: 'Burns up all enemy fire and strikes every enemy hard (not bosses)', ref: '1 Kings 18:38' },
+    skyfire: { name: 'Fire from Heaven', desc: 'Burns up all enemy fire and rains fire on every enemy (not bosses)', ref: '1 Kings 18:38' },
     samson: { name: "Samson's Strength", desc: 'Your weapon does double damage', ref: 'Judg 16:28' },
     mirror: { name: 'Two by Two', desc: 'A mirrored Dove flies on the other side and does all you do', ref: 'Gen 7:9' },
   },
@@ -333,6 +349,20 @@ const en: Strings = {
   brimstoneHint: 'BRIMSTONE breaks all shields: hide behind a rock!',
   sheltered: 'SHELTERED',
   arcadeBadge: 'Arcade mode',
+  cheat: {
+    badge: 'Cheat mode · nothing is saved',
+    hud: 'CHEAT',
+    title: 'Cheat mode',
+    note: 'Nothing is saved while cheat mode is on: no Talents, upgrades or records. Leave it and your real progress is back.',
+    open: 'Cheats',
+    rich: (n) => `${n} Talents`,
+    invincible: 'Invincible',
+    skip: '“Clear wave” in the pause menu',
+    startWave: 'Start at wave',
+    boss: (name) => `Boss: ${name}`,
+    clearWave: 'Clear wave',
+    leave: 'Leave cheat mode',
+  },
   updateReady: '✨ New version available: tap to update',
   imprint: 'Made by the grace of God and AI · by a servant of the Lord',
   privacy: 'Privacy',
@@ -435,8 +465,9 @@ const de: Strings = {
   weaponUnlockHint: 'Kaufen schaltet 4 Verbesserungen frei',
   tabSpecials: 'Specials',
   specials: {
+    jar: { name: 'Öl der Witwe', desc: 'Der Krug wird nicht leer: dein Licht ist wieder voll', ref: '1 Kön 17,16' },
     tower: { name: 'Fester Turm', desc: 'Nichts kann dir schaden, und deine Schilde bleiben ganz', ref: 'Spr 18,10' },
-    skyfire: { name: 'Feuer vom Himmel', desc: 'Verzehrt alle feindlichen Geschosse und trifft jeden Feind schwer (keine Bosse)', ref: '1 Kön 18,38' },
+    skyfire: { name: 'Feuer vom Himmel', desc: 'Verzehrt alle feindlichen Geschosse und lässt Feuer auf jeden Feind regnen (keine Bosse)', ref: '1 Kön 18,38' },
     samson: { name: 'Simsons Kraft', desc: 'Deine Waffe macht doppelten Schaden', ref: 'Ri 16,28' },
     mirror: { name: 'Zwei und zwei', desc: 'Eine gespiegelte Taube fliegt auf der anderen Seite und tut alles, was du tust', ref: '1 Mose 7,9' },
   },
@@ -562,6 +593,20 @@ const de: Strings = {
   brimstoneHint: 'SCHWEFEL bricht alle Schilde: hinter einen Felsen!',
   sheltered: 'GESCHÜTZT',
   arcadeBadge: 'Arcade-Modus',
+  cheat: {
+    badge: 'Cheat-Modus · nichts wird gespeichert',
+    hud: 'CHEAT',
+    title: 'Cheat-Modus',
+    note: 'Im Cheat-Modus wird nichts gespeichert: keine Talente, Upgrades oder Rekorde. Verlässt du ihn, ist dein echter Fortschritt wieder da.',
+    open: 'Cheats',
+    rich: (n) => `${n} Talente`,
+    invincible: 'Unverwundbar',
+    skip: '„Welle beenden“ im Pausemenü',
+    startWave: 'Start bei Welle',
+    boss: (name) => `Boss: ${name}`,
+    clearWave: 'Welle beenden',
+    leave: 'Cheat-Modus verlassen',
+  },
   updateReady: '✨ Neue Version verfügbar: zum Aktualisieren tippen',
   imprint: 'Gemacht durch Gottes Gnade und KI · von einem Diener des Herrn',
   privacy: 'Datenschutz',

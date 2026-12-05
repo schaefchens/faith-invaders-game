@@ -132,12 +132,26 @@ Late-game content, bought in the Armory's third tab. A special is **one charge f
 
 | Special | Cost | Effect |
 |---|---|---|
+| **Widow's Oil** (1 Kings 17:16) | 50 | Instant: your Light is full again. |
 | **Strong Tower** (Prov 18:10) | 120 | 3 s: a golden dome. No damage at all: shields and lives are untouched, darts near the Dove burn up, and an overcharge fizzles harmlessly. |
-| **Fire from Heaven** (1 Kings 18:38) | 220 | Instant: every enemy shot and shockwave on screen is gone, and every enemy on screen takes `SKYFIRE_DAMAGE × hpMul` (4 × the wave's HP multiplier); wards break outright. That kills every regular enemy except idols, which are left at about 20 %. Bosses are not hit. |
+| **Fire from Heaven** (1 Kings 18:38) | 220 | Every enemy shot and shockwave on screen is gone at once. Then a column of fire falls on every enemy on screen, one by one over 0.75 s (no enemy shot gets through meanwhile). Each strike breaks the enemy's ward and either burns it up (2 in 3) or leaves it at a random 0–10 % of its health. A Brimstone it burns up doesn't burst. Bosses are not hit. |
 | **Samson's Strength** (Judg 16:28) | 150 | 6 s: the weapon deals double damage (tap shots, charged shots and the Ray). Mighty shots glow orange. |
 | **Two by Two** (Gen 7:9) | 180 | 5 s: a second Dove mirrors yours on the other side of the field (`x → 360 − x`) and fires everything you fire, at full damage, including the Ray. It can't be hit and doesn't collect pickups; its shots don't count for accuracy or the combo. |
 
-Prices, durations and the damage are in `SPECIALS` and `SKYFIRE_DAMAGE` in `src/game/core/balance.ts`. A late wave earns about 30–45 Talents, so a special costs several waves of income.
+Prices and durations are in `SPECIALS`, the fire's odds and timing in `SKYFIRE_KILL_CHANCE`, `SKYFIRE_LEFT_MAX` and `SKYFIRE_SPREAD` (`src/game/core/balance.ts`). A late wave earns about 30–45 Talents, so a special costs several waves of income.
+
+## Cheat mode (testing)
+
+A secret on the title screen: with the music on, tap the screen's background (anywhere but a button, the logo included) along with the melody of the title music, **7 taps in a row, one on each note**. Which notes doesn't matter, but they must follow each other: a skipped note, an off-beat tap or a second tap on the same note starts the count over. Taps are matched by rhythm, not by the exact moment (`core/cheats.ts`): every tap must sit the same distance from its note, within 0.24 s of each other, and that shared delay may be anything from 0.3 s early to 0.6 s late. So audio latency (Bluetooth headphones) and a touchpad's tap-to-click delay don't matter. Tap times are put on the audio clock by `AudioEngine.heardTime`. From the third tap in a row, each hit shows a soft ring.
+
+While cheat mode is on, **the save is locked** (`SaveStore.lock`): Talents, upgrades, weapons, records and stats may change in memory, but nothing of it is stored; only settings changes are saved. "Leave cheat mode" (or restarting the app) brings back the real progress. The title screen shows a red badge, the HUD a CHEAT tag next to the score, and a run in cheat mode sets no record.
+
+The cheat menu (the badge or the "Cheats" link on the title screen) has separate options, so a test can use just the one it needs:
+
+- **99,999 Talents** (turning it off restores the real balance)
+- **Invincible**: no damage, an overcharge fizzles out
+- **"Clear wave" in the pause menu**: the wave, or its boss, is won on the spot
+- **Start at wave** 1–60, with the chapter or boss of that wave shown
 
 ## Falling pickups (in-run)
 

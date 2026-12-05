@@ -13,6 +13,7 @@
  */
 import { Synth, clamp, disconnectAll, hz, midi, mtof } from './synth';
 import type { Dest, Shared } from './synth';
+import type { MelodyOnset } from '../core/cheats';
 
 export type MusicTrack = 'title' | 'game' | 'boss' | 'shop' | 'wilderness' | 'sea' | 'sinai' | 'zion' | 'none';
 
@@ -43,6 +44,8 @@ interface TrackDef {
   start?: number;
   layers: string[];
   levels?: (intensity: number) => Record<string, number>;
+  /** True on steps where a melody note starts (for tapping along). */
+  melody?: (step: number) => boolean;
   onStep(c: StepCtx): void;
 }
 
@@ -207,6 +210,7 @@ const TITLE: TrackDef = {
   steps: AG_STEPS,
   start: 90, // last bar: a soft G chord, then the pickup
   layers: ['main'],
+  melody: (step) => AG.has(step),
   onStep(c) {
     const s = c.L.main;
     if (!s) return;
@@ -688,6 +692,8 @@ class TrackPlayer {
   private loop = 0;
   private nextTime: number;
   private endAt = Infinity;
+  /** Told the audio-clock time of every melody note scheduled while the track is current. */
+  onMelody: ((t: number) => void) | null = null;
 
   constructor(
     private readonly ctx: BaseAudioContext,
@@ -781,6 +787,7 @@ class TrackPlayer {
     }
     try {
       this.def.onStep({ t: this.nextTime, sd, beat: sd * this.def.spb, step: this.step, loop: this.loop, L });
+      if (this.onMelody && this.def.melody?.(this.step)) this.onMelody(this.nextTime);
     } catch {
       /* never let a bad note kill the scheduler */
     }
@@ -799,6 +806,9 @@ export class MusicPlayer {
   private currentName: MusicTrack = 'none';
   private timer: ReturnType<typeof setInterval> | null = null;
   private intensity = 0;
+  /** Melody notes of the current track, the last few (and the ones scheduled ahead). */
+  private onsets: MelodyOnset[] = [];
+  private onsetN = 0;
   /** When false, steps keep advancing silently (so re-enabling continues mid-song). */
   enabled = true;
 
@@ -812,13 +822,19 @@ export class MusicPlayer {
     if (name === this.currentName) return;
     this.currentName = name;
     if (this.current) {
+      this.current.onMelody = null;
       this.current.fadeOut();
       this.current = null;
     }
+    this.onsets = [];
     if (name !== 'none') {
       const def = TRACKS[name];
       const p = new TrackPlayer(this.ctx, this.shared, this.dest, def);
       if (def.levels) p.setLevels(def.levels(this.intensity), true);
+      p.onMelody = (t) => {
+        this.onsets.push({ n: this.onsetN++, t });
+        if (this.onsets.length > 16) this.onsets.shift();
+      };
       this.players.push(p);
       this.current = p;
     }
@@ -826,6 +842,11 @@ export class MusicPlayer {
       this.timer = setInterval(() => this.tick(), TICK_MS);
     }
     this.tick();
+  }
+
+  /** Melody notes heard lately or coming up (only while the music plays). */
+  melodyOnsets(): readonly MelodyOnset[] {
+    return this.onsets;
   }
 
   setIntensity(level: number): void {

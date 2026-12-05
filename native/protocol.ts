@@ -31,6 +31,7 @@ export type WeaponId =
 
 /** Specials: bought in the Armory for the next wave only, one per wave, fired by tapping both sticks at once. */
 export type SpecialId =
+  | 'jar' // Widow's Oil — Light refilled to full
   | 'tower' // Strong Tower — 3 s untouchable, shields kept
   | 'skyfire' // Fire from Heaven — quenches all enemy fire, strikes every enemy (not bosses)
   | 'samson' // Samson's Strength — 6 s double damage

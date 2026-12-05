@@ -3,7 +3,9 @@ import { AudioEngine } from './audio';
 import { config, haptic, send, setHapticsEnabled } from './core/bridge';
 import {
   LASER_CAPSULE_TIME,
-  SKYFIRE_DAMAGE,
+  SKYFIRE_KILL_CHANCE,
+  SKYFIRE_LEFT_MAX,
+  SKYFIRE_SPREAD,
   UPGRADES,
   WAVE_LONG,
   WEAPON_MAX_LEVEL,
@@ -16,6 +18,7 @@ import { T } from './core/i18n';
 import type { Input } from './core/input';
 import type { Layout } from './core/layout';
 import { chance, clamp, pick, rand, randInt } from './core/math';
+import { CHEAT_MAX_WAVE, CHEAT_RICH, CHEAT_TAPS, NO_CHEATS, TapAlong, type CheatOptions } from './core/cheats';
 import type { SaveStore } from './core/save';
 import { STAGES, roman, stageFor } from './core/stages';
 import { pickQuestion, type QuizRound } from './core/quiz';
@@ -95,8 +98,20 @@ export interface TallyData {
   blessings: string[];
 }
 
-/** Seconds a Fire from Heaven column burns. */
-const FIRE_FX_TIME = 0.55;
+/** Fire from Heaven: seconds a column takes to fall, then to burn out after its strike. */
+const FIRE_FALL = 0.14;
+const FIRE_BURN = 0.42;
+
+/** One Fire from Heaven column: falls after `delay` on its enemy and leaves it at `left` HP. */
+interface FireStrike {
+  e: Enemy;
+  x: number;
+  y: number;
+  t: number;
+  delay: number;
+  left: number;
+  hit: boolean;
+}
 
 const COIN_CHANCE: Record<Enemy['type'], number> = { shade: 0.05, locust: 0.07, serpent: 0.12, idol: 0.45, brimstone: 0.1 };
 
@@ -158,8 +173,13 @@ export class Game {
   /** The special bought for this wave (one per wave; lost when the wave ends), and whether it was used. */
   special: SpecialId | null = null;
   specialUsed = false;
-  /** Fire from Heaven: columns of fire falling on each enemy. */
-  private fireFx: { x: number; y: number; t: number }[] = [];
+  /** Fire from Heaven: columns of fire falling on each enemy, one by one. */
+  private fireFx: FireStrike[] = [];
+  /** A Fire from Heaven strike is landing: a Brimstone it redeems doesn't burst. */
+  private skyStriking = false;
+  /** Cheat mode options (they only count while the save is locked, see cheatMode). */
+  cheats: CheatOptions = { ...NO_CHEATS };
+  private tapAlong = new TapAlong(CHEAT_TAPS);
 
   enemyFireT = 2;
   diveT = 4;
@@ -212,7 +232,18 @@ export class Game {
   }
 
   get playerVulnerable(): boolean {
-    return this.player.invuln <= 0 && !this.player.tower && (this.phase === 'combat' || this.phase === 'intro');
+    return (
+      this.player.invuln <= 0 && !this.player.tower && !this.cheatInvincible && (this.phase === 'combat' || this.phase === 'intro')
+    );
+  }
+
+  /** Cheat mode: on while the save is locked, so nothing is gained for real. */
+  get cheatMode(): boolean {
+    return this.save.locked;
+  }
+
+  get cheatInvincible(): boolean {
+    return this.cheatMode && this.cheats.invincible;
   }
 
   get controlsActive(): boolean {
@@ -277,7 +308,8 @@ export class Game {
     this.firedCount = 0;
     this.refreshStats();
     this.player.resetForRun(this.stats, this.save.data.weapons.equipped, this.worldH);
-    this.tutorial = { active: !this.save.data.tutorialDone, moved: 0 };
+    const startAt = this.cheatMode ? clamp(Math.round(this.cheats.startWave), 1, CHEAT_MAX_WAVE) : 1;
+    this.tutorial = { active: !this.save.data.tutorialDone && startAt === 1, moved: 0 };
     this.wardHintShown = false;
     this.brimHintShown = false;
     this.curseNext = false;
@@ -287,6 +319,7 @@ export class Game {
     this.save.markDirty();
     this.input.reset();
     send({ type: 'gameStart' });
+    this.wave = startAt - 1;
     this.nextWave();
   }
 
@@ -592,7 +625,7 @@ export class Game {
   overchargeExplode(): void {
     if (this.phase === 'dying' || this.phase === 'over') return;
     const p = this.player;
-    if (p.tower) {
+    if (p.tower || this.cheatInvincible) {
       // the Strong Tower holds: the charge fizzles out harmlessly
       this.audio.chargeStop();
       p.cancelCharge();
@@ -651,7 +684,7 @@ export class Game {
     this.input.enabled = false;
     this.input.reset();
     const d = this.save.data;
-    const isNew = this.score > d.highScore;
+    const isNew = !this.cheatMode && this.score > d.highScore; // no records in cheat mode
     if (isNew) d.highScore = this.score;
     if (this.wave > d.bestWave) d.bestWave = this.wave;
     d.stats.redeemed += this.runRedeemed;
@@ -775,8 +808,7 @@ export class Game {
     this.input.enabled = controls;
     this.player.update(this, dt, controls);
     if (this.input.consumeSpecials() > 0 && controls) this.useSpecial();
-    for (const f of this.fireFx) f.t += dt;
-    if (this.fireFx.length) this.fireFx = this.fireFx.filter((f) => f.t < FIRE_FX_TIME);
+    this.updateSkyfire(dt);
     if (this.tutorial.active && Math.abs(this.player.vx) > 30) this.tutorial.moved += dt;
 
     updateEnemies(this, dt);
@@ -886,6 +918,12 @@ export class Game {
     haptic('heavy');
     this.floats.add(p.x, p.y - 48, T.specials[id].name, '#ffe08a', 13, 1.4);
     switch (id) {
+      case 'jar':
+        p.energy = p.stats.maxEnergy;
+        this.audio.play('specialJar');
+        this.rings.add(p.x, p.y - 2, 8, 40, 0.45, 'rgba(255,214,110,1)', 3);
+        this.parts.burst(p.x, p.y - 6, 22, 'gold', { speed: 150, size: 6, life: 0.55 });
+        break;
       case 'skyfire':
         this.skyfire();
         break;
@@ -914,30 +952,67 @@ export class Game {
   }
 
   /**
-   * Fire from Heaven: every enemy on screen is struck (wards break outright), then all enemy fire
-   * and blast waves burn up. Bosses are untouched; their fire is not.
+   * Fire from Heaven: all enemy fire and blast waves burn up at once, and a column of fire falls
+   * on every enemy on screen, one by one. Each strike burns its enemy up or leaves it at a random
+   * 0–10 % of its health; wards break outright. Bosses are untouched; their fire is not.
    */
   private skyfire(): void {
     this.audio.play('specialFire');
-    this.shakeIt(12);
-    const dmg = SKYFIRE_DAMAGE * this.spec.hpMul;
-    let wards = false;
+    this.shakeIt(8);
     for (const e of this.enemies) {
       if (!e.alive || e.y < -12) continue;
-      this.fireFx.push({ x: e.x, y: e.y + e.hh * 0.5, t: 0 });
-      this.parts.burst(e.x, e.y, 10, 'orange', { speed: 120, size: 6, life: 0.5 });
-      if (e.ward > 0) {
-        e.ward = 0;
-        e.wardT = 0;
-        wards = true;
-        this.parts.burst(e.x, e.y, 10, 'purple', { speed: 140, size: 5, life: 0.4 });
-      }
-      this.hitEnemy(e, dmg, e.x, e.y);
+      const left = chance(SKYFIRE_KILL_CHANCE) ? 0 : rand(0, SKYFIRE_LEFT_MAX) * e.maxHp;
+      this.fireFx.push({ e, x: e.x, y: e.y + e.hh * 0.5, t: 0, delay: rand(0, SKYFIRE_SPREAD), left, hit: false });
     }
-    if (wards) this.audio.play('shieldBreak', { pitch: 0.75, volume: 0.6 });
-    // after the strike: a Brimstone it redeemed must not burst afterwards
-    for (const d of this.darts) this.quenchDart(d, true);
-    this.shockwaves = [];
+    this.quenchSky();
+  }
+
+  private updateSkyfire(dt: number): void {
+    if (!this.fireFx.length) return;
+    let raining = false;
+    for (const f of this.fireFx) {
+      f.t += dt;
+      if (f.hit) continue;
+      if (f.e.alive) {
+        // the column follows its enemy until it lands
+        f.x = f.e.x;
+        f.y = f.e.y + f.e.hh * 0.5;
+      }
+      if (f.t >= f.delay + FIRE_FALL) {
+        f.hit = true;
+        this.skyStrike(f);
+      } else raining = true;
+    }
+    // while the fire falls, no enemy shot gets through
+    if (raining) this.quenchSky();
+    this.fireFx = this.fireFx.filter((f) => f.t < f.delay + FIRE_FALL + FIRE_BURN);
+  }
+
+  private quenchSky(): void {
+    for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
+    if (this.shockwaves.length) this.shockwaves = [];
+  }
+
+  private skyStrike(f: FireStrike): void {
+    const e = f.e;
+    this.shakeIt(3);
+    this.parts.burst(f.x, f.y, 10, 'orange', { speed: 120, size: 6, life: 0.5 });
+    if (!e.alive) return; // already redeemed: the fire hits empty sky
+    const pan = (e.x / WORLD_W) * 1.2 - 0.6;
+    if (e.ward > 0) {
+      e.ward = 0;
+      e.wardT = 0;
+      this.parts.burst(e.x, e.y, 10, 'purple', { speed: 140, size: 5, life: 0.4 });
+      this.audio.play('shieldBreak', { pitch: 0.75, volume: 0.45, pan });
+    }
+    const dmg = e.hp - f.left;
+    if (dmg <= 0) return; // already weaker than the fire leaves it
+    this.skyStriking = true;
+    try {
+      this.hitEnemy(e, dmg, e.x, e.y);
+    } finally {
+      this.skyStriking = false;
+    }
   }
 
   /**
@@ -961,9 +1036,11 @@ export class Game {
     if (!this.fireFx.length) return;
     ctx.globalCompositeOperation = 'lighter';
     for (const f of this.fireFx) {
-      const k = f.t / FIRE_FX_TIME;
+      const local = f.t - f.delay;
+      if (local <= 0) continue;
       // the column falls fast, then burns out
-      const reach = Math.min(1, k * 4);
+      const reach = Math.min(1, local / FIRE_FALL);
+      const k = Math.max(0, local - FIRE_FALL) / FIRE_BURN;
       const y1 = -20 + (f.y + 20) * reach;
       const a = (1 - k) * (1 - k);
       const w = 9 * (1 - k * 0.5);
@@ -979,6 +1056,71 @@ export class Game {
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // -------------------------------------------------------------------------
+  // cheat mode (for testing; the save is locked meanwhile)
+  // -------------------------------------------------------------------------
+
+  /**
+   * A tap on the title screen's background. CHEAT_TAPS in a row, each on the next note of the
+   * title melody, open cheat mode. Returns the taps in a row so far (0: off the beat).
+   */
+  titleTap(timeStamp: number): number {
+    if (this.cheatMode) return 0;
+    const heard = this.audio.heardTime(timeStamp);
+    if (heard === null) return 0;
+    const n = this.tapAlong.tap(heard, this.audio.melodyOnsets());
+    if (n >= CHEAT_TAPS) this.enterCheats();
+    return n;
+  }
+
+  /** A moment after a title tap: a tap ahead of its note counts once the note is scheduled. */
+  titleRecheck(): void {
+    if (this.cheatMode || this.scene !== 'title') return;
+    if (this.tapAlong.check(this.audio.melodyOnsets()) >= CHEAT_TAPS) this.enterCheats();
+  }
+
+  private enterCheats(): void {
+    if (this.cheatMode) return;
+    this.save.lock();
+    this.cheats = { ...NO_CHEATS };
+    this.audio.play('waveClear');
+    haptic('success');
+    this.ui.showCheats(true);
+  }
+
+  /** Back to the real save, as it was when cheat mode began (settings changes are kept). */
+  leaveCheats(): void {
+    this.cheats = { ...NO_CHEATS };
+    this.save.unlock();
+    this.refreshStats();
+    this.ui.showTitle();
+  }
+
+  setCheat(key: 'rich' | 'invincible' | 'skip', on: boolean): void {
+    if (!this.cheatMode) return;
+    this.cheats[key] = on;
+    if (key === 'rich') this.save.data.talents = on ? CHEAT_RICH : this.save.real.talents;
+  }
+
+  /** Cheat: the wave, or its boss, is won on the spot. */
+  cheatClearWave(): void {
+    if (!this.cheatMode || this.scene !== 'play') return;
+    if (this.phase !== 'intro' && this.phase !== 'combat') return;
+    const b = this.boss;
+    if (b) {
+      if (!b.alive || b.dying > 0) return;
+      b.entering = false;
+      b.hp = 0;
+      this.bossDefeated(b);
+      return;
+    }
+    this.fireFx.length = 0;
+    for (const e of this.enemies) if (e.alive) this.redeemEnemy(e, false);
+    for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
+    this.shockwaves = [];
+    this.waveCleared();
   }
 
   // -------------------------------------------------------------------------
@@ -1017,7 +1159,7 @@ export class Game {
   redeemEnemy(e: Enemy, byPlayer: boolean): void {
     if (!e.alive) return;
     e.alive = false;
-    if (e.type === 'brimstone' && byPlayer && this.phase === 'combat') {
+    if (e.type === 'brimstone' && byPlayer && this.phase === 'combat' && !this.skyStriking) {
       // the Brimstone bursts: a ring of fire sweeps the screen
       this.shockwaves.push(new Shockwave(e.x, e.y, this.worldH));
       this.parts.burst(e.x, e.y, 30, 'orange', { speed: 230, size: 8, life: 0.7 });
@@ -1098,18 +1240,23 @@ export class Game {
     if (res === 'phase') {
       this.bossPhaseBreak(b);
     } else if (res === 'dead') {
-      b.dying = 2.2;
-      this.addScore(2000 * (1 + this.spec.cycle), b.x, b.y, false);
-      this.audio.play('bossDefeat');
-      haptic('success');
-      this.shakeIt(10);
-      this.flashIt(0.6, '255,250,230'); // the one full-screen flash: the final blow
-      this.player.beam = null;
-      this.audio.beamStop();
-      for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
-      this.shockwaves = [];
-      for (const e of this.enemies) if (e.alive) this.redeemEnemy(e, true);
+      this.bossDefeated(b);
     }
+  }
+
+  /** The final blow: the boss starts dying; its minions and its fire go with it. */
+  private bossDefeated(b: Boss): void {
+    b.dying = 2.2;
+    this.addScore(2000 * (1 + this.spec.cycle), b.x, b.y, false);
+    this.audio.play('bossDefeat');
+    haptic('success');
+    this.shakeIt(10);
+    this.flashIt(0.6, '255,250,230'); // the one full-screen flash: the final blow
+    this.player.beam = null;
+    this.audio.beamStop();
+    for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
+    this.shockwaves = [];
+    for (const e of this.enemies) if (e.alive) this.redeemEnemy(e, true);
   }
 
   /**
