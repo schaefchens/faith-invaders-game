@@ -111,10 +111,10 @@ Weapons: Sower's Seeds 60, Dove Seekers 90, Ray of Glory 120 Talents.
 
 ### Bank
 
-The Armory's fourth tab (Matthew 25:27). Talents can be deposited and withdrawn at any time, in steps of 10, 100 or 1,000, or all at once; only Talents in hand can be spent.
+The Armory's fourth tab (Matthew 25:27). Two buttons, usable at any time: **Deposit all** puts every Talent in hand into the bank, **Withdraw all** takes the whole bank out (whole Talents; a fraction stays). Only Talents in hand can be spent.
 - **Interest on every wave cleared** (boss waves too): the whole balance grows by the rate, so interest earns interest. 1 % per wave, +0.8 % per Faithful Steward level, up to 5 %. 1,000 Talents at 5 % become about 1,630 after 10 waves and 2,650 after 20.
 - The bank is **never lost**, not at Game Over and not with All or Nothing (that special only stakes the Talents in hand).
-- The balance keeps fractions (to the cent); the Armory shows it rounded down, and only whole Talents can be withdrawn.
+- The balance keeps fractions (to the cent); the Armory shows it rounded down.
 - The wave tally shows the interest as "Bank interest". The numbers are `BANK_INTEREST_BASE` and `BANK_INTEREST_STEP` in `balance.ts`; the interest is paid in `Game.waveCleared`.
 
 ### Weapon upgrades

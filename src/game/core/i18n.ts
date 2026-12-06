@@ -86,7 +86,6 @@ export interface Strings {
   bankNext: (talents: string) => string;
   bankDeposit: string;
   bankWithdraw: string;
-  bankAll: string;
   /** Wave tally: the bank's interest for this wave. */
   bankInterest: string;
   pickups: Record<PickupKind, string>;
@@ -281,9 +280,8 @@ const en: Strings = {
   bankBalance: 'In the bank',
   bankRate: (p) => `Interest: ${p} per wave cleared`,
   bankNext: (n) => `Next wave cleared: +${n}`,
-  bankDeposit: 'Deposit',
-  bankWithdraw: 'Withdraw',
-  bankAll: 'All',
+  bankDeposit: 'Deposit all',
+  bankWithdraw: 'Withdraw all',
   bankInterest: 'Bank interest',
   pickups: {
     manna: 'MANNA',
@@ -557,9 +555,8 @@ const de: Strings = {
   bankBalance: 'In der Bank',
   bankRate: (p) => `Zinsen: ${p} pro geschaffter Welle`,
   bankNext: (n) => `Nächste geschaffte Welle: +${n}`,
-  bankDeposit: 'Einzahlen',
-  bankWithdraw: 'Abheben',
-  bankAll: 'Alles',
+  bankDeposit: 'Alles einzahlen',
+  bankWithdraw: 'Alles abheben',
   bankInterest: 'Bankzinsen',
   pickups: {
     manna: 'MANNA',

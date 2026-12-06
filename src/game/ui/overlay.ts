@@ -679,13 +679,9 @@ export class Overlay {
       // the bank: deposit and withdraw; interest is paid on every wave cleared (Game.waveCleared)
       const bank = d.bank ?? 0;
       const rate = computeStats(d.upgrades).interest;
-      const btn = (dir: 'in' | 'out', n: number | 'all'): string => {
-        const have = dir === 'in' ? d.talents : Math.floor(bank);
-        const off = n === 'all' ? have < 1 : have < n;
-        const label = n === 'all' ? T.bankAll : fmt(n);
-        return `<button class="buy bank-btn" data-act="bank" data-dir="${dir}" data-n="${n}" ${off ? 'disabled' : ''}>${label}</button>`;
-      };
-      const btns = (dir: 'in' | 'out'): string => ([10, 100, 1000, 'all'] as const).map((n) => btn(dir, n)).join('');
+      // two buttons, each moving everything: all Talents in hand in, or the whole bank out
+      const btn = (dir: 'in' | 'out', label: string, have: number): string =>
+        `<button class="buy bank-btn" data-act="bank" data-dir="${dir}" ${have < 1 ? 'disabled' : ''}><span>${esc(label)}</span><small>${this.coin(14)}${fmt(have)}</small></button>`;
       cards += `<div class="item bank-card ${flashId === 'bank' ? 'flash' : ''}">
           ${this.icon('bank', 44)}
           <div class="info">
@@ -695,8 +691,7 @@ export class Overlay {
             <div class="stat">${esc(T.bankNext(fmtAmount(bank * rate)))}</div>
           </div>
         </div>
-        <div class="bank-row"><span>${esc(T.bankDeposit)}</span><div class="bank-btns">${btns('in')}</div></div>
-        <div class="bank-row"><span>${esc(T.bankWithdraw)}</span><div class="bank-btns">${btns('out')}</div></div>
+        <div class="bank-actions">${btn('in', T.bankDeposit, d.talents)}${btn('out', T.bankWithdraw, Math.floor(bank))}</div>
         <p class="tab-note">${esc(T.bankNote)}</p>
         <p class="tab-note verse">“${esc(T.bankVerse.t)}”<em>${esc(T.bankVerse.r)}</em></p>`;
     } else {
@@ -895,7 +890,7 @@ export class Overlay {
         this.buySpecial(el.dataset.id as SpecialId, el);
         break;
       case 'bank':
-        this.bankMove(el.dataset.dir === 'out' ? 'out' : 'in', el.dataset.n ?? '0', el);
+        this.bankMove(el.dataset.dir === 'out' ? 'out' : 'in', el);
         break;
       case 'equip': {
         const w = el.dataset.id as WeaponId;
@@ -1043,13 +1038,12 @@ export class Overlay {
     this.renderArmory(false, id);
   }
 
-  /** The bank: move Talents in (`in`) or out (`out`), `n` of them or `all`. */
-  private bankMove(dir: 'in' | 'out', n: string, el: HTMLElement): void {
+  /** The bank: all Talents in hand go in (`in`), or the whole bank comes out (`out`, whole Talents). */
+  private bankMove(dir: 'in' | 'out', el: HTMLElement): void {
     const g = this.g;
     const d = g.save.data;
     const bank = d.bank ?? 0;
-    const have = dir === 'in' ? d.talents : Math.floor(bank);
-    const amount = n === 'all' ? have : Math.min(Number(n) || 0, have);
+    const amount = dir === 'in' ? d.talents : Math.floor(bank);
     if (amount < 1) return this.deny(el);
     d.talents += dir === 'in' ? -amount : amount;
     d.bank = Math.round((bank + (dir === 'in' ? amount : -amount)) * 100) / 100;

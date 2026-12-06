@@ -1073,32 +1073,26 @@ h1 .l2 {
   color: #ffd36a;
 }
 
-.bank-row {
+.bank-actions {
   display: flex;
-  align-items: center;
   gap: 8px;
-  padding: 8px 10px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(20, 20, 48, 0.85);
-}
-
-.bank-row > span {
-  flex: 1;
-  min-width: 0;
-  font: 700 13px/1.2 var(--ui);
-  color: var(--ink);
-}
-
-.bank-btns {
-  display: flex;
-  gap: 5px;
 }
 
 .buy.bank-btn {
+  flex: 1;
   min-width: 0;
-  padding: 9px 8px;
-  font-size: 13px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 8px;
+  font-size: 14px;
+}
+
+.buy.bank-btn small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 12px/1 var(--ui);
+  opacity: 0.8;
 }
 
 .buy.bank-btn:disabled {
