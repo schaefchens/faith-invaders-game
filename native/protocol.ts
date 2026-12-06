@@ -60,7 +60,7 @@ export interface SaveData {
   settings: GameSettings;
   /** The special bought for the next wave (spent when that wave starts). */
   special?: SpecialId | null;
-  /** How many charges of `special` (1–3; All or Nothing always 1). */
+  /** How many charges of `special` (1–2; All or Nothing always 1). */
   specialCharges?: number;
   /** One charge of that special was a blessing, not bought: swapping it in the Armory refunds nothing for that charge. */
   specialGift?: boolean;

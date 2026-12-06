@@ -655,7 +655,7 @@ export class Overlay {
         </div>`;
       }
     } else if (this.armoryTab === 'specials') {
-      // bought for the next wave only, one kind per wave with up to three charges; a different one
+      // bought for the next wave only, one kind per wave with up to two charges; a different one
       // can be swapped in (bought charges refunded in full, none for a blessing's free charge)
       cards += `<p class="tab-note">${esc(T.specialsNote)}</p>`;
       const refund = specialRefund(d);
@@ -1020,7 +1020,7 @@ export class Overlay {
   }
 
   /**
-   * A special for the next wave. Buying the armed one again adds a charge (up to three); buying
+   * A special for the next wave. Buying the armed one again adds a charge (up to two); buying
    * another one swaps it (bought charges are refunded in full). All or Nothing takes every Talent
    * in hand: its fee, and the rest as its stake.
    */

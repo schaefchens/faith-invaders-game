@@ -983,7 +983,7 @@ export class Game {
   }
 
   // -------------------------------------------------------------------------
-  // specials (Armory, one kind per wave, up to three charges; both sticks tapped at once)
+  // specials (Armory, one kind per wave, up to two charges; both sticks tapped at once)
   // -------------------------------------------------------------------------
 
   /**

@@ -145,7 +145,7 @@ export const SPECIALS: readonly SpecialDef[] = [
 export const specialDef = (id: SpecialId): SpecialDef => SPECIALS.find((s) => s.id === id) ?? SPECIALS[0];
 
 /** Charges of one special a wave can hold, each bought at full price (All or Nothing: always one). */
-export const SPECIAL_MAX_CHARGES = 3;
+export const SPECIAL_MAX_CHARGES = 2;
 
 /**
  * All or Nothing: buying it costs a fee (its `cost`, gone either way) and stakes ALL the other Talents
