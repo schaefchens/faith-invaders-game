@@ -17,6 +17,7 @@ export const UPGRADES: readonly UpgradeDef[] = [
   { id: 'shield', base: 20, max: 5 },
   { id: 'armor', base: 45, max: 3 },
   { id: 'crook', base: 12, max: 5 },
+  { id: 'steward', base: 30, max: 5 },
 ];
 
 export function upgradeCost(def: UpgradeDef, level: number): number {
@@ -84,6 +85,11 @@ export function chargeMul(def: WeaponDef, level: number): number {
 export const SEED_BLAST = { r: 28, share: 0.5 } as const;
 export const SEED_BLAST_BIG = { r: 40, share: 0.7 } as const;
 export const ORB_BLAST = { r: 60, share: 0.5 } as const;
+/**
+ * Seeds split from level 5: a seed that hits an enemy sends two splinters flying (up-left and
+ * up-right, at random angles), each with this share of the seed's damage, at levels 5, 7 and 9.
+ */
+export const SEED_SPLIT = [0.1, 0.25, 0.5] as const;
 
 export interface RaySpec {
   /** Enemies the charged beam passes through before it stops (Infinity: the whole column). */
@@ -132,9 +138,30 @@ export const SPECIALS: readonly SpecialDef[] = [
   { id: 'skyfire', cost: 220, dur: 0 },
   { id: 'samson', cost: 150, dur: 6 },
   { id: 'mirror', cost: 180, dur: 5 },
+  { id: 'allin', cost: 100, dur: 0 }, // the cost is a fee, gone either way; the stake is every Talent left (see ALL_IN_WIN)
 ];
 
 export const specialDef = (id: SpecialId): SpecialDef => SPECIALS.find((s) => s.id === id) ?? SPECIALS[0];
+
+/**
+ * All or Nothing: buying it costs a fee (its `cost`, gone either way) and stakes ALL the other Talents
+ * in hand (not the bank) on the next wave. It works by itself, no tap. Clear that wave and the stake
+ * comes back ×ALL_IN_WIN, perfectly (no damage) ×ALL_IN_PERFECT; fall in it (or leave the run) and
+ * the stake is gone. The fee makes small bets a loss: winning +50 % only pays once the stake is twice it.
+ */
+export const ALL_IN_WIN = 1.5;
+export const ALL_IN_PERFECT = 2;
+
+/** Talents for clearing a wave. */
+export const clearTalents = (wave: number): number => 5 + 2 * wave;
+
+/**
+ * The bank (Armory): Talents stashed there earn interest on every wave cleared, and the interest
+ * earns interest too. The rate: BANK_INTEREST_BASE, plus BANK_INTEREST_STEP per Faithful Steward
+ * level (see ShipStats.interest). The bank is never lost.
+ */
+export const BANK_INTEREST_BASE = 0.01;
+export const BANK_INTEREST_STEP = 0.008; // 5 levels: 1 % → 5 %
 
 /**
  * A blessing (right quiz answer, fallen Golden Calf) brings one of three, by chance: a permanent
@@ -169,6 +196,8 @@ export interface ShipStats {
   magnetRadius: number;
   magnetPull: number;
   chargeTime: number;
+  /** Bank interest per wave cleared (0.01 = 1 %). */
+  interest: number;
 }
 
 export function computeStats(upg: Partial<Record<UpgradeId, number>>): ShipStats {
@@ -188,6 +217,7 @@ export function computeStats(upg: Partial<Record<UpgradeId, number>>): ShipStats
     magnetRadius: L('crook') > 0 ? 50 + 26 * L('crook') : 0,
     magnetPull: 260 + 60 * L('crook'),
     chargeTime: 1.0,
+    interest: BANK_INTEREST_BASE + BANK_INTEREST_STEP * L('steward'),
   };
 }
 

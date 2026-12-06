@@ -21,7 +21,8 @@ export type UpgradeId =
   | 'trumpets' // Trumpets of Jericho — consecutive shots & reload
   | 'sword' // Two-Edged Sword — damage & charge power
   | 'sandals' // Sandals of Peace — agility
-  | 'crook'; // Shepherd's Crook — pickup magnet
+  | 'crook' // Shepherd's Crook — pickup magnet
+  | 'steward'; // Faithful Steward — bank interest per wave
 
 export type WeaponId =
   | 'bolt' // Light Bolts — default missiles
@@ -35,7 +36,8 @@ export type SpecialId =
   | 'tower' // Strong Tower — 3 s untouchable, shields kept
   | 'skyfire' // Fire from Heaven — quenches all enemy fire, strikes every enemy (not bosses)
   | 'samson' // Samson's Strength — 6 s double damage
-  | 'mirror'; // Two by Two — 5 s a mirrored Dove does everything the player does
+  | 'mirror' // Two by Two — 5 s a mirrored Dove does everything the player does
+  | 'allin'; // All or Nothing — stakes all Talents on the next wave (passive, no tap)
 
 export interface GameSettings {
   sound: boolean;
@@ -60,6 +62,10 @@ export interface SaveData {
   special?: SpecialId | null;
   /** That special was a blessing, not bought: swapping it in the Armory refunds nothing. */
   specialGift?: boolean;
+  /** All or Nothing: the Talents staked on the next wave. */
+  specialStake?: number;
+  /** Talents in the bank (Armory): they earn interest on every wave cleared. May have a fraction. */
+  bank?: number;
   stats: { gamesPlayed: number; redeemed: number };
   tutorialDone: boolean;
 }

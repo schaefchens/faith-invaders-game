@@ -1384,6 +1384,100 @@ export function drawIcon(g: Ctx, kind: string, s = 1): void {
       break;
     }
     // ---- specials
+    case 'allin': {
+      // All or Nothing: the widow's two mites, all that she had
+      glow(g, 11, 'rgba(255,140,70,0.55)', 0.9, 0, 0);
+      for (const [cx, cy] of [
+        [-3.2, 2.6],
+        [3.2, -2.6],
+      ] as const) {
+        const r = 5.6;
+        g.beginPath();
+        g.arc(cx, cy, r, 0, TAU);
+        g.fillStyle = radial(g, cx - r * 0.35, cy - r * 0.35, r * 1.4, [
+          [0, '#ffe8c4'],
+          [0.45, '#e2894a'],
+          [1, '#7a3a14'],
+        ]);
+        g.fill();
+        g.strokeStyle = '#6a3010';
+        g.lineWidth = 0.8;
+        g.stroke();
+        g.beginPath();
+        g.arc(cx, cy, r - 1.7, 0, TAU);
+        g.strokeStyle = 'rgba(106,48,16,0.55)';
+        g.lineWidth = 0.6;
+        g.stroke();
+      }
+      break;
+    }
+    case 'steward': {
+      // Faithful Steward: a money bag, tied, with a gold coin in front
+      g.fillStyle = linear(g, -7, 0, 7, 0, [
+        [0, '#7a5326'],
+        [0.5, '#c99654'],
+        [1, '#6a4520'],
+      ]);
+      g.beginPath();
+      g.moveTo(-2.6, -4.6);
+      g.quadraticCurveTo(-8.2, 0.5, -6.6, 6.4);
+      g.quadraticCurveTo(-5.6, 9, 0, 9);
+      g.quadraticCurveTo(5.6, 9, 6.6, 6.4);
+      g.quadraticCurveTo(8.2, 0.5, 2.6, -4.6);
+      g.closePath();
+      g.fill();
+      // the neck and its tie
+      g.beginPath();
+      g.moveTo(-2.6, -4.6);
+      g.lineTo(-4, -8.4);
+      g.lineTo(4, -8.4);
+      g.lineTo(2.6, -4.6);
+      g.fill();
+      g.strokeStyle = '#ffd24a';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(-3, -5);
+      g.lineTo(3, -5);
+      g.stroke();
+      // a coin
+      g.beginPath();
+      g.arc(2.6, 4.4, 3.6, 0, TAU);
+      g.fillStyle = radial(g, 1.4, 3.2, 5, [
+        [0, '#fffbe0'],
+        [0.45, '#ffd24a'],
+        [1, '#a8741a'],
+      ]);
+      g.fill();
+      g.strokeStyle = '#8f5f12';
+      g.lineWidth = 0.7;
+      g.stroke();
+      glow(g, 5, 'rgba(255,225,130,0.7)', 0.8, 2.6, 4.4);
+      break;
+    }
+    case 'bank': {
+      // the bank: a treasury front, pediment over three columns
+      glow(g, 11, 'rgba(255,215,130,0.4)', 0.9, 0, 0);
+      const stone = linear(g, -8, 0, 8, 0, [
+        [0, '#b59a62'],
+        [0.5, '#fff1c8'],
+        [1, '#a08650'],
+      ]);
+      g.fillStyle = stone;
+      g.beginPath();
+      g.moveTo(-9, -3.4);
+      g.lineTo(0, -8.8);
+      g.lineTo(9, -3.4);
+      g.closePath();
+      g.fill();
+      g.fillRect(-8.4, -3, 16.8, 1.8);
+      for (const cx of [-5.8, 0, 5.8]) g.fillRect(cx - 1.3, -0.8, 2.6, 7.2);
+      g.fillRect(-9, 6.6, 18, 2.2);
+      g.fillStyle = '#ffd24a';
+      g.beginPath();
+      g.arc(0, -5.2, 1.3, 0, TAU);
+      g.fill();
+      break;
+    }
     case 'jar': {
       // Widow's Oil: a clay jar brimming with golden oil
       glow(g, 11, 'rgba(255,205,110,0.5)', 0.9, 0, -1);
@@ -1745,7 +1839,7 @@ export function buildSprites(k: number): void {
   glowS.smoke = makeSprite(16, 16, drawSmoke, 0, Math.min(k, 3));
   glowS.dust = makeSprite(16, 16, drawDust, 0, Math.min(k, 3));
   const icons: Record<string, Sprite> = {};
-  for (const name of ['lamp', 'shield', 'dove', 'wings', 'fire', 'loaves', 'manna', 'bolt', 'laser', 'seekers', 'scatter', 'gold', 'scroll', 'jar', 'tower', 'skyfire', 'samson', 'mirror']) {
+  for (const name of ['lamp', 'shield', 'dove', 'wings', 'fire', 'loaves', 'manna', 'bolt', 'laser', 'seekers', 'scatter', 'gold', 'scroll', 'jar', 'tower', 'skyfire', 'samson', 'mirror', 'allin']) {
     icons[name] = makeSprite(20, 20, (g) => drawIcon(g, name), 2);
   }
   S = {

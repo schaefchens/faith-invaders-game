@@ -2,6 +2,8 @@ import type { GameSettings, SpecialId, UpgradeId, WeaponId } from '../../native/
 import { AudioEngine } from './audio';
 import { config, haptic, send, setHapticsEnabled } from './core/bridge';
 import {
+  ALL_IN_PERFECT,
+  ALL_IN_WIN,
   BLESSING_LEVEL_CHANCE,
   BLESSING_SPECIAL_CHANCE,
   LASER_CAPSULE_TIME,
@@ -14,6 +16,7 @@ import {
   WEAPON_MAX_LEVEL,
   WORLD_W,
   blessingTalents,
+  clearTalents,
   computeStats,
   specialDef,
   type ShipStats,
@@ -100,6 +103,10 @@ export interface TallyData {
   quiz?: { correct: boolean; text: string };
   /** Permanent upgrades from the Golden Calf this wave. */
   blessings: string[];
+  /** Interest the bank earned this wave (may have a fraction). */
+  interest: number;
+  /** All or Nothing was staked on this wave: what came back. */
+  allIn?: { stake: number; payout: number; perfect: boolean };
 }
 
 /** Fire from Heaven: seconds a column takes to fall, then to burn out after its strike. */
@@ -185,6 +192,9 @@ export class Game {
   /** The special bought for this wave (one per wave; lost when the wave ends), and whether it was used. */
   special: SpecialId | null = null;
   specialUsed = false;
+  /** All or Nothing: the Talents at stake this wave (0: none), and what a fall cost this run. */
+  stake = 0;
+  private stakeLost = 0;
   /** Fire from Heaven: columns of fire falling on each enemy, one by one. */
   private fireFx: FireStrike[] = [];
   /** A Fire from Heaven strike is landing: a Brimstone it redeems doesn't burst. */
@@ -318,6 +328,8 @@ export class Game {
     this.combo = 0;
     this.mult = 1;
     this.runTalents = 0;
+    this.stake = 0;
+    this.stakeLost = 0;
     this.runRedeemed = 0;
     this.firedCount = 0;
     this.refreshStats();
@@ -368,9 +380,13 @@ export class Game {
     // the special bought in the Armory belongs to this wave
     this.special = this.save.data.special ?? null;
     this.specialUsed = false;
+    this.stake = 0;
     if (this.special) {
+      // All or Nothing: the stake rides on this wave (it left the purse when it was bought)
+      if (this.special === 'allin') this.stake = this.save.data.specialStake ?? 0;
       this.save.data.special = null;
       this.save.data.specialGift = false;
+      this.save.data.specialStake = 0;
       this.save.commit();
     }
     this.enemyFireT = 2.2;
@@ -478,8 +494,23 @@ export class Game {
     const accuracyBonus = Math.round(acc * this.wave * 60);
     const perfectBonus = this.ws.damaged ? 0 : Math.round((waveBonus + accuracyBonus) * 0.5);
     this.score += waveBonus + accuracyBonus + perfectBonus;
-    const clearTalents = 2 + this.wave;
-    this.addTalents(clearTalents);
+    this.addTalents(clearTalents(this.wave));
+    const d = this.save.data;
+    // the bank: interest on everything in it, and so on the interest of earlier waves too
+    const bank = d.bank ?? 0;
+    const interest = bank * this.player.stats.interest;
+    if (interest > 0) d.bank = Math.round((bank + interest) * 100) / 100;
+    // All or Nothing: the stake comes back with +50 %, or +100 % for a perfect wave
+    let allIn: TallyData['allIn'];
+    if (this.stake > 0) {
+      const perfect = !this.ws.damaged;
+      const payout = Math.round(this.stake * (perfect ? ALL_IN_PERFECT : ALL_IN_WIN));
+      d.talents += payout;
+      d.lifetimeTalents += payout - this.stake;
+      allIn = { stake: this.stake, payout, perfect };
+      this.stake = 0;
+    }
+    this.save.markDirty();
     this.tally = {
       wave: this.wave,
       redeemed: this.ws.redeemed,
@@ -490,6 +521,8 @@ export class Game {
       talents: this.ws.talents,
       boss: !!this.spec.boss,
       blessings: this.ws.blessings.slice(),
+      interest,
+      allIn,
     };
     for (const k of this.pickups) k.vacuum = true;
     for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
@@ -585,7 +618,7 @@ export class Game {
       const b = this.grantLevel(weapons);
       if (b) return b;
     } else if (roll < BLESSING_LEVEL_CHANCE + BLESSING_SPECIAL_CHANCE && !d.special) {
-      const special = pick(SPECIALS).id;
+      const special = pick(SPECIALS.filter((s) => s.id !== 'allin')).id; // a gift never stakes your Talents
       d.special = special;
       d.specialGift = true;
       this.save.commit();
@@ -702,6 +735,8 @@ export class Game {
     p.visible = false;
     p.special = null;
     this.special = null;
+    this.stakeLost += this.stake; // All or Nothing: gone
+    this.stake = 0;
     p.beam = null;
     this.audio.beamStop();
     this.audio.chargeStop();
@@ -732,7 +767,7 @@ export class Game {
       highScore: d.highScore,
       isNewHighScore: isNew,
     });
-    this.ui.showGameOver({ score: this.score, wave: this.wave, talents: this.runTalents, best: d.highScore, isNew });
+    this.ui.showGameOver({ score: this.score, wave: this.wave, talents: this.runTalents, best: d.highScore, isNew, lost: this.stakeLost });
   }
 
   toTitle(): void {
@@ -766,6 +801,8 @@ export class Game {
     this.toTitle();
     this.runRedeemed = 0;
     this.runTalents = 0;
+    this.stake = 0;
+    this.stakeLost = 0;
     this.score = 0;
     this.wave = 0;
     this.save.reset();
@@ -943,7 +980,7 @@ export class Game {
   useSpecial(): void {
     const id = this.special;
     const p = this.player;
-    if (!id || this.specialUsed || !p.visible) return;
+    if (!id || id === 'allin' || this.specialUsed || !p.visible) return; // All or Nothing works by itself
     if (this.phase !== 'intro' && this.phase !== 'combat') return;
     this.specialUsed = true;
     const def = specialDef(id);

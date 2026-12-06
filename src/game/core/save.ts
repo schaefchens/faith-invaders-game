@@ -31,6 +31,8 @@ export function defaultSave(): SaveData {
 
 const num = (v: unknown, d: number): number => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.floor(v) : d);
 const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
+/** A non-negative amount that may have a fraction (the bank), to the cent. */
+const amount = (v: unknown): number => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 0);
 
 export function sanitizeSave(raw: unknown): SaveData {
   const d = defaultSave();
@@ -74,6 +76,8 @@ export function sanitizeSave(raw: unknown): SaveData {
     },
     special: SPECIALS.some((s) => s.id === r.special) ? (r.special as SpecialId) : null,
     specialGift: bool(r.specialGift, false),
+    specialStake: r.special === 'allin' ? num(r.specialStake, 0) : 0,
+    bank: amount(r.bank),
     stats: { gamesPlayed: num(stIn.gamesPlayed, 0), redeemed: num(stIn.redeemed, 0) },
     tutorialDone: bool(r.tutorialDone, false),
   };

@@ -319,13 +319,13 @@ export function drawControls(ctx: Ctx, g: Game): void {
   drawSpecialHint(ctx, g);
 }
 
-/** A bought special waits: remind the player at the start of the wave how to fire it. */
+/** A bought special waits: remind the player at the start of the wave how to fire it (All or Nothing: what is at stake). */
 function drawSpecialHint(ctx: Ctx, g: Game): void {
   if (!g.special || g.specialUsed || g.paused) return;
   const early = g.phase === 'intro' || (g.phase === 'combat' && g.phaseT < 4);
   if (!early || (g.tutorial.active && g.wave === 1)) return;
   const L = g.L;
-  const text = `${T.specials[g.special].name} · ${T.specialHint}`;
+  const text = `${T.specials[g.special].name} · ${g.special === 'allin' ? T.allInHint(fmt(g.stake)) : T.specialHint}`;
   ctx.font = `700 12px ${FONT_UI}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -640,11 +640,12 @@ function drawDash(ctx: Ctx, g: Game, d: Rect): void {
     ctx.stroke();
     bx += 21;
   }
-  // the special bought for this wave: waiting (gently pulsing, dashed ring) or running (ring counts down)
+  // the special bought for this wave: waiting (gently pulsing, dashed ring) or running (ring counts down);
+  // All or Nothing runs all wave long (full ring)
   const sp = p.special;
   if (sp || (g.special && !g.specialUsed)) {
     const id = sp ? sp.id : g.special!;
-    const wait = !sp;
+    const wait = !sp && id !== 'allin';
     icon(ctx, id, bx, y, 17, wait ? 0.75 + 0.25 * Math.sin(g.t * 3) : 1);
     ctx.strokeStyle = wait ? 'rgba(255,214,120,0.7)' : 'rgba(255,236,170,0.95)';
     ctx.lineWidth = wait ? 1.2 : 1.8;
@@ -656,7 +657,7 @@ function drawDash(ctx: Ctx, g: Game, d: Rect): void {
         ctx.arc(bx, y, 10, a0, a0 + (TAU / 8) * 0.55);
       }
     } else {
-      ctx.arc(bx, y, 10, -Math.PI / 2, -Math.PI / 2 + Math.max(0, sp!.t / sp!.dur) * TAU);
+      ctx.arc(bx, y, 10, -Math.PI / 2, -Math.PI / 2 + (sp ? Math.max(0, sp.t / sp.dur) : 1) * TAU);
     }
     ctx.stroke();
     bx += 22;

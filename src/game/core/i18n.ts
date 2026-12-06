@@ -46,7 +46,7 @@ export interface Strings {
   talentsEarned: string;
   armoryTitle: string;
   armoryVerse: Verse;
-  tabArmor: string;
+  tabUpgrades: string;
   tabWeapons: string;
   max: string;
   equip: string;
@@ -72,6 +72,23 @@ export interface Strings {
   specialInstant: string;
   /** In-game reminder while a bought special waits to be used. */
   specialHint: string;
+  /** All or Nothing: buy button, the stake (Armory), the in-game reminder, the outcome. */
+  allInBuy: string;
+  allInStake: (talents: string, fee: string) => string;
+  allInHint: (talents: string) => string;
+  allInLost: (talents: string) => string;
+  /** Armory, bank tab. */
+  tabBank: string;
+  bankVerse: Verse;
+  bankNote: string;
+  bankBalance: string;
+  bankRate: (percent: string) => string;
+  bankNext: (talents: string) => string;
+  bankDeposit: string;
+  bankWithdraw: string;
+  bankAll: string;
+  /** Wave tally: the bank's interest for this wave. */
+  bankInterest: string;
   pickups: Record<PickupKind, string>;
   noLight: string;
   darknessAdvances: string;
@@ -199,7 +216,7 @@ const en: Strings = {
     t: 'Thou hast been faithful over a few things, I will make thee ruler over many things.',
     r: 'Matthew 25:21',
   },
-  tabArmor: 'Armor',
+  tabUpgrades: 'Upgrades',
   chargeLabel: 'Hold to charge',
   owned: 'Owned',
   tabWeapons: 'Weapons',
@@ -214,6 +231,7 @@ const en: Strings = {
     sword: { name: 'Two-Edged Sword', desc: '+25% damage and charge power', ref: 'Heb 4:12', stat: 'Damage' },
     sandals: { name: 'Sandals of Peace', desc: 'Faster and more agile', ref: 'Eph 6:15', stat: 'Speed' },
     crook: { name: "Shepherd's Crook", desc: 'Draws pickups toward you', ref: 'Ps 23:4', stat: 'Reach' },
+    steward: { name: 'Faithful Steward', desc: '+0.8% bank interest per wave', ref: 'Matt 25:27', stat: 'Interest' },
   },
   weapons: {
     bolt: { name: 'Light Bolts', desc: 'Swift bolts of light.', charge: 'Charge: piercing Glory Orb' },
@@ -225,7 +243,7 @@ const en: Strings = {
     bolt: ['Bolts fly through one more enemy', 'Three bolts per shot', 'The Glory Orb ends in a holy explosion'],
     laser: ['Stronger beam with every level', 'Wider beam', 'Pulses pierce one more enemy'],
     seekers: ['Faster doves', 'Two doves per shot', 'Three doves that fly through one more enemy'],
-    scatter: ['Seeds explode on impact', 'Five seeds per shot', 'Bigger explosions'],
+    scatter: ['Seeds explode and split (splinters 10%)', 'Five seeds per shot, splinters 25%', 'Bigger explosions, splinters 50%'],
   },
   perkAt: (l, perk) => `Level ${l}: ${perk}`,
   chargeStat: 'Charge power',
@@ -239,12 +257,34 @@ const en: Strings = {
     skyfire: { name: 'Fire from Heaven', desc: 'Burns up all enemy fire and rains fire on every enemy (not bosses)', ref: '1 Kings 18:38' },
     samson: { name: "Samson's Strength", desc: 'Your weapon does double damage', ref: 'Judg 16:28' },
     mirror: { name: 'Two by Two', desc: 'A mirrored Dove flies on the other side and does all you do', ref: 'Gen 7:9' },
+    allin: {
+      name: 'All or Nothing',
+      desc: 'Stakes all your Talents on the next wave, for a fee that is gone either way: clear it for +50%, perfectly for +100%. Fall, and they are gone. Works by itself.',
+      ref: 'Mark 12:44',
+    },
   },
   specialsNote: 'One special per wave, bought for the next wave only. Unused, it is gone when the wave ends. To use it: let go of both sticks, then tap both at once.',
   specialReady: 'READY',
   specialLasts: (s) => `Lasts ${s} s`,
   specialInstant: 'Instant',
   specialHint: 'Tap both sticks at once',
+  allInBuy: 'All',
+  allInStake: (n, fee) => `Stake: ${n} Talents · fee ${fee}`,
+  allInHint: (n) => `${n} Talents at stake`,
+  allInLost: (n) => `All or Nothing: ${n} Talents lost`,
+  tabBank: 'Bank',
+  bankVerse: {
+    t: 'Thou oughtest therefore to have put my money to the exchangers, and then at my coming I should have received mine own with usury.',
+    r: 'Matthew 25:27',
+  },
+  bankNote: 'Talents in the bank earn interest on every wave you clear, and the interest earns interest too. The bank is never lost, not even when you fall. The Faithful Steward (Upgrades) raises the rate.',
+  bankBalance: 'In the bank',
+  bankRate: (p) => `Interest: ${p} per wave cleared`,
+  bankNext: (n) => `Next wave cleared: +${n}`,
+  bankDeposit: 'Deposit',
+  bankWithdraw: 'Withdraw',
+  bankAll: 'All',
+  bankInterest: 'Bank interest',
   pickups: {
     manna: 'MANNA',
     shield: 'SHIELD +1',
@@ -452,7 +492,7 @@ const de: Strings = {
   talentsEarned: 'Talente verdient',
   armoryTitle: 'Die Rüstkammer',
   armoryVerse: { t: 'Du bist über wenigem getreu gewesen, ich will dich über viel setzen.', r: 'Matthäus 25,21' },
-  tabArmor: 'Rüstung',
+  tabUpgrades: 'Upgrades',
   chargeLabel: 'Halten zum Laden',
   owned: 'Im Besitz',
   tabWeapons: 'Waffen',
@@ -467,6 +507,7 @@ const de: Strings = {
     sword: { name: 'Zweischneidiges Schwert', desc: '+25 % Schaden und Ladekraft', ref: 'Hebr 4,12', stat: 'Schaden' },
     sandals: { name: 'Schuhe des Friedens', desc: 'Schneller und wendiger', ref: 'Eph 6,15', stat: 'Tempo' },
     crook: { name: 'Hirtenstab', desc: 'Zieht Gaben zu dir heran', ref: 'Ps 23,4', stat: 'Reichweite' },
+    steward: { name: 'Treuer Haushalter', desc: '+0,8 % Bankzinsen pro Welle', ref: 'Mt 25,27', stat: 'Zinsen' },
   },
   weapons: {
     bolt: { name: 'Lichtpfeile', desc: 'Schnelle Geschosse aus Licht.', charge: 'Laden: durchschlagende Glanzkugel' },
@@ -478,7 +519,7 @@ const de: Strings = {
     bolt: ['Pfeile durchschlagen einen Feind mehr', 'Drei Pfeile pro Schuss', 'Die Glanzkugel endet in einer heiligen Explosion'],
     laser: ['Stärkerer Strahl mit jeder Stufe', 'Breiterer Strahl', 'Impulse durchschlagen einen Feind mehr'],
     seekers: ['Schnellere Tauben', 'Zwei Tauben pro Schuss', 'Drei Tauben, die einen Feind mehr durchschlagen'],
-    scatter: ['Samen explodieren beim Aufprall', 'Fünf Samen pro Schuss', 'Größere Explosionen'],
+    scatter: ['Samen explodieren und splittern (Splitter 10 %)', 'Fünf Samen pro Schuss, Splitter 25 %', 'Größere Explosionen, Splitter 50 %'],
   },
   perkAt: (l, perk) => `Stufe ${l}: ${perk}`,
   chargeStat: 'Ladekraft',
@@ -492,12 +533,34 @@ const de: Strings = {
     skyfire: { name: 'Feuer vom Himmel', desc: 'Verzehrt alle feindlichen Geschosse und lässt Feuer auf jeden Feind regnen (keine Bosse)', ref: '1 Kön 18,38' },
     samson: { name: 'Simsons Kraft', desc: 'Deine Waffe macht doppelten Schaden', ref: 'Ri 16,28' },
     mirror: { name: 'Zwei und zwei', desc: 'Eine gespiegelte Taube fliegt auf der anderen Seite und tut alles, was du tust', ref: '1 Mose 7,9' },
+    allin: {
+      name: 'Alles oder nichts',
+      desc: 'Setzt alle deine Talente auf die nächste Welle, gegen eine Gebühr, die so oder so weg ist: schaffst du sie, gibt es +50 %, perfekt sogar +100 %. Fällst du, sind sie weg. Wirkt von selbst.',
+      ref: 'Mk 12,44',
+    },
   },
   specialsNote: 'Ein Special pro Welle, gekauft nur für die nächste Welle. Unbenutzt verfällt es am Ende der Welle. So löst du es aus: beide Sticks loslassen, dann beide gleichzeitig antippen.',
   specialReady: 'BEREIT',
   specialLasts: (s) => `Dauer ${s} s`,
   specialInstant: 'Sofort',
   specialHint: 'Beide Sticks gleichzeitig antippen',
+  allInBuy: 'Alles',
+  allInStake: (n, fee) => `Einsatz: ${n} Talente · Gebühr ${fee}`,
+  allInHint: (n) => `${n} Talente im Einsatz`,
+  allInLost: (n) => `Alles oder nichts: ${n} Talente verloren`,
+  tabBank: 'Bank',
+  bankVerse: {
+    t: 'So solltest du mein Geld zu den Wechslern getan haben, und wenn ich gekommen wäre, hätte ich das Meine zu mir genommen mit Wucher.',
+    r: 'Matthäus 25,27',
+  },
+  bankNote: 'Talente in der Bank bringen Zinsen für jede Welle, die du schaffst, und die Zinsen bringen wieder Zinsen. Die Bank geht nie verloren, auch nicht, wenn du fällst. Der Treue Haushalter (Upgrades) erhöht den Zinssatz.',
+  bankBalance: 'In der Bank',
+  bankRate: (p) => `Zinsen: ${p} pro geschaffter Welle`,
+  bankNext: (n) => `Nächste geschaffte Welle: +${n}`,
+  bankDeposit: 'Einzahlen',
+  bankWithdraw: 'Abheben',
+  bankAll: 'Alles',
+  bankInterest: 'Bankzinsen',
   pickups: {
     manna: 'MANNA',
     shield: 'SCHILD +1',
@@ -688,4 +751,18 @@ export function fmt(n: number): string {
   return Math.floor(n)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, T.thousands);
+}
+
+/** An amount that may have a fraction (bank interest): one decimal below 10, whole above. */
+export function fmtAmount(n: number): string {
+  if (n >= 10) return fmt(Math.round(n));
+  const v = (Math.floor(n * 10) / 10).toFixed(1);
+  return T.locale === 'de' ? v.replace('.', ',') : v;
+}
+
+/** A rate as a percentage: 0.015 → "1.5%" / "1,5 %". */
+export function fmtPct(rate: number): string {
+  const v = Math.round(rate * 1000) / 10;
+  const s = Number.isInteger(v) ? `${v}` : v.toFixed(1);
+  return T.locale === 'de' ? `${s.replace('.', ',')} %` : `${s}%`;
 }

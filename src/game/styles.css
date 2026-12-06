@@ -875,15 +875,23 @@ h1 .l2 {
 }
 
 .tabs button {
-  flex: 1;
-  padding: 10px;
+  flex: 1 1 auto;
+  padding: 10px 4px;
   border: 0;
   border-radius: 9px;
   background: transparent;
   color: var(--muted);
-  font: 700 13px/1 var(--ui);
-  letter-spacing: 0.1em;
+  font: 700 12px/1 var(--ui);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+/* four tabs on the narrowest phones */
+@media (max-width: 350px) {
+  .tabs button {
+    font-size: 11px;
+    letter-spacing: 0.03em;
+  }
 }
 
 .tabs button.on {
@@ -1050,6 +1058,78 @@ h1 .l2 {
 
 .buy.poor {
   filter: grayscale(0.9) brightness(0.65);
+}
+
+/* the bank (Armory) */
+.bank-balance {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 4px;
+}
+
+.bank-balance b {
+  font: 700 24px/1 var(--serif);
+  color: #ffd36a;
+}
+
+.bank-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(20, 20, 48, 0.85);
+}
+
+.bank-row > span {
+  flex: 1;
+  min-width: 0;
+  font: 700 13px/1.2 var(--ui);
+  color: var(--ink);
+}
+
+.bank-btns {
+  display: flex;
+  gap: 5px;
+}
+
+.buy.bank-btn {
+  min-width: 0;
+  padding: 9px 8px;
+  font-size: 13px;
+}
+
+.buy.bank-btn:disabled {
+  filter: grayscale(0.9) brightness(0.55);
+}
+
+.tab-note.verse {
+  font: italic 13px/1.4 var(--verse);
+  text-align: center;
+  color: rgba(255, 244, 220, 0.7);
+}
+
+.tab-note.verse em {
+  display: block;
+  margin-top: 3px;
+  font-size: 9px;
+}
+
+/* game over: All or Nothing was lost */
+.lost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 90, 70, 0.1);
+  border: 1px dashed rgba(255, 110, 90, 0.45);
+  font-size: 13px;
+  color: #ffb0a0;
 }
 
 .buy.equip {

@@ -1,4 +1,4 @@
-import { ORB_BLAST, PERK_LEVELS, SEED_BLAST, SEED_BLAST_BIG, WORLD_W, chargeMul, chargePower, raySpec, tapMul, weaponDef } from '../core/balance';
+import { ORB_BLAST, PERK_LEVELS, SEED_BLAST, SEED_BLAST_BIG, SEED_SPLIT, WORLD_W, chargeMul, chargePower, raySpec, tapMul, weaponDef } from '../core/balance';
 import { circleRect, clamp, dist2, rand, wrapAngle } from '../core/math';
 import { B } from '../render/bossSprites';
 import { S, blit, blitRot } from '../render/sprites';
@@ -38,6 +38,10 @@ export interface Shot {
   blast?: { r: number; dmg: number };
   /** Dove Seekers level 5+: faster, nimbler doves. */
   fast?: boolean;
+  /** Sower's Seeds level 5+: on hitting an enemy, two splinters fly off with this share of the damage. */
+  split?: number;
+  /** A seed's splinter (small; it doesn't split again). */
+  frag?: boolean;
   alive: boolean;
 }
 
@@ -49,6 +53,12 @@ function seedBlast(level: number, dmg: number): Shot['blast'] {
   if (!perk(level, 0)) return undefined;
   const b = perk(level, 2) ? SEED_BLAST_BIG : SEED_BLAST;
   return { r: b.r, dmg: dmg * b.share };
+}
+
+/** Seeds split from level 5: the share of their damage each splinter deals (SEED_SPLIT). */
+function seedSplit(level: number): number | undefined {
+  const tier = PERK_LEVELS.filter((l) => level >= l).length;
+  return tier > 0 ? SEED_SPLIT[tier - 1] : undefined;
 }
 
 export type DartKind = 'dart' | 'spear' | 'fire' | 'wheel' | 'water' | 'shard';
@@ -103,13 +113,14 @@ export function fireTap(g: Game, p: Player): void {
       break;
     }
     case 'scatter': {
-      // level 7: five seeds per shot; level 5: they explode on impact
+      // level 5: they explode and split on impact; level 7: five seeds per shot (splinters stronger at 7, 9)
       const angs = perk(lvl, 1) ? (loaves ? [-36, -24, -12, 0, 12, 24, 36] : [-28, -14, 0, 14, 28]) : loaves ? [-28, -14, 0, 14, 28] : [-14, 0, 14];
       const blast = seedBlast(lvl, dmg);
       for (const a of angs) {
         const r = (a * Math.PI) / 180;
         const s = shot('seed', p.x, y, Math.sin(r) * 470, -Math.cos(r) * 470, 3.2, dmg, false);
         s.blast = blast;
+        s.split = seedSplit(lvl);
         g.shots.push(s);
       }
       g.audio.play('shootScatter', { pitch: rand(0.96, 1.05) });
@@ -200,6 +211,7 @@ export function fireCharged(g: Game, p: Player, charge: number): void {
         const sp = rand(430, 500);
         const s = shot('seed', p.x, y, Math.sin(a) * sp, -Math.cos(a) * sp, 4, each, false);
         s.blast = blast;
+        s.split = seedSplit(level);
         g.shots.push(s);
       }
       g.audio.play('scatterBurst');
@@ -428,6 +440,7 @@ function collideShot(g: Game, s: Shot): void {
     if (s.hit?.has(e)) continue; // already flown through
     g.hitEnemy(e, s.dmg, s.x, s.y);
     if (s.blast) blastAt(g, s.x, s.y, s.blast.r, s.blast.dmg, e, false);
+    if (s.split) splinter(g, s, e);
     if (s.counted) {
       g.onHit();
       s.counted = false; // one shot, one hit for the accuracy
@@ -479,6 +492,21 @@ function collideShot(g: Game, s: Shot): void {
       }
     }
   }
+}
+
+/** A splitting seed hit `e`: two splinters fly off, one up-left, one up-right, at random angles. */
+function splinter(g: Game, s: Shot, e: Enemy): void {
+  for (const side of [-1, 1]) {
+    const a = -Math.PI / 2 + side * rand(0.15, 1.35); // between nearly straight up and nearly sideways
+    const sp = rand(300, 380);
+    const f = shot('seed', s.x, s.y, Math.cos(a) * sp, Math.sin(a) * sp, 2, s.dmg * s.split!, false);
+    f.frag = true;
+    f.life = 0.6;
+    f.hit = new Set([e]); // not the enemy it split on
+    f.mighty = s.mighty;
+    g.shots.push(f);
+  }
+  g.parts.burst(s.x, s.y, 4, 'gold', { speed: 90, size: 3, life: 0.2 });
 }
 
 function orbBurst(g: Game, s: Shot): void {
@@ -645,7 +673,7 @@ export function drawShots(ctx: CanvasRenderingContext2D, g: Game): void {
         blit(ctx, S.bolt, s.x, s.y, s.mighty ? 1.3 : 1);
         break;
       case 'seed':
-        blit(ctx, S.seed, s.x, s.y, s.r > 3.5 ? 1.25 : 1);
+        blit(ctx, S.seed, s.x, s.y, s.r > 3.5 ? 1.25 : s.frag ? 0.6 : 1);
         break;
       case 'dove': {
         const f = S.miniDove[Math.floor(s.t * 14) % 2];

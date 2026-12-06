@@ -94,7 +94,7 @@ All weapons share Light, consecutive shots, damage and charge. Weapons are bough
 
 ## Armory (permanent upgrades, paid with Talents)
 
-Talents (Matthew 25:14–30) are collected in play and **kept even after Game Over**. Each upgrade has a cost of `round(base × 1.6^level)`.
+Talents (Matthew 25:14–30) are collected in play and **kept even after Game Over**. The Armory has four tabs: **Upgrades**, **Weapons**, **Specials** and the **Bank**. Each upgrade has a cost of `round(base × 1.6^level)`.
 
 | Upgrade | Verse | Effect per level | Max |
 |---|---|---|---|
@@ -105,8 +105,17 @@ Talents (Matthew 25:14–30) are collected in play and **kept even after Game Ov
 | Two-Edged Sword | Heb 4:12 | +25 % damage & charge power | 6 |
 | Sandals of Peace | Eph 6:15 | +12 % speed, +20 % acceleration | 6 |
 | Shepherd's Crook | Ps 23:4 | Larger pickup radius & magnet pull | 5 |
+| Faithful Steward | Matt 25:27 | +0.8 % bank interest per wave (1 % → 5 %) | 5 |
 
 Weapons: Sower's Seeds 60, Dove Seekers 90, Ray of Glory 120 Talents.
+
+### Bank
+
+The Armory's fourth tab (Matthew 25:27). Talents can be deposited and withdrawn at any time, in steps of 10, 100 or 1,000, or all at once; only Talents in hand can be spent.
+- **Interest on every wave cleared** (boss waves too): the whole balance grows by the rate, so interest earns interest. 1 % per wave, +0.8 % per Faithful Steward level, up to 5 %. 1,000 Talents at 5 % become about 1,630 after 10 waves and 2,650 after 20.
+- The bank is **never lost**, not at Game Over and not with All or Nothing (that special only stakes the Talents in hand).
+- The balance keeps fractions (to the cent); the Armory shows it rounded down, and only whole Talents can be withdrawn.
+- The wave tally shows the interest as "Bank interest". The numbers are `BANK_INTEREST_BASE` and `BANK_INTEREST_STEP` in `balance.ts`; the interest is paid in `Game.waveCleared`.
 
 ### Weapon upgrades
 
@@ -119,11 +128,11 @@ Once a weapon is bought, the Armory's weapons tab sells **9 upgrade levels** for
 | Weapon | Level 5 | Level 7 | Level 9 |
 |---|---|---|---|
 | Light Bolts | bolts fly through one more enemy | three bolts per shot (five with Loaves) | the Glory Orb ends in a holy explosion: 50 % of its power to every enemy within 60, when its power is spent or once it has passed above every enemy |
-| Sower's Seeds | seeds explode on impact: 50 % of the hit to other enemies within 28 (the harvest burst too) | five seeds per shot (seven with Loaves) | bigger explosions: 70 % within 40 |
+| Sower's Seeds | seeds explode on impact: 50 % of the hit to other enemies within 28 (the harvest burst too); and they **split**: two small splinters fly off up-left and up-right at random angles, each with 10 % of the seed's damage (they don't split again or hit the enemy they came from) | five seeds per shot (seven with Loaves); splinters 25 % | bigger explosions: 70 % within 40; splinters 50 % |
 | Ray of Glory | stronger beam with every level | wider beam (26 instead of 20) | tap pulses pierce one more enemy |
 | Dove Seekers | faster, nimbler doves (the flock too) | two doves per shot (four with Loaves) | three doves per shot (five with Loaves); doves fly through one more enemy, then seek the next |
 
-Every bolt, seed and dove deals full damage. All numbers are in `WEAPONS`, `weaponUpgradeCost`, `tapMul`, `chargeMul`, `RAY`, `PERK_LEVELS` and the `*_BLAST` constants in `src/game/core/balance.ts`; the perks are in `src/game/world/shots.ts`.
+Every bolt, seed and dove deals full damage. All numbers are in `WEAPONS`, `weaponUpgradeCost`, `tapMul`, `chargeMul`, `RAY`, `PERK_LEVELS`, the `*_BLAST` constants and `SEED_SPLIT` in `src/game/core/balance.ts`; the perks are in `src/game/world/shots.ts`.
 
 | Weapon | Costs, levels 1–4 | Charge power, level 0 → 4 → 9 |
 |---|---|---|
@@ -159,8 +168,9 @@ Late-game content, bought in the Armory's third tab. A special is **one charge f
 | **Fire from Heaven** (1 Kings 18:38) | 220 | Every enemy shot and shockwave on screen is gone at once. Then a column of fire falls on every enemy on screen, one by one over 0.75 s (no enemy shot gets through meanwhile). Each strike breaks the enemy's ward and either burns it up (2 in 3) or leaves it at a random 0–10 % of its health. A Brimstone it burns up doesn't burst. Bosses are not hit. |
 | **Samson's Strength** (Judg 16:28) | 150 | 6 s: the weapon deals double damage (tap shots, charged shots and the Ray). Mighty shots glow orange. |
 | **Two by Two** (Gen 7:9) | 180 | 5 s: a second Dove mirrors yours on the other side of the field (`x → 360 − x`) and fires everything you fire, at full damage, including the Ray. It can't be hit and doesn't collect pickups; its shots don't count for accuracy or the combo. |
+| **All or Nothing** (Mark 12:44) | 100 fee + all other Talents in hand | A bet, not fired: it works by itself for the whole wave. Buying it takes a **100 Talent fee, gone whatever happens**, and stakes every other Talent in hand (not the bank). Clear the wave and the stake comes back ×1.5; clear it perfectly (no damage) ×2. Fall in that wave, or leave the run, and the stake is gone. The fee makes small bets a loss: a cleared wave only pays off from a stake of 200 (a perfect one from 100). Swapping it for another special before the wave gives stake and fee back. Blessings never bring it. The reminder label shows the stake; the dash shows its icon with a full ring; the tally shows the payout, the Game Over screen a lost stake. (`ALL_IN_WIN`, `ALL_IN_PERFECT`) |
 
-Prices and durations are in `SPECIALS`, the fire's odds and timing in `SKYFIRE_KILL_CHANCE`, `SKYFIRE_LEFT_MAX` and `SKYFIRE_SPREAD` (`src/game/core/balance.ts`). A late wave earns about 30–45 Talents, so a special costs several waves of income.
+Prices and durations are in `SPECIALS`, the fire's odds and timing in `SKYFIRE_KILL_CHANCE`, `SKYFIRE_LEFT_MAX` and `SKYFIRE_SPREAD` (`src/game/core/balance.ts`). A wave around wave 20 earns about 70–80 Talents at best, so a special costs a few waves of income.
 
 ## Cheat mode (testing)
 
@@ -282,7 +292,7 @@ Boss health: base × (1 + 0.5 × cycle). Intro and fallen verses are in `src/gam
 
 - Enemy score × combo multiplier. The combo grows with consecutive hits (x1…x5) and resets on a miss or when the player is hit.
 - Wave clear: `wave × 100` + accuracy bonus. A wave with no damage taken gives a **Perfect** bonus (+50 %) and the victory fanfare; other waves clear without it.
-- Talents per wave clear: `2 + wave`.
+- Talents per wave clear: `5 + 2 × wave` (`clearTalents`), plus the bank's interest (see Bank).
 
 ## Haptics
 

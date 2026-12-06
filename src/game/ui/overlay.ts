@@ -1,6 +1,8 @@
-import type { GameSettings, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
+import type { GameSettings, SaveData, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
 import { BUILD, VERSION, config, haptic, openUrl, privacyUrl, send } from '../core/bridge';
 import {
+  ALL_IN_PERFECT,
+  ALL_IN_WIN,
   QUIZ_TIME,
   SPECIALS,
   UPGRADES,
@@ -17,7 +19,7 @@ import {
   type ShipStats,
   type WeaponDef,
 } from '../core/balance';
-import { T, fmt } from '../core/i18n';
+import { T, fmt, fmtAmount, fmtPct } from '../core/i18n';
 import { CHEAT_MAX_WAVE, CHEAT_RICH, CHEAT_TAPS } from '../core/cheats';
 import { roman, stageFor } from '../core/stages';
 import { waveSpec } from '../world/enemies';
@@ -55,13 +57,21 @@ const SVG = {
 const esc = (s: string): string =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
 
+
+type ArmoryTab = 'upgrades' | 'weapons' | 'specials' | 'bank';
+
+/** What swapping out the special waiting in `d` gives back: a bought one in full, a free one nothing. */
+function specialRefund(d: SaveData): number {
+  if (!d.special || d.specialGift) return 0;
+  return (d.special === 'allin' ? (d.specialStake ?? 0) : 0) + specialDef(d.special).cost; // All or Nothing: stake + fee
+}
 export class Overlay {
   private root: HTMLElement;
   private screenEl: HTMLElement;
   private pauseBtn: HTMLButtonElement;
   private screen: Screen = 'title';
   private armoryReturn: ArmoryReturn = 'title';
-  private armoryTab: 'armor' | 'weapons' | 'specials' = 'armor';
+  private armoryTab: ArmoryTab = 'upgrades';
   private iconCache = new Map<string, string>();
   private quizState: { round: QuizRound; answered: boolean } | null = null;
   private quizRaf = 0;
@@ -71,7 +81,7 @@ export class Overlay {
   private installEl: HTMLElement | null = null;
   private installState: 'idle' | 'checking' | 'ready' | 'manual' | 'prompting' | 'done' = 'idle';
   private installCleanup: (() => void) | null = null;
-  private lastGameOver: { score: number; wave: number; talents: number; best: number; isNew: boolean } | null = null;
+  private lastGameOver: { score: number; wave: number; talents: number; best: number; isNew: boolean; lost?: number } | null = null;
   private recheckT: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -518,7 +528,12 @@ export class Overlay {
     if (t.perfectBonus > 0) row(T.perfectBonus, `+${fmt(t.perfectBonus)}`, 'gold');
     for (const b of t.blessings) row(T.calfLabel, `✓ ${esc(b)}`, 'gold');
     if (t.quiz) row(T.quizLabel, `${t.quiz.correct ? '✓' : '✗'} ${esc(t.quiz.text)}`, t.quiz.correct ? 'gold' : 'bad');
+    if (t.allIn) {
+      const gain = (t.allIn.perfect ? ALL_IN_PERFECT : ALL_IN_WIN) - 1;
+      row(T.specials.allin.name, `✓ ${this.coin(16)}+${fmt(t.allIn.payout)} <small>+${fmtPct(gain)}</small>`, 'gold');
+    }
     row(T.talentsEarned, `${this.coin(16)}+${fmt(t.talents)}`, 'gold');
+    if (t.interest > 0) row(T.bankInterest, `${this.icon('bank', 16)}+${fmtAmount(t.interest)}`, 'gold');
     this.set(
       'tally',
       `<div class="card tally-card">
@@ -536,7 +551,7 @@ export class Overlay {
     );
   }
 
-  showGameOver(o: { score: number; wave: number; talents: number; best: number; isNew: boolean }): void {
+  showGameOver(o: { score: number; wave: number; talents: number; best: number; isNew: boolean; lost?: number }): void {
     this.lastGameOver = o;
     this.set(
       'gameover',
@@ -546,6 +561,7 @@ export class Overlay {
         <div class="big-score">${fmt(o.score)}</div>
         <div class="sub">${T.reachedWave(o.wave)} · ${T.best} ${fmt(o.best)}</div>
         <div class="earned">${this.coin(18)}<b>+${fmt(o.talents)}</b><span>${T.talentsKept}</span></div>
+        ${o.lost ? `<div class="lost">${this.icon('allin', 18)}<span>${esc(T.allInLost(fmt(o.lost)))}</span></div>` : ''}
         ${this.updateButton()}
         <button class="btn primary big" data-act="play">${SVG.play}<span>${T.playAgain}</span></button>
         ${this.armoryButton()}
@@ -579,6 +595,8 @@ export class Overlay {
           return `${Math.round(s.maxSpeed)}`;
         case 'crook':
           return `${Math.round(s.pickupRadius + s.magnetRadius)}`;
+        case 'steward':
+          return fmtPct(s.interest);
       }
     };
     return `<div class="stat">${T.upgrades[id].stat}: <b>${f(a)}</b>${b ? ` → <b class="next">${f(b)}</b>` : ''}</div>`;
@@ -608,7 +626,7 @@ export class Overlay {
     const scrollEl = this.screenEl.querySelector('.list') as HTMLElement | null;
     const scroll = scrollEl ? scrollEl.scrollTop : 0;
     let cards = '';
-    if (this.armoryTab === 'armor') {
+    if (this.armoryTab === 'upgrades') {
       for (const u of UPGRADES) {
         const lvl = d.upgrades[u.id] ?? 0;
         const max = lvl >= u.max;
@@ -636,23 +654,51 @@ export class Overlay {
       // bought for the next wave only, one per wave; a different one can be swapped in (full refund,
       // none for a blessing's free special)
       cards += `<p class="tab-note">${esc(T.specialsNote)}</p>`;
-      const refund = d.special && !d.specialGift ? specialDef(d.special).cost : 0;
+      const refund = specialRefund(d);
       for (const s of SPECIALS) {
         const tr = T.specials[s.id];
         const armed = d.special === s.id;
+        // All or Nothing costs everything in hand: a fee, the rest is its stake
+        const allIn = s.id === 'allin';
+        const stake = armed ? (d.specialStake ?? 0) : Math.max(0, d.talents + refund - s.cost);
+        const poor = allIn ? stake < 1 : s.cost > d.talents + refund;
         const action = armed
           ? `<div class="maxed eq">${T.specialReady}</div>`
-          : `<button class="buy ${s.cost > d.talents + refund ? 'poor' : ''}" data-act="buys" data-id="${s.id}">${this.coin(16)}${fmt(s.cost)}</button>`;
+          : `<button class="buy ${poor ? 'poor' : ''}" data-act="buys" data-id="${s.id}">${this.coin(16)}${allIn ? T.allInBuy : fmt(s.cost)}</button>`;
         cards += `<div class="item ${flashId === s.id ? 'flash' : ''} ${armed ? 'equipped' : ''}">
           ${this.icon(s.id, 44)}
           <div class="info">
             <div class="name">${esc(tr.name)} <span class="ref">${esc(tr.ref)}</span></div>
             <div class="desc">${esc(tr.desc)}</div>
-            <div class="stat">${esc(s.dur > 0 ? T.specialLasts(s.dur) : T.specialInstant)}</div>
+            <div class="stat">${esc(allIn ? T.allInStake(fmt(stake), fmt(s.cost)) : s.dur > 0 ? T.specialLasts(s.dur) : T.specialInstant)}</div>
           </div>
           ${action}
         </div>`;
       }
+    } else if (this.armoryTab === 'bank') {
+      // the bank: deposit and withdraw; interest is paid on every wave cleared (Game.waveCleared)
+      const bank = d.bank ?? 0;
+      const rate = computeStats(d.upgrades).interest;
+      const btn = (dir: 'in' | 'out', n: number | 'all'): string => {
+        const have = dir === 'in' ? d.talents : Math.floor(bank);
+        const off = n === 'all' ? have < 1 : have < n;
+        const label = n === 'all' ? T.bankAll : fmt(n);
+        return `<button class="buy bank-btn" data-act="bank" data-dir="${dir}" data-n="${n}" ${off ? 'disabled' : ''}>${label}</button>`;
+      };
+      const btns = (dir: 'in' | 'out'): string => ([10, 100, 1000, 'all'] as const).map((n) => btn(dir, n)).join('');
+      cards += `<div class="item bank-card ${flashId === 'bank' ? 'flash' : ''}">
+          ${this.icon('bank', 44)}
+          <div class="info">
+            <div class="name">${esc(T.bankBalance)}</div>
+            <div class="bank-balance">${this.coin(20)}<b>${fmt(bank)}</b></div>
+            <div class="stat">${esc(T.bankRate(fmtPct(rate)))}</div>
+            <div class="stat">${esc(T.bankNext(fmtAmount(bank * rate)))}</div>
+          </div>
+        </div>
+        <div class="bank-row"><span>${esc(T.bankDeposit)}</span><div class="bank-btns">${btns('in')}</div></div>
+        <div class="bank-row"><span>${esc(T.bankWithdraw)}</span><div class="bank-btns">${btns('out')}</div></div>
+        <p class="tab-note">${esc(T.bankNote)}</p>
+        <p class="tab-note verse">“${esc(T.bankVerse.t)}”<em>${esc(T.bankVerse.r)}</em></p>`;
     } else {
       for (const w of WEAPONS) {
         const owned = d.weapons.owned.includes(w.id);
@@ -705,9 +751,16 @@ export class Overlay {
         </header>
         <p class="verse">“${esc(T.armoryVerse.t)}”<em>${esc(T.armoryVerse.r)}</em></p>
         <div class="tabs">
-          <button class="${this.armoryTab === 'armor' ? 'on' : ''}" data-act="tab" data-id="armor">${T.tabArmor}</button>
-          <button class="${this.armoryTab === 'weapons' ? 'on' : ''}" data-act="tab" data-id="weapons">${T.tabWeapons}</button>
-          <button class="${this.armoryTab === 'specials' ? 'on' : ''}" data-act="tab" data-id="specials">${T.tabSpecials}</button>
+          ${(
+            [
+              ['upgrades', T.tabUpgrades],
+              ['weapons', T.tabWeapons],
+              ['specials', T.tabSpecials],
+              ['bank', T.tabBank],
+            ] as const
+          )
+            .map(([id, label]) => `<button class="${this.armoryTab === id ? 'on' : ''}" data-act="tab" data-id="${id}">${label}</button>`)
+            .join('')}
         </div>
         <div class="list scroll">${cards}</div>
         <footer><button class="btn primary big" data-act="armory-done">${back}</button></footer>
@@ -825,8 +878,9 @@ export class Overlay {
         this.leaveArmory(act === 'armory-done');
         break;
       case 'tab':
-        this.armoryTab = el.dataset.id === 'weapons' ? 'weapons' : el.dataset.id === 'specials' ? 'specials' : 'armor';
+        this.armoryTab = (['weapons', 'specials', 'bank'] as const).find((t) => t === el.dataset.id) ?? 'upgrades';
         this.renderArmory(false);
+        this.screenEl.querySelector('.list')?.scrollTo(0, 0); // a new tab starts at its top
         break;
       case 'buy':
         this.buyUpgrade(el.dataset.id as UpgradeId, el);
@@ -839,6 +893,9 @@ export class Overlay {
         break;
       case 'buys':
         this.buySpecial(el.dataset.id as SpecialId, el);
+        break;
+      case 'bank':
+        this.bankMove(el.dataset.dir === 'out' ? 'out' : 'in', el.dataset.n ?? '0', el);
         break;
       case 'equip': {
         const w = el.dataset.id as WeaponId;
@@ -959,21 +1016,47 @@ export class Overlay {
     this.renderArmory(false, id);
   }
 
-  /** A special for the next wave. Buying another one swaps it (a bought one is refunded in full). */
+  /**
+   * A special for the next wave. Buying another one swaps it (a bought one is refunded in full).
+   * All or Nothing takes every Talent in hand: its fee, and the rest as its stake.
+   */
   private buySpecial(id: SpecialId, el: HTMLElement): void {
     const g = this.g;
     const d = g.save.data;
     const def = SPECIALS.find((s) => s.id === id);
     if (!def || d.special === id) return;
-    const refund = d.special && !d.specialGift ? specialDef(d.special).cost : 0;
-    if (def.cost > d.talents + refund) return this.deny(el);
-    d.talents += refund - def.cost;
+    const purse = d.talents + specialRefund(d);
+    if (id === 'allin') {
+      if (purse - def.cost < 1) return this.deny(el);
+      d.talents = 0;
+      d.specialStake = purse - def.cost; // the fee is gone, whatever happens
+    } else {
+      if (def.cost > purse) return this.deny(el);
+      d.talents = purse - def.cost;
+      d.specialStake = 0;
+    }
     d.special = id;
     d.specialGift = false;
     g.save.commit();
     g.audio.play('uiBuy');
     haptic('success');
     this.renderArmory(false, id);
+  }
+
+  /** The bank: move Talents in (`in`) or out (`out`), `n` of them or `all`. */
+  private bankMove(dir: 'in' | 'out', n: string, el: HTMLElement): void {
+    const g = this.g;
+    const d = g.save.data;
+    const bank = d.bank ?? 0;
+    const have = dir === 'in' ? d.talents : Math.floor(bank);
+    const amount = n === 'all' ? have : Math.min(Number(n) || 0, have);
+    if (amount < 1) return this.deny(el);
+    d.talents += dir === 'in' ? -amount : amount;
+    d.bank = Math.round((bank + (dir === 'in' ? amount : -amount)) * 100) / 100;
+    g.save.commit();
+    g.audio.play('coin', { pitch: dir === 'in' ? 1.1 : 0.9 });
+    haptic('light');
+    this.renderArmory(false, 'bank');
   }
 
   private buyWeapon(id: WeaponId, el: HTMLElement): void {
