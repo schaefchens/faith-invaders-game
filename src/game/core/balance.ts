@@ -129,8 +129,9 @@ export interface SpecialDef {
 }
 
 /**
- * Specials: late-game content. Each is bought in the Armory for the NEXT wave only (one per wave)
- * and is lost when that wave ends, used or not. Fired by tapping both sticks at once.
+ * Specials: late-game content. Each is bought in the Armory for the NEXT wave only (one kind per
+ * wave, up to SPECIAL_MAX_CHARGES charges of it) and is lost when that wave ends, used or not.
+ * Fired by tapping both sticks at once, one charge per tap.
  */
 export const SPECIALS: readonly SpecialDef[] = [
   { id: 'jar', cost: 50, dur: 0 },
@@ -142,6 +143,9 @@ export const SPECIALS: readonly SpecialDef[] = [
 ];
 
 export const specialDef = (id: SpecialId): SpecialDef => SPECIALS.find((s) => s.id === id) ?? SPECIALS[0];
+
+/** Charges of one special a wave can hold, each bought at full price (All or Nothing: always one). */
+export const SPECIAL_MAX_CHARGES = 3;
 
 /**
  * All or Nothing: buying it costs a fee (its `cost`, gone either way) and stakes ALL the other Talents
@@ -156,12 +160,23 @@ export const ALL_IN_PERFECT = 2;
 export const clearTalents = (wave: number): number => 5 + 2 * wave;
 
 /**
- * The bank (Armory): Talents stashed there earn interest on every wave cleared, and the interest
- * earns interest too. The rate: BANK_INTEREST_BASE, plus BANK_INTEREST_STEP per Faithful Steward
- * level (see ShipStats.interest). The bank is never lost.
+ * The bank (Armory): on every wave cleared it pays interest on its balance into the player's hand.
+ * The balance itself stays, so interest only earns interest once the player deposits it again.
+ * The rate: BANK_INTEREST_BASE, plus BANK_INTEREST_STEP per Faithful Steward level (see
+ * ShipStats.interest). The bank is never lost.
  */
 export const BANK_INTEREST_BASE = 0.01;
 export const BANK_INTEREST_STEP = 0.008; // 5 levels: 1 % → 5 %
+
+/**
+ * One wave's payout from the bank, in whole Talents. What is below one whole Talent is owed
+ * (`carry`) and added to the next payout, so small balances get paid too, just less often.
+ */
+export function bankPayout(bank: number, rate: number, carry = 0): { paid: number; carry: number } {
+  const due = bank * rate + carry;
+  const paid = Math.floor(due + 1e-9);
+  return { paid, carry: Math.max(0, Math.round((due - paid) * 100) / 100) };
+}
 
 /**
  * A blessing (right quiz answer, fallen Golden Calf) brings one of three, by chance: a permanent

@@ -60,12 +60,16 @@ export interface SaveData {
   settings: GameSettings;
   /** The special bought for the next wave (spent when that wave starts). */
   special?: SpecialId | null;
-  /** That special was a blessing, not bought: swapping it in the Armory refunds nothing. */
+  /** How many charges of `special` (1–3; All or Nothing always 1). */
+  specialCharges?: number;
+  /** One charge of that special was a blessing, not bought: swapping it in the Armory refunds nothing for that charge. */
   specialGift?: boolean;
   /** All or Nothing: the Talents staked on the next wave. */
   specialStake?: number;
-  /** Talents in the bank (Armory): they earn interest on every wave cleared. May have a fraction. */
+  /** Talents in the bank (Armory): it pays interest into `talents` on every wave cleared. May have a fraction. */
   bank?: number;
+  /** Bank interest owed below one whole Talent; added to the next payout. */
+  bankCarry?: number;
   stats: { gamesPlayed: number; redeemed: number };
   tutorialDone: boolean;
 }

@@ -3,6 +3,8 @@ import { AudioEngine } from './audio';
 import { config, haptic, send, setHapticsEnabled } from './core/bridge';
 import {
   ALL_IN_PERFECT,
+  bankPayout,
+  SPECIAL_MAX_CHARGES,
   ALL_IN_WIN,
   BLESSING_LEVEL_CHANCE,
   BLESSING_SPECIAL_CHANCE,
@@ -103,7 +105,7 @@ export interface TallyData {
   quiz?: { correct: boolean; text: string };
   /** Permanent upgrades from the Golden Calf this wave. */
   blessings: string[];
-  /** Interest the bank earned this wave (may have a fraction). */
+  /** Talents the bank paid out for this wave (into the hand). */
   interest: number;
   /** All or Nothing was staked on this wave: what came back. */
   allIn?: { stake: number; payout: number; perfect: boolean };
@@ -189,9 +191,9 @@ export class Game {
   mirrorBeamTop = 0;
   /** True while the mirrored Dove fires: its shots don't count for accuracy or the combo. */
   private mirrorFiring = false;
-  /** The special bought for this wave (one per wave; lost when the wave ends), and whether it was used. */
+  /** The special bought for this wave (one kind per wave; lost when the wave ends), and its charges left. */
   special: SpecialId | null = null;
-  specialUsed = false;
+  specialLeft = 0;
   /** All or Nothing: the Talents at stake this wave (0: none), and what a fall cost this run. */
   stake = 0;
   private stakeLost = 0;
@@ -379,12 +381,14 @@ export class Game {
     this.ws = { shots: 0, hits: 0, redeemed: 0, damaged: false, talents: 0, blessings: [] };
     // the special bought in the Armory belongs to this wave
     this.special = this.save.data.special ?? null;
-    this.specialUsed = false;
+    this.specialLeft = 0;
     this.stake = 0;
     if (this.special) {
       // All or Nothing: the stake rides on this wave (it left the purse when it was bought)
       if (this.special === 'allin') this.stake = this.save.data.specialStake ?? 0;
+      this.specialLeft = this.special === 'allin' ? 1 : clamp(this.save.data.specialCharges ?? 1, 1, SPECIAL_MAX_CHARGES);
       this.save.data.special = null;
+      this.save.data.specialCharges = 0;
       this.save.data.specialGift = false;
       this.save.data.specialStake = 0;
       this.save.commit();
@@ -496,10 +500,15 @@ export class Game {
     this.score += waveBonus + accuracyBonus + perfectBonus;
     this.addTalents(clearTalents(this.wave));
     const d = this.save.data;
-    // the bank: interest on everything in it, and so on the interest of earlier waves too
-    const bank = d.bank ?? 0;
-    const interest = bank * this.player.stats.interest;
-    if (interest > 0) d.bank = Math.round((bank + interest) * 100) / 100;
+    // the bank pays its interest into the hand; the balance stays the same, so interest only
+    // earns interest once the player deposits it again
+    const { paid: interest, carry } = bankPayout(d.bank ?? 0, this.player.stats.interest, d.bankCarry);
+    d.bankCarry = carry;
+    if (interest > 0) {
+      d.talents += interest;
+      d.lifetimeTalents += interest;
+      this.runTalents += interest;
+    }
     // All or Nothing: the stake comes back with +50 %, or +100 % for a perfect wave
     let allIn: TallyData['allIn'];
     if (this.stake > 0) {
@@ -620,6 +629,7 @@ export class Game {
     } else if (roll < BLESSING_LEVEL_CHANCE + BLESSING_SPECIAL_CHANCE && !d.special) {
       const special = pick(SPECIALS.filter((s) => s.id !== 'allin')).id; // a gift never stakes your Talents
       d.special = special;
+      d.specialCharges = 1;
       d.specialGift = true;
       this.save.commit();
       return { special };
@@ -973,17 +983,21 @@ export class Game {
   }
 
   // -------------------------------------------------------------------------
-  // specials (Armory, one per wave; both sticks tapped at once)
+  // specials (Armory, one kind per wave, up to three charges; both sticks tapped at once)
   // -------------------------------------------------------------------------
 
-  /** Fires the special bought for this wave, once. */
+  /**
+   * Fires one charge of the special bought for this wave. A timed one fired while it still runs
+   * adds its full time to what is left, so no charge is wasted.
+   */
   useSpecial(): void {
     const id = this.special;
     const p = this.player;
-    if (!id || id === 'allin' || this.specialUsed || !p.visible) return; // All or Nothing works by itself
+    if (!id || id === 'allin' || this.specialLeft <= 0 || !p.visible) return; // All or Nothing works by itself
     if (this.phase !== 'intro' && this.phase !== 'combat') return;
-    this.specialUsed = true;
+    this.specialLeft--;
     const def = specialDef(id);
+    const time = (p.special?.id === id ? p.special.t : 0) + def.dur;
     haptic('heavy');
     this.floats.add(p.x, p.y - 48, T.specials[id].name, '#ffe08a', 13, 1.4);
     switch (id) {
@@ -997,20 +1011,20 @@ export class Game {
         this.skyfire();
         break;
       case 'tower':
-        p.special = { id, t: def.dur, dur: def.dur };
+        p.special = { id, t: time, dur: time };
         this.audio.play('specialTower');
         this.rings.add(p.x, p.y - 2, 10, 46, 0.5, 'rgba(255,226,150,1)', 4);
         this.parts.burst(p.x, p.y, 24, 'gold', { speed: 170, size: 6, life: 0.6 });
         break;
       case 'samson':
-        p.special = { id, t: def.dur, dur: def.dur };
+        p.special = { id, t: time, dur: time };
         this.audio.play('specialSamson');
         this.shakeIt(6);
         this.rings.add(p.x, p.y - 4, 8, 50, 0.45, 'rgba(255,150,70,1)', 4);
         this.parts.burst(p.x, p.y, 26, 'orange', { speed: 190, size: 6, life: 0.55 });
         break;
       case 'mirror': {
-        p.special = { id, t: def.dur, dur: def.dur };
+        p.special = { id, t: time, dur: time };
         this.audio.play('specialMirror');
         const mx = WORLD_W - p.x;
         this.rings.add(mx, p.y, 8, 44, 0.45, 'rgba(150,240,255,1)', 3);

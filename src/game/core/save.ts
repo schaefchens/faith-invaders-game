@@ -1,6 +1,6 @@
 import type { GameSettings, SaveData, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
 import { config, send } from './bridge';
-import { SPECIALS, UPGRADES, WEAPONS, WEAPON_MAX_LEVEL } from './balance';
+import { SPECIAL_MAX_CHARGES, SPECIALS, UPGRADES, WEAPONS, WEAPON_MAX_LEVEL } from './balance';
 
 const LS_KEY = 'faith-invaders:save:v1';
 
@@ -75,9 +75,15 @@ export function sanitizeSave(raw: unknown): SaveData {
       flashes: bool(sIn.flashes, d.settings.flashes),
     },
     special: SPECIALS.some((s) => s.id === r.special) ? (r.special as SpecialId) : null,
+    specialCharges: !SPECIALS.some((s) => s.id === r.special)
+      ? 0
+      : r.special === 'allin'
+        ? 1
+        : Math.min(SPECIAL_MAX_CHARGES, Math.max(1, num(r.specialCharges, 1))),
     specialGift: bool(r.specialGift, false),
     specialStake: r.special === 'allin' ? num(r.specialStake, 0) : 0,
     bank: amount(r.bank),
+    bankCarry: amount(r.bankCarry),
     stats: { gamesPlayed: num(stIn.gamesPlayed, 0), redeemed: num(stIn.redeemed, 0) },
     tutorialDone: bool(r.tutorialDone, false),
   };

@@ -70,6 +70,8 @@ export interface Strings {
   specialReady: string;
   specialLasts: (seconds: number) => string;
   specialInstant: string;
+  /** Armory: charges of the armed special, e.g. "Charges 2/3". */
+  specialCharges: (n: number, max: number) => string;
   /** In-game reminder while a bought special waits to be used. */
   specialHint: string;
   /** All or Nothing: buy button, the stake (Armory), the in-game reminder, the outcome. */
@@ -262,10 +264,11 @@ const en: Strings = {
       ref: 'Mark 12:44',
     },
   },
-  specialsNote: 'One special per wave, bought for the next wave only. Unused, it is gone when the wave ends. To use it: let go of both sticks, then tap both at once.',
+  specialsNote: 'One special per wave, bought for the next wave only: up to 3 charges of the same one. Unused charges are gone when the wave ends. To fire one: let go of both sticks, then tap both at once.',
   specialReady: 'READY',
   specialLasts: (s) => `Lasts ${s} s`,
   specialInstant: 'Instant',
+  specialCharges: (n, max) => `Charges ${n}/${max}`,
   specialHint: 'Tap both sticks at once',
   allInBuy: 'All',
   allInStake: (n, fee) => `Stake: ${n} Talents · fee ${fee}`,
@@ -276,7 +279,7 @@ const en: Strings = {
     t: 'Thou oughtest therefore to have put my money to the exchangers, and then at my coming I should have received mine own with usury.',
     r: 'Matthew 25:27',
   },
-  bankNote: 'Talents in the bank earn interest on every wave you clear, and the interest earns interest too. The bank is never lost, not even when you fall. The Faithful Steward (Upgrades) raises the rate.',
+  bankNote: 'After every wave you clear, the bank pays you interest in Talents to spend. Deposit them too, and they earn interest as well. The bank is never lost, not even when you fall. The Faithful Steward (Upgrades) raises the rate.',
   bankBalance: 'In the bank',
   bankRate: (p) => `Interest: ${p} per wave cleared`,
   bankNext: (n) => `Next wave cleared: +${n}`,
@@ -537,10 +540,11 @@ const de: Strings = {
       ref: 'Mk 12,44',
     },
   },
-  specialsNote: 'Ein Special pro Welle, gekauft nur für die nächste Welle. Unbenutzt verfällt es am Ende der Welle. So löst du es aus: beide Sticks loslassen, dann beide gleichzeitig antippen.',
+  specialsNote: 'Ein Special pro Welle, gekauft nur für die nächste Welle: bis zu 3 Ladungen desselben. Unbenutzte Ladungen verfallen am Ende der Welle. So löst du eine aus: beide Sticks loslassen, dann beide gleichzeitig antippen.',
   specialReady: 'BEREIT',
   specialLasts: (s) => `Dauer ${s} s`,
   specialInstant: 'Sofort',
+  specialCharges: (n, max) => `Ladungen ${n}/${max}`,
   specialHint: 'Beide Sticks gleichzeitig antippen',
   allInBuy: 'Alles',
   allInStake: (n, fee) => `Einsatz: ${n} Talente · Gebühr ${fee}`,
@@ -551,7 +555,7 @@ const de: Strings = {
     t: 'So solltest du mein Geld zu den Wechslern getan haben, und wenn ich gekommen wäre, hätte ich das Meine zu mir genommen mit Wucher.',
     r: 'Matthäus 25,27',
   },
-  bankNote: 'Talente in der Bank bringen Zinsen für jede Welle, die du schaffst, und die Zinsen bringen wieder Zinsen. Die Bank geht nie verloren, auch nicht, wenn du fällst. Der Treue Haushalter (Upgrades) erhöht den Zinssatz.',
+  bankNote: 'Nach jeder Welle, die du schaffst, zahlt dir die Bank Zinsen aus, als Talente zum Ausgeben. Zahlst du sie mit ein, bringen auch sie Zinsen. Die Bank geht nie verloren, auch nicht, wenn du fällst. Der Treue Haushalter (Upgrades) erhöht den Zinssatz.',
   bankBalance: 'In der Bank',
   bankRate: (p) => `Zinsen: ${p} pro geschaffter Welle`,
   bankNext: (n) => `Nächste geschaffte Welle: +${n}`,
@@ -748,13 +752,6 @@ export function fmt(n: number): string {
   return Math.floor(n)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, T.thousands);
-}
-
-/** An amount that may have a fraction (bank interest): one decimal below 10, whole above. */
-export function fmtAmount(n: number): string {
-  if (n >= 10) return fmt(Math.round(n));
-  const v = (Math.floor(n * 10) / 10).toFixed(1);
-  return T.locale === 'de' ? v.replace('.', ',') : v;
 }
 
 /** A rate as a percentage: 0.015 → "1.5%" / "1,5 %". */

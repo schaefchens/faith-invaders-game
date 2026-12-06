@@ -112,10 +112,10 @@ Weapons: Sower's Seeds 60, Dove Seekers 90, Ray of Glory 120 Talents.
 ### Bank
 
 The Armory's fourth tab (Matthew 25:27). Two buttons, usable at any time: **Deposit all** puts every Talent in hand into the bank, **Withdraw all** takes the whole bank out (whole Talents; a fraction stays). Only Talents in hand can be spent.
-- **Interest on every wave cleared** (boss waves too): the whole balance grows by the rate, so interest earns interest. 1 % per wave, +0.8 % per Faithful Steward level, up to 5 %. 1,000 Talents at 5 % become about 1,630 after 10 waves and 2,650 after 20.
+- **Interest paid out on every wave cleared** (boss waves too), into the Talents in hand: the balance itself stays the same. Interest only earns interest once the player deposits it again, so compounding takes a trip to the Armory. 1 % per wave, +0.8 % per Faithful Steward level, up to 5 %: 1,000 Talents at 5 % pay 50 a wave. Payouts are whole Talents; what is below one Talent is owed and added to the next payout (`bankCarry`), so small balances get paid too, just less often.
 - The bank is **never lost**, not at Game Over and not with All or Nothing (that special only stakes the Talents in hand).
 - The balance keeps fractions (to the cent); the Armory shows it rounded down.
-- The wave tally shows the interest as "Bank interest". The numbers are `BANK_INTEREST_BASE` and `BANK_INTEREST_STEP` in `balance.ts`; the interest is paid in `Game.waveCleared`.
+- The wave tally shows the interest as "Bank interest". The numbers are `BANK_INTEREST_BASE` and `BANK_INTEREST_STEP` in `balance.ts`; the payout is `bankPayout`, paid in `Game.waveCleared`.
 
 ### Weapon upgrades
 
@@ -159,7 +159,7 @@ These upgrades support different play styles: *tanky* (Shield + Breastplate), *s
 
 ## Specials
 
-Late-game content, bought in the Armory's third tab. A special is **one charge for the next wave**: it is armed when that wave starts and lost when it ends, used or not. Only one can be bought at a time; buying another swaps it and refunds the first in full. A blessing may bring one for free (no refund when swapped). Fire it by tapping both sticks at once (see Controls). A reminder label sits above the sticks during the intro and the first 4 s of the wave; the dash shows the special's icon with a dashed ring while it waits and a countdown ring while it runs.
+Late-game content, bought in the Armory's third tab. A special is bought **for the next wave**: it is armed when that wave starts and lost when it ends, used or not. Only one kind at a time, but **up to 3 charges** of it (`SPECIAL_MAX_CHARGES`), each at full price: buying the armed one again adds a charge. Buying another kind swaps it and refunds every bought charge in full. A blessing may bring one charge for free (no refund for that charge when swapped). Fire one charge by tapping both sticks at once (see Controls). A timed special fired while it still runs adds its full time to what is left, so no charge is wasted. All or Nothing is always a single charge. A reminder label sits above the sticks during the intro and the first 4 s of the wave ("×3" with more than one charge); the dash shows the special's icon with a dashed ring while it waits and a countdown ring while it runs, and a small number for the charges still to fire.
 
 | Special | Cost | Effect |
 |---|---|---|

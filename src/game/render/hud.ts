@@ -321,11 +321,12 @@ export function drawControls(ctx: Ctx, g: Game): void {
 
 /** A bought special waits: remind the player at the start of the wave how to fire it (All or Nothing: what is at stake). */
 function drawSpecialHint(ctx: Ctx, g: Game): void {
-  if (!g.special || g.specialUsed || g.paused) return;
+  if (!g.special || g.specialLeft <= 0 || g.paused) return;
   const early = g.phase === 'intro' || (g.phase === 'combat' && g.phaseT < 4);
   if (!early || (g.tutorial.active && g.wave === 1)) return;
   const L = g.L;
-  const text = `${T.specials[g.special].name} · ${g.special === 'allin' ? T.allInHint(fmt(g.stake)) : T.specialHint}`;
+  const name = T.specials[g.special].name + (g.specialLeft > 1 ? ` ×${g.specialLeft}` : '');
+  const text = `${name} · ${g.special === 'allin' ? T.allInHint(fmt(g.stake)) : T.specialHint}`;
   ctx.font = `700 12px ${FONT_UI}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -641,9 +642,9 @@ function drawDash(ctx: Ctx, g: Game, d: Rect): void {
     bx += 21;
   }
   // the special bought for this wave: waiting (gently pulsing, dashed ring) or running (ring counts down);
-  // All or Nothing runs all wave long (full ring)
+  // All or Nothing runs all wave long (full ring). A number counts the charges still to fire.
   const sp = p.special;
-  if (sp || (g.special && !g.specialUsed)) {
+  if (sp || (g.special && g.specialLeft > 0)) {
     const id = sp ? sp.id : g.special!;
     const wait = !sp && id !== 'allin';
     icon(ctx, id, bx, y, 17, wait ? 0.75 + 0.25 * Math.sin(g.t * 3) : 1);
@@ -660,6 +661,16 @@ function drawDash(ctx: Ctx, g: Game, d: Rect): void {
       ctx.arc(bx, y, 10, -Math.PI / 2, -Math.PI / 2 + (sp ? Math.max(0, sp.t / sp.dur) : 1) * TAU);
     }
     ctx.stroke();
+    if (id !== 'allin' && g.specialLeft > 0 && (g.specialLeft > 1 || sp)) {
+      ctx.font = `800 9px ${FONT_UI}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(10,10,30,0.95)';
+      ctx.strokeText(String(g.specialLeft), bx + 9, y + 8);
+      ctx.fillStyle = '#ffe08a';
+      ctx.fillText(String(g.specialLeft), bx + 9, y + 8);
+    }
     bx += 22;
   }
   if (g.scrollCaught) {
