@@ -34,6 +34,8 @@ Permanent progress always comes from the Armory (Talents), the Golden Calf (stan
 
 With nothing left to level, or a special already waiting for the next wave, the blessing brings Talents instead. The title screen shows an "Arcade mode" badge in arcade mode.
 
+**A run lasts until Game Over.** Leaving it (Main menu, the host's `restart`, or closing the app) keeps it in the save (`SaveData.run`, written by `Game.saveRun`), and the title screen's Play button reads **"Continue · Wave N"**: it goes on at that wave. Left between waves (tally, quiz, Armory), the next wave comes; left during a wave, that wave starts over, from the score it began with and with the lives left at that moment (a life lost stays lost). The special armed for a wave is used up when it starts, so leaving mid-wave loses it and any All or Nothing stake, as before. A wrong quiz answer's shieldless wave is kept too. Only Game Over ends the run; the next Play starts at wave 1, so the easy waves can't be replayed for money. Cheat mode starts at its own wave and leaves the saved run alone. Boosts, capsules and Grace lives are not kept (arcade mode's included).
+
 ## Controls
 
 Two virtual joysticks in a control panel at the bottom of the screen (on landscape screens they sit in the side margins).
@@ -111,7 +113,7 @@ Weapons: Sower's Seeds 60, Dove Seekers 90, Ray of Glory 120 Talents.
 
 ### Bank
 
-The Armory's fourth tab (Matthew 25:27). Two buttons, usable at any time: **Deposit all** puts every Talent in hand into the bank, **Withdraw all** takes the whole bank out (whole Talents; a fraction stays). Only Talents in hand can be spent.
+The Armory's fourth tab (Matthew 25:27). Two buttons, usable at any time: **Deposit all** puts every Talent in hand into the bank, **Withdraw all** takes the whole bank out, **less a 10 % fee** (`BANK_WITHDRAW_FEE`; whole Talents reach the hand, the rest is gone), so moving money around has a price. The button shows what reaches the hand. Only Talents in hand can be spent.
 - **Interest paid out on every wave cleared** (boss waves too), into the Talents in hand: the balance itself stays the same. Interest only earns interest once the player deposits it again, so compounding takes a trip to the Armory. 1 % per wave, +0.8 % per Faithful Steward level, up to 5 %: 1,000 Talents at 5 % pay 50 a wave. Payouts are whole Talents; what is below one Talent is owed and added to the next payout (`bankCarry`), so small balances get paid too, just less often.
 - The bank is **never lost**, not at Game Over and not with All or Nothing (that special only stakes the Talents in hand).
 - The balance keeps fractions (to the cent); the Armory shows it rounded down.
@@ -168,9 +170,9 @@ Late-game content, bought in the Armory's third tab. A special is bought **for t
 | **Fire from Heaven** (1 Kings 18:38) | 220 | Every enemy shot and shockwave on screen is gone at once. Then a column of fire falls on every enemy on screen, one by one over 0.75 s (no enemy shot gets through meanwhile). Each strike breaks the enemy's ward and either burns it up (2 in 3) or leaves it at a random 0–10 % of its health. A Brimstone it burns up doesn't burst. Bosses are not hit. |
 | **Samson's Strength** (Judg 16:28) | 150 | 6 s: the weapon deals double damage (tap shots, charged shots and the Ray). Mighty shots glow orange. |
 | **Two by Two** (Gen 7:9) | 180 | 5 s: a second Dove mirrors yours on the other side of the field (`x → 360 − x`) and fires everything you fire, at full damage, including the Ray. It can't be hit and doesn't collect pickups; its shots don't count for accuracy or the combo. |
-| **All or Nothing** (Mark 12:44) | 100 fee + all other Talents in hand | A bet, not fired: it works by itself for the whole wave. Buying it takes a **100 Talent fee, gone whatever happens**, and stakes every other Talent in hand (not the bank). Clear the wave and the stake comes back ×1.5; clear it perfectly (no damage) ×2. Fall in that wave, or leave the run, and the stake is gone. The fee makes small bets a loss: a cleared wave only pays off from a stake of 200 (a perfect one from 100). Swapping it for another special before the wave gives stake and fee back. Blessings never bring it. The reminder label shows the stake; the dash shows its icon with a full ring; the tally shows the payout, the Game Over screen a lost stake. (`ALL_IN_WIN`, `ALL_IN_PERFECT`) |
+| **All or Nothing** (Mark 12:44) | fee (100, doubling) + all other Talents in hand | A bet, not fired: it works by itself for the whole wave. Buying it takes a **fee, gone whatever happens**, and stakes every other Talent in hand (not the bank). The fee is 100 and **doubles every time it is played** (100, 200, 400, 800 …; counted when its wave starts in `allInPlays`, never reset), so it can't farm early waves for long. Clear the wave and the stake comes back ×1.5; clear it perfectly (no damage) ×2. Fall in that wave, or leave the run, and the stake is gone. The fee makes small bets a loss: a cleared wave only pays off from a stake of twice the fee (a perfect one from the fee). Swapping it for another special before the wave gives stake and fee back. Blessings never bring it, but a right quiz answer rarely offers a free round (see Scroll of Wisdom). The reminder label shows the stake; the dash shows its icon with a full ring; the tally shows the payout, the Game Over screen a lost stake. (`allInFee`, `ALL_IN_WIN`, `ALL_IN_PERFECT`) |
 
-Prices and durations are in `SPECIALS`, the fire's odds and timing in `SKYFIRE_KILL_CHANCE`, `SKYFIRE_LEFT_MAX` and `SKYFIRE_SPREAD` (`src/game/core/balance.ts`). A wave around wave 20 earns about 70–80 Talents at best, so a special costs a few waves of income.
+Prices and durations are in `SPECIALS`, the fire's odds and timing in `SKYFIRE_KILL_CHANCE`, `SKYFIRE_LEFT_MAX` and `SKYFIRE_SPREAD` (`src/game/core/balance.ts`). A wave around wave 20 earns about 30 Talents in coins plus its clear bonus (55; 110 for the boss wave), so a special costs a few waves of income.
 
 ## Cheat mode (testing)
 
@@ -215,6 +217,7 @@ Once per wave, including boss waves, a glowing **Scroll of Wisdom** flutters acr
 When the wave is cleared, a **quiz** with 4 shuffled answers appears before the tally. A **timer bar runs down in 7 s** (`QUIZ_TIME`), turns red at the end, and ticks in the last seconds. **No answer in time counts as a wrong answer** ("Time's up"). The countdown only runs while the game is visible. There are 34 questions in English (KJV names) and German (Luther 1912), and none repeats within a run.
 
 - **Right answer:** a blessing (see Blessings above): a free **permanent +1 level** of a random Armory upgrade (never a weapon level), a free special for the next wave, or Talents, 1 in 3 each.
+- **Rarely, an offer instead** (`FREE_ALL_IN_CHANCE`, 10 % of right answers, only with no special waiting and at least `FREE_ALL_IN_MIN` = 100 Talents in hand): a **free round of All or Nothing** for the next wave, announced by a little tune (`allInOffer`). The card shows the stake and two buttons, *No, thanks* and *Accept*; the player must choose before going on. Accepted, every Talent in hand is staked, with no fee and without counting towards the fee's doubling (the Armory card reads "no fee"; swapping it refunds the stake). Declined, an ordinary blessing comes instead.
 - **Wrong answer:** the correct answer and its reference are shown, and **the next wave is played without any shield**. It starts at 0 and shield pickups don't restore it, so the first hit costs a life. A red banner hint announces it, and the tally shows the outcome.
 
 The game sends `{ type: 'quizAnswered', correct, question, timedOut }` to the host app. Questions live in `src/game/core/quiz.ts`.
@@ -292,7 +295,7 @@ Boss health: base × (1 + 0.5 × cycle). Intro and fallen verses are in `src/gam
 
 - Enemy score × combo multiplier. The combo grows with consecutive hits (x1…x5) and resets on a miss or when the player is hit.
 - Wave clear: `wave × 100` + accuracy bonus. A wave with no damage taken gives a **Perfect** bonus (+50 %) and the victory fanfare; other waves clear without it.
-- Talents per wave clear: `5 + 2 × wave` (`clearTalents`), plus the bank's interest (see Bank).
+- Talents per wave clear: `5 + 2 × wave`, plus a late-wave bonus of +10 for every ten waves past the first ten: +10 for waves 11–20, +20 for 21–30 … +90 for 91–100 (`clearTalents`, `WAVE_BONUS_EVERY`, `WAVE_BONUS_STEP`). Wave 9 gives 23, wave 11 37, wave 21 67, wave 49 143, so playing on pays better than restarting the easy waves. **Boss waves** (every fifth) pay it twice (`BOSS_CLEAR_MUL`): wave 5 30, wave 10 50, wave 20 110, wave 50 290, wave 100 590, on top of the boss's shower of coins. Plus the bank's interest (see Bank).
 
 ## Haptics
 

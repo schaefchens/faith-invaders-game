@@ -42,6 +42,7 @@ export type SfxName =
   | 'waveClear'
   | 'gameOver'
   | 'newHighScore'
+  | 'allInOffer'
   | 'uiTap'
   | 'uiOpen'
   | 'uiBuy'
@@ -461,6 +462,35 @@ export const SFX: Record<SfxName, SfxDef> = {
       s.pad(['C5', 'E5', 'G5', 'C6'].map(hz), { at: 0.38, dur: 1.2, gain: 0.07, attack: 0.03, release: 0.7, cutoff: 3000, wet: 0.5 });
       brass(s, hz('C5'), 0.38, 1.0, 0.05);
       return Math.max(end, s.t0 + 1.6, sparkles(s, 8, 0.8, 0.04, 0.4));
+    },
+  },
+
+  allInOffer: {
+    priority: true,
+    duck: 2,
+    fn: (s) => {
+      // the quiz's rare offer: a rising call, coins jingling, and a chord left open (Asus): a question
+      const mel: [string, number, number][] = [
+        ['D5', 0, 0.1],
+        ['F#5', 0.11, 0.1],
+        ['A5', 0.22, 0.1],
+        ['D6', 0.33, 0.18],
+        ['C#6', 0.55, 0.1],
+        ['D6', 0.66, 0.1],
+        ['E6', 0.77, 0.55],
+      ];
+      let end = s.t0;
+      for (const [n, at, d] of mel) {
+        s.tone({ type: 'square', freq: hz(n), at, dur: d, gain: 0.035, filter: { type: 'lowpass', freq: 3800 }, wet: 0.25 });
+        end = s.tone({ type: 'triangle', freq: hz(n), at, dur: d + 0.08, gain: 0.08, wet: 0.3 });
+      }
+      for (let i = 0; i < 3; i++) {
+        s.tone({ type: 'square', freq: hz('B6'), at: 0.36 + i * 0.09, gain: 0.022, dur: 0.05, filter: { type: 'lowpass', freq: 6500 } });
+        s.tone({ type: 'square', freq: hz('E7'), at: 0.405 + i * 0.09, gain: 0.022, dur: 0.07, filter: { type: 'lowpass', freq: 6500 } });
+      }
+      s.pad(['A4', 'D5', 'E5'].map(hz), { at: 0.77, dur: 0.9, gain: 0.06, attack: 0.04, release: 0.6, cutoff: 2600, wet: 0.45 });
+      s.tone({ type: 'triangle', freq: hz('A2'), at: 0.77, dur: 0.9, gain: 0.1, hold: true, release: 0.4 });
+      return Math.max(end, s.t0 + 1.7, sparkles(s, 5, 0.6, 0.035, 0.8));
     },
   },
 

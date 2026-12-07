@@ -4,6 +4,9 @@ import {
   ALL_IN_PERFECT,
   bankPayout,
   ALL_IN_WIN,
+  allInFee,
+  BANK_WITHDRAW_FEE,
+  bankWithdrawal,
   QUIZ_TIME,
   SPECIAL_MAX_CHARGES,
   SPECIALS,
@@ -65,7 +68,8 @@ type ArmoryTab = 'upgrades' | 'weapons' | 'specials' | 'bank';
 /** What swapping out the special waiting in `d` gives back: every bought charge in full, a free one nothing. */
 function specialRefund(d: SaveData): number {
   if (!d.special) return 0;
-  if (d.special === 'allin') return (d.specialStake ?? 0) + specialDef('allin').cost; // stake + fee (never a gift)
+  // All or Nothing: stake + fee (a free round from the quiz had no fee)
+  if (d.special === 'allin') return (d.specialStake ?? 0) + (d.specialGift ? 0 : allInFee(d.allInPlays ?? 0));
   const bought = Math.max(0, (d.specialCharges ?? 1) - (d.specialGift ? 1 : 0));
   return bought * specialDef(d.special).cost;
 }
@@ -213,6 +217,8 @@ export class Overlay {
       return;
     }
     const d = this.g.save.data;
+    // a run in progress: Play continues it (not in cheat mode, which starts at its own wave)
+    const run = this.g.cheatMode ? null : d.run;
     this.set(
       'title',
       `<div class="title-screen">
@@ -225,7 +231,7 @@ export class Overlay {
         </div>
         <div class="title-spacer"></div>
         <div class="menu">
-          <button class="btn primary big" data-act="play">${SVG.play}<span>${T.play}</span></button>
+          <button class="btn primary big" data-act="play">${SVG.play}<span>${run ? esc(T.continueRun(run.wave)) : T.play}</span></button>
           ${this.armoryButton()}
           ${this.toggles()}
           ${this.exitBtn()}
@@ -280,6 +286,10 @@ export class Overlay {
         <div class="quiz-timer" role="progressbar" aria-label="time"><i></i></div>
         <div class="quiz-answers">${answers}</div>
         <div class="quiz-result" hidden></div>
+        <div class="offer-actions" hidden>
+          <button class="btn" data-act="offer" data-yes="0"><span>${esc(T.offerDecline)}</span></button>
+          <button class="btn primary" data-act="offer" data-yes="1"><span>${esc(T.offerAccept)}</span></button>
+        </div>
         <button class="btn primary big" data-act="quiz-continue" hidden><span>${T.continue}</span>${SVG.play}</button>
         <p class="verse quiz-verse">“${esc(T.quizVerse.t)}”<em>${esc(T.quizVerse.r)}</em></p>
       </div>`,
@@ -330,15 +340,12 @@ export class Overlay {
       b.classList.add(j === st.round.correct ? 'right' : j === i ? 'wrong' : 'dim');
     });
     let html: string;
-    if (res.correct) {
-      const reward = res.upgrade
-        ? `${this.icon(res.upgrade, 28)}${esc(T.quizReward(T.upgrades[res.upgrade].name))}`
-        : res.weapon
-          ? `${this.icon(res.weapon, 28)}${esc(T.quizReward(T.weapons[res.weapon].name))}`
-          : res.special
-            ? `${this.icon(res.special, 28)}${esc(T.blessSpecial(T.specials[res.special].name))}`
-            : esc(T.quizRewardTalents(res.talents ?? 0));
-      html = `<b>${esc(T.quizRight)}</b><span class="reward">${reward}</span>`;
+    if (res.offer !== undefined) {
+      // the rare offer: a free All or Nothing round, yes or no (only the right answer stays, to keep the card short)
+      html = `<b>${esc(T.quizRight)}</b><span class="reward">${this.icon('allin', 28)}${esc(T.offerTitle)}</span><span>${esc(T.offerBody(fmt(res.offer)))}</span>`;
+      this.screenEl.querySelectorAll<HTMLElement>('.answer:not(.right)').forEach((b) => (b.hidden = true));
+    } else if (res.correct) {
+      html = `<b>${esc(T.quizRight)}</b><span class="reward">${this.quizReward(res)}</span>`;
     } else {
       html = `<b>${esc(i < 0 ? T.quizTimeUp : T.quizWrong)}</b><span>${esc(T.quizAnswerWas(st.round.answers[st.round.correct]))}</span><span class="pen">${esc(T.quizPenalty)}</span>`;
     }
@@ -354,12 +361,40 @@ export class Overlay {
       const el = this.screenEl.querySelector(sel) as HTMLElement | null;
       if (el) el.hidden = true;
     }
-    const cont = this.screenEl.querySelector('[data-act="quiz-continue"]') as HTMLElement | null;
-    if (cont) {
-      cont.hidden = false;
-      // still too tall (tiny screens, large text)? the card scrolls: bring Continue into view
-      cont.scrollIntoView({ block: 'nearest' });
+    this.showQuizButton(res.offer !== undefined ? '.offer-actions' : '[data-act="quiz-continue"]');
+  }
+
+  /** Shows one of the quiz card's closing buttons (Continue, or the offer's yes / no). */
+  private showQuizButton(sel: string): void {
+    for (const s of ['.offer-actions', '[data-act="quiz-continue"]']) {
+      const el = this.screenEl.querySelector(s) as HTMLElement | null;
+      if (el) el.hidden = s !== sel;
     }
+    // still too tall (tiny screens, large text)? the card scrolls: bring the buttons into view
+    (this.screenEl.querySelector(sel) as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** What a quiz's blessing brought, for the result box. */
+  private quizReward(res: Partial<{ upgrade: UpgradeId; weapon: WeaponId; special: SpecialId; talents: number }>): string {
+    return res.upgrade
+      ? `${this.icon(res.upgrade, 28)}${esc(T.quizReward(T.upgrades[res.upgrade].name))}`
+      : res.weapon
+        ? `${this.icon(res.weapon, 28)}${esc(T.quizReward(T.weapons[res.weapon].name))}`
+        : res.special
+          ? `${this.icon(res.special, 28)}${esc(T.blessSpecial(T.specials[res.special].name))}`
+          : esc(T.quizRewardTalents(res.talents ?? 0));
+  }
+
+  /** The player's yes or no to the quiz's free All or Nothing offer. */
+  private answerOffer(accept: boolean): void {
+    const res = this.g.answerOffer(accept);
+    const box = this.screenEl.querySelector('.quiz-result') as HTMLElement | null;
+    if (box) {
+      const reward = res.stake !== undefined ? `${this.icon('allin', 28)}${esc(T.offerTaken(fmt(res.stake)))}` : this.quizReward(res);
+      const ref = this.quizState?.round.ref;
+      box.innerHTML = `<b>${esc(T.quizRight)}</b><span class="reward">${reward}</span>${ref ? `<em>${esc(ref)}</em>` : ''}`;
+    }
+    this.showQuizButton('[data-act="quiz-continue"]');
   }
 
   // -------------------------------------------------------------------------
@@ -664,21 +699,22 @@ export class Overlay {
         const armed = d.special === s.id;
         // All or Nothing costs everything in hand: a fee, the rest is its stake
         const allIn = s.id === 'allin';
-        const stake = armed ? (d.specialStake ?? 0) : Math.max(0, d.talents + refund - s.cost);
+        const cost = allIn ? allInFee(d.allInPlays ?? 0) : s.cost; // All or Nothing: the fee, doubling with every play
+        const stake = armed ? (d.specialStake ?? 0) : Math.max(0, d.talents + refund - cost);
         // another charge of the armed special costs its price from the hand; a new one may use the refund
         const charges = armed ? (d.specialCharges ?? 1) : 0;
         const full = armed && (allIn || charges >= SPECIAL_MAX_CHARGES);
-        const poor = allIn ? stake < 1 : s.cost > d.talents + (armed ? 0 : refund);
+        const poor = allIn ? stake < 1 : cost > d.talents + (armed ? 0 : refund);
         const action = full
           ? `<div class="maxed eq">${T.specialReady}</div>`
-          : `<button class="buy ${poor ? 'poor' : ''}" data-act="buys" data-id="${s.id}">${armed ? '+1 ' : ''}${this.coin(16)}${allIn ? T.allInBuy : fmt(s.cost)}</button>`;
+          : `<button class="buy ${poor ? 'poor' : ''}" data-act="buys" data-id="${s.id}">${armed ? '+1 ' : ''}${this.coin(16)}${allIn ? T.allInBuy : fmt(cost)}</button>`;
         const time = s.dur > 0 ? T.specialLasts(s.dur) : T.specialInstant;
         cards += `<div class="item ${flashId === s.id ? 'flash' : ''} ${armed ? 'equipped' : ''}">
           ${this.icon(s.id, 44)}
           <div class="info">
             <div class="name">${esc(tr.name)} <span class="ref">${esc(tr.ref)}</span></div>
             <div class="desc">${esc(tr.desc)}</div>
-            <div class="stat">${esc(allIn ? T.allInStake(fmt(stake), fmt(s.cost)) : armed ? `${time} · ${T.specialCharges(charges, SPECIAL_MAX_CHARGES)}` : time)}</div>
+            <div class="stat">${esc(allIn ? (armed && d.specialGift ? T.allInStakeFree(fmt(stake)) : T.allInStake(fmt(stake), fmt(cost))) : armed ? `${time} · ${T.specialCharges(charges, SPECIAL_MAX_CHARGES)}` : time)}</div>
           </div>
           ${action}
         </div>`;
@@ -687,7 +723,7 @@ export class Overlay {
       // the bank: deposit and withdraw; it pays interest into the hand on every wave cleared (Game.waveCleared)
       const bank = d.bank ?? 0;
       const rate = computeStats(d.upgrades).interest;
-      // two buttons, each moving everything: all Talents in hand in, or the whole bank out
+      // two buttons, each moving everything: all Talents in hand in, or the whole bank out (less the fee)
       const btn = (dir: 'in' | 'out', label: string, have: number): string =>
         `<button class="buy bank-btn" data-act="bank" data-dir="${dir}" ${have < 1 ? 'disabled' : ''}><span>${esc(label)}</span><small>${this.coin(14)}${fmt(have)}</small></button>`;
       cards += `<div class="item bank-card ${flashId === 'bank' ? 'flash' : ''}">
@@ -697,9 +733,10 @@ export class Overlay {
             <div class="bank-balance">${this.coin(20)}<b>${fmt(bank)}</b></div>
             <div class="stat">${esc(T.bankRate(fmtPct(rate)))}</div>
             <div class="stat">${esc(T.bankNext(fmt(bankPayout(bank, rate, d.bankCarry).paid)))}</div>
+            <div class="stat">${esc(T.bankFee(fmtPct(BANK_WITHDRAW_FEE)))}</div>
           </div>
         </div>
-        <div class="bank-actions">${btn('in', T.bankDeposit, d.talents)}${btn('out', T.bankWithdraw, Math.floor(bank))}</div>
+        <div class="bank-actions">${btn('in', T.bankDeposit, d.talents)}${btn('out', T.bankWithdraw, bankWithdrawal(bank))}</div>
         <p class="tab-note">${esc(T.bankNote)}</p>
         <p class="tab-note verse">“${esc(T.bankVerse.t)}”<em>${esc(T.bankVerse.r)}</em></p>`;
     } else {
@@ -841,6 +878,9 @@ export class Overlay {
         break;
       case 'quiz-answer':
         this.answerQuiz(Number(el.dataset.i));
+        break;
+      case 'offer':
+        this.answerOffer(el.dataset.yes === '1');
         break;
       case 'quiz-continue':
         this.quizState = null;
@@ -1043,9 +1083,10 @@ export class Overlay {
     }
     const purse = d.talents + specialRefund(d);
     if (id === 'allin') {
-      if (purse - def.cost < 1) return this.deny(el);
+      const fee = allInFee(d.allInPlays ?? 0);
+      if (purse - fee < 1) return this.deny(el);
       d.talents = 0;
-      d.specialStake = purse - def.cost; // the fee is gone, whatever happens
+      d.specialStake = purse - fee; // the fee is gone, whatever happens
     } else {
       if (def.cost > purse) return this.deny(el);
       d.talents = purse - def.cost;
@@ -1060,15 +1101,23 @@ export class Overlay {
     this.renderArmory(false, id);
   }
 
-  /** The bank: all Talents in hand go in (`in`), or the whole bank comes out (`out`, whole Talents). */
+  /**
+   * The bank: all Talents in hand go in (`in`), or the whole bank comes out (`out`): the balance less
+   * BANK_WITHDRAW_FEE reaches the hand in whole Talents, the rest is gone.
+   */
   private bankMove(dir: 'in' | 'out', el: HTMLElement): void {
     const g = this.g;
     const d = g.save.data;
     const bank = d.bank ?? 0;
-    const amount = dir === 'in' ? d.talents : Math.floor(bank);
+    const amount = dir === 'in' ? d.talents : bankWithdrawal(bank);
     if (amount < 1) return this.deny(el);
-    d.talents += dir === 'in' ? -amount : amount;
-    d.bank = Math.round((bank + (dir === 'in' ? amount : -amount)) * 100) / 100;
+    if (dir === 'in') {
+      d.talents -= amount;
+      d.bank = Math.round((bank + amount) * 100) / 100;
+    } else {
+      d.talents += amount;
+      d.bank = 0;
+    }
     g.save.commit();
     g.audio.play('coin', { pitch: dir === 'in' ? 1.1 : 0.9 });
     haptic('light');

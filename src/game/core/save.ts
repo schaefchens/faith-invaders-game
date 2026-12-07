@@ -1,4 +1,4 @@
-import type { GameSettings, SaveData, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
+import type { GameSettings, SavedRun, SaveData, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
 import { config, send } from './bridge';
 import { SPECIAL_MAX_CHARGES, SPECIALS, UPGRADES, WEAPONS, WEAPON_MAX_LEVEL } from './balance';
 
@@ -30,6 +30,16 @@ export function defaultSave(): SaveData {
 }
 
 const num = (v: unknown, d: number): number => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.floor(v) : d);
+
+/** A saved run in progress, or null when it is missing or broken. */
+function savedRun(v: unknown): SavedRun | null {
+  if (!v || typeof v !== 'object') return null;
+  const r = v as Record<string, unknown>;
+  const wave = num(r.wave, 0);
+  const lives = num(r.lives, 0);
+  if (wave < 1 || lives < 1) return null;
+  return { wave, score: num(r.score, 0), lives, talents: num(r.talents, 0), noShield: r.noShield === true };
+}
 const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
 /** A non-negative amount that may have a fraction (the bank), to the cent. */
 const amount = (v: unknown): number => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 0);
@@ -82,6 +92,8 @@ export function sanitizeSave(raw: unknown): SaveData {
         : Math.min(SPECIAL_MAX_CHARGES, Math.max(1, num(r.specialCharges, 1))),
     specialGift: bool(r.specialGift, false),
     specialStake: r.special === 'allin' ? num(r.specialStake, 0) : 0,
+    allInPlays: num(r.allInPlays, 0),
+    run: savedRun(r.run),
     bank: amount(r.bank),
     bankCarry: amount(r.bankCarry),
     stats: { gamesPlayed: num(stIn.gamesPlayed, 0), redeemed: num(stIn.redeemed, 0) },

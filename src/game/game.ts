@@ -8,6 +8,8 @@ import {
   ALL_IN_WIN,
   BLESSING_LEVEL_CHANCE,
   BLESSING_SPECIAL_CHANCE,
+  FREE_ALL_IN_CHANCE,
+  FREE_ALL_IN_MIN,
   LASER_CAPSULE_TIME,
   SPECIALS,
   SKYFIRE_KILL_CHANCE,
@@ -176,6 +178,8 @@ export class Game {
   scrollCaught = false;
   quiz: QuizRound | null = null;
   private quizAsked = new Set<number>();
+  /** The quiz offered a free All or Nothing round and waits for the player's yes or no. */
+  private offerOpen = false;
   /** Wrong answer: the next wave is played without any shield. */
   private curseNext = false;
   noShieldWave = false;
@@ -197,6 +201,8 @@ export class Game {
   /** All or Nothing: the Talents at stake this wave (0: none), and what a fall cost this run. */
   stake = 0;
   private stakeLost = 0;
+  /** The score when the current wave began: a run left mid-wave continues from there. */
+  private waveStartScore = 0;
   /** Fire from Heaven: columns of fire falling on each enemy, one by one. */
   private fireFx: FireStrike[] = [];
   /** A Fire from Heaven strike is landing: a Brimstone it redeems doesn't burst. */
@@ -322,28 +328,34 @@ export class Game {
     this.player.stats = this.stats;
   }
 
+  /**
+   * Play: continues the saved run at its wave (see saveRun), or starts a new one at wave 1. Cheat
+   * mode starts at its own wave and leaves the saved run alone.
+   */
   startRun(): void {
+    const run = this.cheatMode ? null : (this.save.data.run ?? null);
     this.scene = 'play';
     this.paused = false;
     this.wave = 0;
-    this.score = 0;
+    this.score = run ? run.score : 0;
     this.combo = 0;
     this.mult = 1;
-    this.runTalents = 0;
+    this.runTalents = run ? run.talents : 0;
     this.stake = 0;
     this.stakeLost = 0;
     this.runRedeemed = 0;
     this.firedCount = 0;
     this.refreshStats();
     this.player.resetForRun(this.stats, this.save.data.weapons.equipped, this.worldH);
-    const startAt = this.cheatMode ? clamp(Math.round(this.cheats.startWave), 1, CHEAT_MAX_WAVE) : 1;
+    if (run) this.player.lives = clamp(run.lives, 1, this.arcade ? 9 : this.stats.lives);
+    const startAt = this.cheatMode ? clamp(Math.round(this.cheats.startWave), 1, CHEAT_MAX_WAVE) : run ? run.wave : 1;
     this.tutorial = { active: !this.save.data.tutorialDone && startAt === 1, moved: 0 };
     this.wardHintShown = false;
     this.brimHintShown = false;
-    this.curseNext = false;
+    this.curseNext = run?.noShield ?? false;
     this.noShieldWave = false;
     this.quizAsked.clear();
-    this.save.data.stats.gamesPlayed++;
+    if (!run) this.save.data.stats.gamesPlayed++;
     this.save.markDirty();
     this.input.reset();
     send({ type: 'gameStart' });
@@ -353,6 +365,7 @@ export class Game {
 
   nextWave(): void {
     this.wave++;
+    this.waveStartScore = this.score;
     this.spec = waveSpec(this.wave);
     this.refreshStats();
     this.clearField();
@@ -374,6 +387,7 @@ export class Game {
     this.scrollSpawned = false;
     this.scrollCaught = false;
     this.quiz = null;
+    this.offerOpen = false;
     this.scrollT = rand(4, 13);
     this.player.visible = true;
     this.player.y = this.worldH - 36;
@@ -384,8 +398,13 @@ export class Game {
     this.specialLeft = 0;
     this.stake = 0;
     if (this.special) {
-      // All or Nothing: the stake rides on this wave (it left the purse when it was bought)
-      if (this.special === 'allin') this.stake = this.save.data.specialStake ?? 0;
+      // All or Nothing: the stake rides on this wave (it left the purse when it was bought), and the
+      // next one costs twice the fee
+      if (this.special === 'allin') {
+        this.stake = this.save.data.specialStake ?? 0;
+        // a free round (the quiz's offer) doesn't raise the fee
+        if (!this.save.data.specialGift) this.save.data.allInPlays = (this.save.data.allInPlays ?? 0) + 1;
+      }
       this.specialLeft = this.special === 'allin' ? 1 : clamp(this.save.data.specialCharges ?? 1, 1, SPECIAL_MAX_CHARGES);
       this.save.data.special = null;
       this.save.data.specialCharges = 0;
@@ -400,6 +419,7 @@ export class Game {
     this.mannaT = rand(10, 16);
     this.phase = 'intro';
     this.phaseT = 0;
+    this.saveRun(); // from here on, leaving continues at this wave
     // chapters: every boss ends one; the next wave opens a new sky, ambience and music
     const stage = stageFor(this.wave);
     this.bg.setTheme(stage.theme);
@@ -498,7 +518,7 @@ export class Game {
     const accuracyBonus = Math.round(acc * this.wave * 60);
     const perfectBonus = this.ws.damaged ? 0 : Math.round((waveBonus + accuracyBonus) * 0.5);
     this.score += waveBonus + accuracyBonus + perfectBonus;
-    this.addTalents(clearTalents(this.wave));
+    this.addTalents(clearTalents(this.wave, !!this.spec.boss));
     const d = this.save.data;
     // the bank pays its interest into the hand; the balance stays the same, so interest only
     // earns interest once the player deposits it again
@@ -533,6 +553,7 @@ export class Game {
       interest,
       allIn,
     };
+    this.saveRun(); // cleared: leaving now continues at the next wave
     for (const k of this.pickups) k.vacuum = true;
     for (const d of this.darts) if (d.alive) this.quenchDart(d, true);
     this.player.beam = null;
@@ -572,18 +593,25 @@ export class Game {
     this.ui.showTally(this.tally!);
   }
 
-  /** The player picked an answer. Returns what happened so the quiz card can show it. */
-  answerQuiz(choice: number): { correct: boolean } & Partial<Blessing> {
+  /**
+   * The player picked an answer. Returns what happened so the quiz card can show it: a blessing, or
+   * (rarely, see FREE_ALL_IN_CHANCE) `offer`, the Talents a free All or Nothing round would stake;
+   * the player then answers it with answerOffer.
+   */
+  answerQuiz(choice: number): { correct: boolean; offer?: number } & Partial<Blessing> {
     const q = this.quiz;
     if (!q || this.phase !== 'quiz') return { correct: false };
     const correct = choice === q.correct;
     send({ type: 'quizAnswered', correct, question: q.question, timedOut: choice < 0 });
-    let result: { correct: boolean } & Partial<Blessing>;
-    if (correct) {
-      const b = this.bless(false); // weapon levels from a quiz would be too strong
-      if (b.talents) this.tally!.talents += b.talents; // the tally already counted the wave's Talents
-      result = { correct, ...b };
-      this.tally!.quiz = { correct, text: this.blessingText(b) };
+    let result: { correct: boolean; offer?: number } & Partial<Blessing>;
+    const d = this.save.data;
+    if (correct && !d.special && d.talents >= FREE_ALL_IN_MIN && Math.random() < FREE_ALL_IN_CHANCE) {
+      this.offerOpen = true;
+      result = { correct, offer: d.talents };
+      this.audio.play('allInOffer'); // a little tune for the rare offer
+      haptic('success');
+    } else if (correct) {
+      result = { correct, ...this.quizBlessing() };
       this.audio.play('lifeUp');
       haptic('success');
     } else {
@@ -594,11 +622,46 @@ export class Game {
       this.audio.play('uiDeny', { volume: 0.6 });
       haptic('error');
     }
+    this.saveRun();
     return result;
   }
 
+  /** A quiz's blessing (no weapon levels: from a quiz they would be too strong), noted in the tally. */
+  private quizBlessing(): Blessing {
+    const b = this.bless(false);
+    if (b.talents) this.tally!.talents += b.talents; // the tally already counted the wave's Talents
+    this.tally!.quiz = { correct: true, text: this.blessingText(b) };
+    return b;
+  }
+
+  /**
+   * The player's answer to the quiz's free All or Nothing offer. Yes: every Talent in hand is staked
+   * on the next wave, without a fee (refunded in full if swapped in the Armory). No: a blessing.
+   */
+  answerOffer(accept: boolean): Partial<Blessing> & { stake?: number } {
+    if (!this.offerOpen || this.phase !== 'quiz') return {};
+    this.offerOpen = false;
+    const d = this.save.data;
+    if (accept && !d.special && d.talents >= 1) {
+      const stake = d.talents;
+      d.special = 'allin';
+      d.specialCharges = 1;
+      d.specialGift = true;
+      d.specialStake = stake;
+      d.talents = 0;
+      this.save.commit();
+      this.tally!.quiz = { correct: true, text: T.offerTakenShort };
+      this.audio.play('uiBuy');
+      haptic('success');
+      return { special: 'allin', stake };
+    }
+    const b = this.quizBlessing();
+    this.audio.play('uiTap');
+    return b;
+  }
+
   afterQuiz(): void {
-    if (this.phase !== 'quiz') return;
+    if (this.phase !== 'quiz' || this.offerOpen) return;
     this.phase = 'tally';
     this.ui.showTally(this.tally!);
   }
@@ -741,6 +804,9 @@ export class Game {
   private die(): void {
     this.phase = 'dying';
     this.phaseT = 0;
+    // the run is over: Play starts a new one at wave 1
+    this.save.data.run = null;
+    this.save.commit();
     const p = this.player;
     p.visible = false;
     p.special = null;
@@ -782,9 +848,10 @@ export class Game {
 
   toTitle(): void {
     if (this.scene === 'play' && this.phase !== 'over') {
-      // abandoning a run still banks talents and stats
+      // leaving a run banks talents and stats, and keeps the run: Play continues it
       this.save.data.stats.redeemed += this.runRedeemed;
       this.runRedeemed = 0;
+      this.saveRun();
     }
     this.scene = 'title';
     this.paused = false;
@@ -804,6 +871,31 @@ export class Game {
     this.save.commit();
     this.audio.playMusic('title');
     this.ui.showTitle();
+  }
+
+  /**
+   * Keeps the run in progress in the save, so Play continues it after leaving for the title screen
+   * or closing the app, until it ends at Game Over (die). Between waves it continues at the next
+   * wave; during one, that wave starts over, from the score it began with and the lives left now.
+   * Cheat-mode runs are never kept.
+   */
+  private saveRun(): void {
+    if (this.scene !== 'play' || this.cheatMode) return;
+    const d = this.save.data;
+    const p = this.player;
+    if (p.lives <= 0 || this.phase === 'dying' || this.phase === 'over') {
+      d.run = null;
+    } else {
+      const between = this.phase === 'cleared' || this.phase === 'quiz' || this.phase === 'tally';
+      d.run = {
+        wave: between ? this.wave + 1 : this.wave,
+        score: between ? this.score : this.waveStartScore,
+        lives: p.lives,
+        talents: this.runTalents,
+        noShield: between ? this.curseNext : this.noShieldWave,
+      };
+    }
+    this.save.commit();
   }
 
   /** Wipe progress (talents, upgrades, weapons, best score) and return to the title screen. */
@@ -1455,6 +1547,7 @@ export class Game {
       this.audio.beamStop();
     }
     if (p.lives <= 0) this.die();
+    else this.saveRun(); // a life lost stays lost, even if the run is left and continued
   }
 
   invade(): void {

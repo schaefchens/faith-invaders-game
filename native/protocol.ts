@@ -47,6 +47,19 @@ export interface GameSettings {
   flashes: boolean;
 }
 
+/** A run in progress, kept until it ends at Game Over: Play continues it at `wave`. */
+export interface SavedRun {
+  /** The wave to play next (from its start). */
+  wave: number;
+  /** Score when that wave starts. */
+  score: number;
+  lives: number;
+  /** Talents earned in this run so far (for the Game Over screen). */
+  talents: number;
+  /** A wrong quiz answer: that wave is played without a shield. */
+  noShield?: boolean;
+}
+
 export interface SaveData {
   v: 1;
   /** Current spendable balance. */
@@ -66,6 +79,10 @@ export interface SaveData {
   specialGift?: boolean;
   /** All or Nothing: the Talents staked on the next wave. */
   specialStake?: number;
+  /** How many waves All or Nothing was played on; its fee doubles with each (never reset). */
+  allInPlays?: number;
+  /** The run in progress (left for the title screen, or the app closed), until it ends at Game Over. */
+  run?: SavedRun | null;
   /** Talents in the bank (Armory): it pays interest into `talents` on every wave cleared. May have a fraction. */
   bank?: number;
   /** Bank interest owed below one whole Talent; added to the next payout. */
@@ -142,7 +159,7 @@ export type HostToGameMessage =
   | { type: 'pause' }
   /** Resume audio after a host-side pause. Gameplay stays on the pause menu until the player continues. */
   | { type: 'resume' }
-  /** Abort the current run and go back to the title screen. */
+  /** Leave the current run for the title screen; it is kept, and Play continues it at its wave. */
   | { type: 'restart' }
   /**
    * Wipe all progress back to starting conditions (talents, upgrades, weapons, best score, stats,

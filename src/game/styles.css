@@ -1394,6 +1394,20 @@ h1 .l2 {
   color: #ffb3bf;
 }
 
+/* the quiz's rare offer: no / yes side by side */
+.offer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.offer-actions[hidden] {
+  display: none;
+}
+
+.offer-actions .btn {
+  flex: 1;
+}
+
 .quiz-verse {
   margin: 0;
   text-align: center;

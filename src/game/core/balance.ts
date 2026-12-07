@@ -139,7 +139,7 @@ export const SPECIALS: readonly SpecialDef[] = [
   { id: 'skyfire', cost: 220, dur: 0 },
   { id: 'samson', cost: 150, dur: 6 },
   { id: 'mirror', cost: 180, dur: 5 },
-  { id: 'allin', cost: 100, dur: 0 }, // the cost is a fee, gone either way; the stake is every Talent left (see ALL_IN_WIN)
+  { id: 'allin', cost: 100, dur: 0 }, // the first fee, gone either way, doubling with every play (allInFee); the stake is every Talent left
 ];
 
 export const specialDef = (id: SpecialId): SpecialDef => SPECIALS.find((s) => s.id === id) ?? SPECIALS[0];
@@ -148,7 +148,7 @@ export const specialDef = (id: SpecialId): SpecialDef => SPECIALS.find((s) => s.
 export const SPECIAL_MAX_CHARGES = 2;
 
 /**
- * All or Nothing: buying it costs a fee (its `cost`, gone either way) and stakes ALL the other Talents
+ * All or Nothing: buying it costs a fee (allInFee, gone either way) and stakes ALL the other Talents
  * in hand (not the bank) on the next wave. It works by itself, no tap. Clear that wave and the stake
  * comes back ×ALL_IN_WIN, perfectly (no damage) ×ALL_IN_PERFECT; fall in it (or leave the run) and
  * the stake is gone. The fee makes small bets a loss: winning +50 % only pays once the stake is twice it.
@@ -156,8 +156,23 @@ export const SPECIAL_MAX_CHARGES = 2;
 export const ALL_IN_WIN = 1.5;
 export const ALL_IN_PERFECT = 2;
 
-/** Talents for clearing a wave. */
-export const clearTalents = (wave: number): number => 5 + 2 * wave;
+/**
+ * All or Nothing's fee: 100, doubled for every time it was played before (SaveData.allInPlays,
+ * never reset), so it soon costs too much to farm early waves with: 100, 200, 400, 800 …
+ */
+export const allInFee = (plays: number): number => specialDef('allin').cost * 2 ** Math.min(Math.max(0, plays), 40);
+
+/**
+ * Talents for clearing a wave: 5 + 2 × wave, plus WAVE_BONUS_STEP more for every WAVE_BONUS_EVERY
+ * waves past the first ten (+10 for waves 11–20, +20 for 21–30 …), so playing on into later waves
+ * pays better than restarting the easy ones: wave 9 gives 23, wave 11 37, wave 21 67, wave 49 143.
+ * A boss wave (every fifth) pays it BOSS_CLEAR_MUL times: wave 5 30, wave 10 50, wave 50 290.
+ */
+export const WAVE_BONUS_EVERY = 10;
+export const WAVE_BONUS_STEP = 10;
+export const BOSS_CLEAR_MUL = 2;
+export const clearTalents = (wave: number, boss = false): number =>
+  (5 + 2 * wave + Math.floor(Math.max(0, wave - 1) / WAVE_BONUS_EVERY) * WAVE_BONUS_STEP) * (boss ? BOSS_CLEAR_MUL : 1);
 
 /**
  * The bank (Armory): on every wave cleared it pays interest on its balance into the player's hand.
@@ -167,6 +182,11 @@ export const clearTalents = (wave: number): number => 5 + 2 * wave;
  */
 export const BANK_INTEREST_BASE = 0.01;
 export const BANK_INTEREST_STEP = 0.008; // 5 levels: 1 % → 5 %
+
+/** Taking the bank's Talents out costs this share of them: moving money around has a price. */
+export const BANK_WITHDRAW_FEE = 0.1;
+/** What withdrawing the whole bank puts in the hand: the balance less the fee, in whole Talents. */
+export const bankWithdrawal = (bank: number): number => Math.floor(bank * (1 - BANK_WITHDRAW_FEE) + 1e-9);
 
 /**
  * One wave's payout from the bank, in whole Talents. What is below one whole Talent is owed
@@ -186,6 +206,14 @@ export function bankPayout(bank: number, rate: number, carry = 0): { paid: numbe
 export const BLESSING_LEVEL_CHANCE = 1 / 3;
 export const BLESSING_SPECIAL_CHANCE = 1 / 3;
 export const blessingTalents = (wave: number): number => 20 + 2 * wave;
+
+/**
+ * A right quiz answer rarely brings an offer instead of a blessing: a free round of All or Nothing
+ * (no fee, and it doesn't count towards the fee's doubling). The player must accept it; declining
+ * brings an ordinary blessing. Only offered with no special waiting and FREE_ALL_IN_MIN+ in hand.
+ */
+export const FREE_ALL_IN_CHANCE = 0.1;
+export const FREE_ALL_IN_MIN = 100;
 
 /**
  * Fire from Heaven strikes every enemy on screen (wards break outright). Each strike burns the

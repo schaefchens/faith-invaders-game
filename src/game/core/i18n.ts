@@ -14,6 +14,8 @@ export interface Strings {
   title2: string;
   tagline: Verse;
   play: string;
+  /** Title screen's Play button with a run in progress. */
+  continueRun: (wave: number) => string;
   armory: string;
   sound: string;
   music: string;
@@ -86,6 +88,8 @@ export interface Strings {
   bankBalance: string;
   bankRate: (percent: string) => string;
   bankNext: (talents: string) => string;
+  /** The withdrawal fee, e.g. "Withdrawing costs 10%". */
+  bankFee: (percent: string) => string;
   bankDeposit: string;
   bankWithdraw: string;
   /** Wave tally: the bank's interest for this wave. */
@@ -119,6 +123,16 @@ export interface Strings {
   quizReward: (upgrade: string) => string;
   quizRewardShort: (upgrade: string) => string;
   quizRewardTalents: (n: number) => string;
+  /** The quiz's rare offer: a free All or Nothing round, to accept or decline. */
+  offerTitle: string;
+  offerBody: (talents: string) => string;
+  offerAccept: string;
+  offerDecline: string;
+  offerTaken: (talents: string) => string;
+  /** Tally line for an accepted offer. */
+  offerTakenShort: string;
+  /** Armory card of a free All or Nothing round: its stake, no fee. */
+  allInStakeFree: (talents: string) => string;
   /** A blessing that brought a free special for the next wave: long (quiz card) and short. */
   blessSpecial: (special: string) => string;
   blessSpecialShort: (special: string) => string;
@@ -182,6 +196,7 @@ const en: Strings = {
   title2: 'INVADERS',
   tagline: { t: 'Put on the armour of light', r: 'Romans 13:12' },
   play: 'Play',
+  continueRun: (w) => `Continue · Wave ${w}`,
   armory: 'Armory',
   sound: 'Sound',
   music: 'Music',
@@ -260,7 +275,7 @@ const en: Strings = {
     mirror: { name: 'Two by Two', desc: 'A mirrored Dove flies on the other side and does all you do', ref: 'Gen 7:9' },
     allin: {
       name: 'All or Nothing',
-      desc: 'Stakes all your Talents on the next wave, for a fee that is gone either way: clear it for +50%, perfectly for +100%. Fall, and they are gone. Works by itself.',
+      desc: 'Stakes all your Talents on the next wave, for a fee that is gone either way and doubles every time you play: clear the wave for +50%, perfectly for +100%. Fall, and they are gone. Works by itself.',
       ref: 'Mark 12:44',
     },
   },
@@ -279,10 +294,11 @@ const en: Strings = {
     t: 'Thou oughtest therefore to have put my money to the exchangers, and then at my coming I should have received mine own with usury.',
     r: 'Matthew 25:27',
   },
-  bankNote: 'After every wave you clear, the bank pays you interest in Talents to spend. Deposit them too, and they earn interest as well. The bank is never lost, not even when you fall. The Faithful Steward (Upgrades) raises the rate.',
+  bankNote: 'After every wave you clear, the bank pays you interest in Talents to spend. Deposit them too, and they earn interest as well. Taking them out costs a fee. The bank is never lost, not even when you fall. The Faithful Steward (Upgrades) raises the rate.',
   bankBalance: 'In the bank',
   bankRate: (p) => `Interest: ${p} per wave cleared`,
   bankNext: (n) => `Next wave cleared: +${n}`,
+  bankFee: (p) => `Withdrawing costs ${p}`,
   bankDeposit: 'Deposit all',
   bankWithdraw: 'Withdraw all',
   bankInterest: 'Bank interest',
@@ -389,6 +405,13 @@ const en: Strings = {
   quizReward: (u) => `Blessing: ${u} +1 (permanent)`,
   quizRewardShort: (u) => `${u} +1`,
   quizRewardTalents: (n) => `Blessing: +${n} Talents`,
+  offerTitle: 'A rare offer: All or Nothing, free',
+  offerBody: (n) => `Stake all ${n} Talents in hand on the next wave, with no fee: clear it for +50%, perfectly for +100%. Fall, and they are gone. Say no, and you get a blessing instead.`,
+  offerAccept: 'Accept',
+  offerDecline: 'No, thanks',
+  offerTaken: (n) => `All or Nothing: ${n} Talents at stake on the next wave`,
+  offerTakenShort: 'All or Nothing, free (next wave)',
+  allInStakeFree: (n) => `Stake: ${n} Talents · no fee`,
   blessSpecial: (s) => `Blessing: ${s} for the next wave`,
   blessSpecialShort: (s) => `${s} (next wave)`,
   quizPenalty: 'Your shield is broken for the next wave. The first hit counts!',
@@ -461,6 +484,7 @@ const de: Strings = {
   title2: 'INVADERS',
   tagline: { t: 'Lasset uns anlegen die Waffen des Lichts', r: 'Römer 13,12' },
   play: 'Spielen',
+  continueRun: (w) => `Weiter · Welle ${w}`,
   armory: 'Rüstkammer',
   sound: 'Sound',
   music: 'Musik',
@@ -536,7 +560,7 @@ const de: Strings = {
     mirror: { name: 'Zwei und zwei', desc: 'Eine gespiegelte Taube fliegt auf der anderen Seite und tut alles, was du tust', ref: '1 Mose 7,9' },
     allin: {
       name: 'Alles oder nichts',
-      desc: 'Setzt alle deine Talente auf die nächste Welle, gegen eine Gebühr, die so oder so weg ist: schaffst du sie, gibt es +50 %, perfekt sogar +100 %. Fällst du, sind sie weg. Wirkt von selbst.',
+      desc: 'Setzt alle deine Talente auf die nächste Welle, gegen eine Gebühr, die so oder so weg ist und sich mit jedem Einsatz verdoppelt: schaffst du die Welle, gibt es +50 %, perfekt sogar +100 %. Fällst du, sind sie weg. Wirkt von selbst.',
       ref: 'Mk 12,44',
     },
   },
@@ -555,10 +579,11 @@ const de: Strings = {
     t: 'So solltest du mein Geld zu den Wechslern getan haben, und wenn ich gekommen wäre, hätte ich das Meine zu mir genommen mit Wucher.',
     r: 'Matthäus 25,27',
   },
-  bankNote: 'Nach jeder Welle, die du schaffst, zahlt dir die Bank Zinsen aus, als Talente zum Ausgeben. Zahlst du sie mit ein, bringen auch sie Zinsen. Die Bank geht nie verloren, auch nicht, wenn du fällst. Der Treue Haushalter (Upgrades) erhöht den Zinssatz.',
+  bankNote: 'Nach jeder Welle, die du schaffst, zahlt dir die Bank Zinsen aus, als Talente zum Ausgeben. Zahlst du sie mit ein, bringen auch sie Zinsen. Abheben kostet eine Gebühr. Die Bank geht nie verloren, auch nicht, wenn du fällst. Der Treue Haushalter (Upgrades) erhöht den Zinssatz.',
   bankBalance: 'In der Bank',
   bankRate: (p) => `Zinsen: ${p} pro geschaffter Welle`,
   bankNext: (n) => `Nächste geschaffte Welle: +${n}`,
+  bankFee: (p) => `Abheben kostet ${p}`,
   bankDeposit: 'Alles einzahlen',
   bankWithdraw: 'Alles abheben',
   bankInterest: 'Bankzinsen',
@@ -665,6 +690,13 @@ const de: Strings = {
   quizReward: (u) => `Segen: ${u} +1 (dauerhaft)`,
   quizRewardShort: (u) => `${u} +1`,
   quizRewardTalents: (n) => `Segen: +${n} Talente`,
+  offerTitle: 'Ein seltenes Angebot: Alles oder nichts, gratis',
+  offerBody: (n) => `Setze alle ${n} Talente aus deiner Hand auf die nächste Welle, ohne Gebühr: schaffst du sie, gibt es +50\u00a0%, perfekt sogar +100\u00a0%. Fällst du, sind sie weg. Lehnst du ab, bekommst du stattdessen einen Segen.`,
+  offerAccept: 'Annehmen',
+  offerDecline: 'Nein, danke',
+  offerTaken: (n) => `Alles oder nichts: ${n} Talente stehen in der nächsten Welle auf dem Spiel`,
+  offerTakenShort: 'Alles oder nichts, gratis (nächste Welle)',
+  allInStakeFree: (n) => `Einsatz: ${n} Talente · ohne Gebühr`,
   blessSpecial: (s) => `Segen: ${s} für die nächste Welle`,
   blessSpecialShort: (s) => `${s} (nächste Welle)`,
   quizPenalty: 'Dein Schild ist in der nächsten Welle zerbrochen. Der erste Treffer zählt!',

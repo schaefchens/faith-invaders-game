@@ -18,7 +18,7 @@ An embeddable, faith-themed arcade shooter in the spirit of Space Invaders, buil
 - **Scroll of Wisdom**: shoot the scroll that flies past once per wave to get a Bible quiz after the wave. A right answer brings a blessing: a free permanent upgrade, a free special for the next wave or Talents; a wrong one means no shield next wave. The Golden Calf brings a blessing too.
 - **Installable PWA** that works offline. `npm run deploy` publishes it.
 - **Rocks of Refuge**: classic destructible bunkers to hide behind. They block fiery darts, and your own shots carve through them.
-- **Progression**: Talents (money) are kept between runs. They buy eight upgrades and four weapons, so players can choose to be tanky, speedy or damage-focused. Late in the game they also buy one-wave specials, among them All or Nothing, a bet of all Talents in hand on the next wave. The Armory's bank pays out interest on every wave cleared; deposited again, the interest earns interest too.
+- **Progression**: a run goes on until Game Over: leave it or close the app, and Play continues at the same wave. Talents (money) are kept between runs. They buy eight upgrades and four weapons, so players can choose to be tanky, speedy or damage-focused. Late in the game they also buy one-wave specials, among them All or Nothing, a bet of all Talents in hand on the next wave. The Armory's bank pays out interest on every wave cleared; deposited again, the interest earns interest too.
 - **Content**:
   - 4 enemy types and the Golden Calf "mystery ship".
   - 7 bosses with phases: Goliath, Apollyon, Pharaoh's Chariots, the Great Image, the Dragon, Leviathan and the Beast.
@@ -161,7 +161,7 @@ The cleanup never removes `.env`, `.deploy/`, the shipped builds (`dist/faith-in
 | **Lives** | You start with 1 life and 1 shield, so you survive one hit and the next ends the game. Breastplate upgrades and Grace pickups add lives. |
 | **Shield** | Absorbs one fiery dart per charge and refills every wave. A subtle bubble around the Dove shows the charges left; a faint red ring means no shield. |
 | **Agility** | Top speed and acceleration. Raised by Sandals of Peace, and temporarily by Eagle Wings. |
-| **Talents** | Collected from coins, the Golden Calf, bosses and wave clears (5 + 2 × wave). They are kept after Game Over. The Armory's bank pays interest on its balance into the hand on every wave cleared (1–5 %); deposited again, it earns interest too. |
+| **Talents** | Collected from coins, the Golden Calf, bosses and wave clears (5 + 2 × wave, plus 10 more for waves 11–20, 20 more for 21–30, and so on; twice that for a boss wave). They are kept after Game Over. The Armory's bank pays interest on its balance into the hand on every wave cleared (1–5 %); deposited again, it earns interest too. Withdrawing costs 10 %. |
 
 **Weapons**:
 - Light Bolts (missiles). Charged: a piercing Glory Orb.
@@ -171,7 +171,7 @@ The cleanup never removes `.env`, `.deploy/`, the shipped builds (`dist/faith-in
 
 Weapons can be bought in the Armory, then upgraded there in 9 levels. Levels 1–4 bring a fresh weapon to full strength; levels 5–9 are late-game power with a perk at levels 5, 7 and 9 (piercing and triple bolts with an exploding Glory Orb, exploding, splitting seeds, a stronger and wider Ray, faster, double and then triple doves). Weapon capsules that fall during play let you try them, at least at your equipped weapon's level.
 
-**Specials** (late game, Armory): one charge bought for the next wave, lost when the wave ends. Tap both sticks at once to fire it. All or Nothing needs no tap: for a 100 Talent fee it stakes all other Talents in hand on the next wave (+50 % if you clear it, +100 % if perfect, gone if you fall; the fee is gone either way).
+**Specials** (late game, Armory): bought for the next wave, up to 2 charges of one special, lost when the wave ends. Tap both sticks at once to fire a charge. All or Nothing needs no tap: for a fee (100, doubling with every play) it stakes all other Talents in hand on the next wave (+50 % if you clear it, +100 % if perfect, gone if you fall; the fee is gone either way).
 - Widow's Oil: your Light is full again (the cheap one).
 - Strong Tower: 3 s of no damage at all.
 - Fire from Heaven: clears every enemy shot, then fire rains on every enemy on screen (not bosses), burning most of them up and leaving the rest at 0–10 % health.
