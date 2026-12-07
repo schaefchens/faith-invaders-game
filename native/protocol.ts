@@ -58,7 +58,14 @@ export interface SavedRun {
   talents: number;
   /** A wrong quiz answer: that wave is played without a shield. */
   noShield?: boolean;
+  /** Quiz questions already asked in this run (never asked twice). */
+  asked?: number[];
+  /** A quiz blessing waiting for that wave: an extra life, shield charge, or manna. */
+  boon?: Boon | null;
 }
+
+/** What a blessing brings once every upgrade (and, for the Calf, the weapon) is maxed. */
+export type Boon = 'life' | 'shield' | 'manna';
 
 export interface SaveData {
   v: 1;
@@ -79,8 +86,10 @@ export interface SaveData {
   specialGift?: boolean;
   /** All or Nothing: the Talents staked on the next wave. */
   specialStake?: number;
-  /** How many waves All or Nothing was played on; its fee doubles with each (never reset). */
+  /** How many waves All or Nothing was played on; its fee rises by 100 with each (never reset). */
   allInPlays?: number;
+  /** The last wave All or Nothing was played on: it can't be bought for that wave or a lower one. */
+  allInWave?: number;
   /** The run in progress (left for the title screen, or the app closed), until it ends at Game Over. */
   run?: SavedRun | null;
   /** Talents in the bank (Armory): it pays interest into `talents` on every wave cleared. May have a fraction. */

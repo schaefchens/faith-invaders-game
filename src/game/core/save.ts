@@ -38,7 +38,9 @@ function savedRun(v: unknown): SavedRun | null {
   const wave = num(r.wave, 0);
   const lives = num(r.lives, 0);
   if (wave < 1 || lives < 1) return null;
-  return { wave, score: num(r.score, 0), lives, talents: num(r.talents, 0), noShield: r.noShield === true };
+  const asked = Array.isArray(r.asked) ? r.asked.filter((i): i is number => typeof i === 'number' && Number.isInteger(i) && i >= 0) : [];
+  const boon = (['life', 'shield', 'manna'] as const).find((b) => b === r.boon) ?? null;
+  return { wave, score: num(r.score, 0), lives, talents: num(r.talents, 0), noShield: r.noShield === true, asked, boon };
 }
 const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
 /** A non-negative amount that may have a fraction (the bank), to the cent. */
@@ -93,6 +95,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     specialGift: bool(r.specialGift, false),
     specialStake: r.special === 'allin' ? num(r.specialStake, 0) : 0,
     allInPlays: num(r.allInPlays, 0),
+    allInWave: num(r.allInWave, 0),
     run: savedRun(r.run),
     bank: amount(r.bank),
     bankCarry: amount(r.bankCarry),

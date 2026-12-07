@@ -94,10 +94,13 @@ export interface QuizRound {
   ref: string;
 }
 
-/** Pick a question not yet asked in this run (the pool refills once exhausted) and shuffle its answers. */
-export function pickQuestion(locale: Locale, asked: Set<number>): QuizRound {
+/**
+ * Pick a question not yet asked in this run and shuffle its answers; null once every question was
+ * asked (a run never hears one twice, right or wrong).
+ */
+export function pickQuestion(locale: Locale, asked: Set<number>): QuizRound | null {
   const bank = BANK[locale] ?? EN;
-  if (asked.size >= bank.length) asked.clear();
+  if (asked.size >= bank.length) return null;
   let index = Math.floor(Math.random() * bank.length);
   while (asked.has(index)) index = (index + 1) % bank.length;
   asked.add(index);

@@ -24,6 +24,8 @@ export interface Strings {
   resume: string;
   restart: string;
   toTitle: string;
+  /** Pause menu: leaving or restarting a wave in play costs a life; `last`: it is the last one. */
+  leaveCost: (last: boolean) => string;
   exit: string;
   back: string;
   nextWave: (n: number) => string;
@@ -38,7 +40,6 @@ export interface Strings {
   gameOverVerse: Verse;
   newHigh: string;
   reachedWave: (n: number) => string;
-  talentsKept: string;
   waveCleared: string;
   perfect: string;
   redeemed: string;
@@ -46,6 +47,8 @@ export interface Strings {
   waveBonus: string;
   perfectBonus: string;
   talentsEarned: string;
+  /** Tally: Talents beyond a full purse became score. */
+  overflowLabel: string;
   armoryTitle: string;
   armoryVerse: Verse;
   tabUpgrades: string;
@@ -92,6 +95,8 @@ export interface Strings {
   bankFee: (percent: string) => string;
   bankDeposit: string;
   bankWithdraw: string;
+  /** Bank card: the limits of bank and purse. */
+  bankCaps: (max: string) => string;
   /** Wave tally: the bank's interest for this wave. */
   bankInterest: string;
   pickups: Record<PickupKind, string>;
@@ -133,6 +138,10 @@ export interface Strings {
   offerTakenShort: string;
   /** Armory card of a free All or Nothing round: its stake, no fee. */
   allInStakeFree: (talents: string) => string;
+  /** All or Nothing can't be played at or below its last wave: from which wave it can again. */
+  allInFrom: (wave: number) => string;
+  /** Blessings once everything is maxed. */
+  boons: Record<'life' | 'shield' | 'manna', string>;
   /** A blessing that brought a free special for the next wave: long (quiz card) and short. */
   blessSpecial: (special: string) => string;
   blessSpecialShort: (special: string) => string;
@@ -203,8 +212,9 @@ const en: Strings = {
   haptics: 'Vibration',
   flashes: 'Flashes',
   resume: 'Resume',
-  restart: 'Restart',
+  restart: 'Restart wave',
   toTitle: 'Main menu',
+  leaveCost: (last) => (last ? 'Your last life: leaving or restarting the wave now ends the run.' : 'Leaving or restarting the wave costs a life.'),
   exit: 'Exit',
   back: 'Back',
   nextWave: (n) => `Wave ${n}`,
@@ -219,7 +229,6 @@ const en: Strings = {
   gameOverVerse: { t: 'Cast down, but not destroyed.', r: '2 Corinthians 4:9' },
   newHigh: 'New high score!',
   reachedWave: (n) => `Reached wave ${n}`,
-  talentsKept: 'Your talents are kept',
   waveCleared: 'WAVE CLEARED',
   perfect: 'PERFECT',
   redeemed: 'Redeemed',
@@ -227,6 +236,7 @@ const en: Strings = {
   waveBonus: 'Wave bonus',
   perfectBonus: 'Perfect bonus',
   talentsEarned: 'Talents earned',
+  overflowLabel: 'Purse full: to score',
   armoryTitle: 'The Armory',
   armoryVerse: {
     t: 'Thou hast been faithful over a few things, I will make thee ruler over many things.',
@@ -275,7 +285,7 @@ const en: Strings = {
     mirror: { name: 'Two by Two', desc: 'A mirrored Dove flies on the other side and does all you do', ref: 'Gen 7:9' },
     allin: {
       name: 'All or Nothing',
-      desc: 'Stakes all your Talents on the next wave, for a fee that is gone either way and doubles every time you play: clear the wave for +50%, perfectly for +100%. Fall, and they are gone. Works by itself.',
+      desc: 'Stakes all your Talents on the next wave, for a fee that is gone either way and rises by 100 every time you play: clear the wave for +50%, perfectly for +100%. Fall, and they are gone. Works by itself.',
       ref: 'Mark 12:44',
     },
   },
@@ -294,13 +304,14 @@ const en: Strings = {
     t: 'Thou oughtest therefore to have put my money to the exchangers, and then at my coming I should have received mine own with usury.',
     r: 'Matthew 25:27',
   },
-  bankNote: 'After every wave you clear, the bank pays you interest in Talents to spend. Deposit them too, and they earn interest as well. Taking them out costs a fee. The bank is never lost, not even when you fall. The Faithful Steward (Upgrades) raises the rate.',
+  bankNote: 'After every wave you clear, the bank pays you interest in Talents to spend. Deposit them too, and they earn interest as well. Taking them out costs a fee. The bank holds up to 9,999 Talents and your purse up to 9,999; what you earn beyond a full purse turns into score. The bank is never lost, not even when you fall. The Faithful Steward (Upgrades) raises the rate.',
   bankBalance: 'In the bank',
   bankRate: (p) => `Interest: ${p} per wave cleared`,
   bankNext: (n) => `Next wave cleared: +${n}`,
   bankFee: (p) => `Withdrawing costs ${p}`,
-  bankDeposit: 'Deposit all',
-  bankWithdraw: 'Withdraw all',
+  bankDeposit: 'Deposit',
+  bankWithdraw: 'Withdraw',
+  bankCaps: (m) => `Holds up to ${m} · purse up to ${m}`,
   bankInterest: 'Bank interest',
   pickups: {
     manna: 'MANNA',
@@ -412,6 +423,8 @@ const en: Strings = {
   offerTaken: (n) => `All or Nothing: ${n} Talents at stake on the next wave`,
   offerTakenShort: 'All or Nothing, free (next wave)',
   allInStakeFree: (n) => `Stake: ${n} Talents · no fee`,
+  allInFrom: (w) => `Played up to wave ${w - 1}: again from wave ${w}`,
+  boons: { life: 'An extra life', shield: 'An extra shield charge', manna: 'Manna: Light refills faster' },
   blessSpecial: (s) => `Blessing: ${s} for the next wave`,
   blessSpecialShort: (s) => `${s} (next wave)`,
   quizPenalty: 'Your shield is broken for the next wave. The first hit counts!',
@@ -491,8 +504,9 @@ const de: Strings = {
   haptics: 'Vibration',
   flashes: 'Blitze',
   resume: 'Weiter',
-  restart: 'Neu starten',
+  restart: 'Welle neu starten',
   toTitle: 'Hauptmenü',
+  leaveCost: (last) => (last ? 'Dein letztes Leben: Verlassen oder Neustart der Welle beendet jetzt den Lauf.' : 'Verlassen oder Neustart der Welle kostet ein Leben.'),
   exit: 'Beenden',
   back: 'Zurück',
   nextWave: (n) => `Welle ${n}`,
@@ -507,7 +521,6 @@ const de: Strings = {
   gameOverVerse: { t: 'Wir werden unterdrückt, aber wir kommen nicht um.', r: '2. Korinther 4,9' },
   newHigh: 'Neuer Rekord!',
   reachedWave: (n) => `Welle ${n} erreicht`,
-  talentsKept: 'Deine Talente bleiben erhalten',
   waveCleared: 'WELLE GESCHAFFT',
   perfect: 'PERFEKT',
   redeemed: 'Erlöst',
@@ -515,6 +528,7 @@ const de: Strings = {
   waveBonus: 'Wellenbonus',
   perfectBonus: 'Perfekt-Bonus',
   talentsEarned: 'Talente verdient',
+  overflowLabel: 'Beutel voll: zu Punkten',
   armoryTitle: 'Die Rüstkammer',
   armoryVerse: { t: 'Du bist über wenigem getreu gewesen, ich will dich über viel setzen.', r: 'Matthäus 25,21' },
   tabUpgrades: 'Upgrades',
@@ -560,7 +574,7 @@ const de: Strings = {
     mirror: { name: 'Zwei und zwei', desc: 'Eine gespiegelte Taube fliegt auf der anderen Seite und tut alles, was du tust', ref: '1 Mose 7,9' },
     allin: {
       name: 'Alles oder nichts',
-      desc: 'Setzt alle deine Talente auf die nächste Welle, gegen eine Gebühr, die so oder so weg ist und sich mit jedem Einsatz verdoppelt: schaffst du die Welle, gibt es +50 %, perfekt sogar +100 %. Fällst du, sind sie weg. Wirkt von selbst.',
+      desc: 'Setzt alle deine Talente auf die nächste Welle, gegen eine Gebühr, die so oder so weg ist und mit jedem Einsatz um 100 steigt: schaffst du die Welle, gibt es +50 %, perfekt sogar +100 %. Fällst du, sind sie weg. Wirkt von selbst.',
       ref: 'Mk 12,44',
     },
   },
@@ -579,13 +593,14 @@ const de: Strings = {
     t: 'So solltest du mein Geld zu den Wechslern getan haben, und wenn ich gekommen wäre, hätte ich das Meine zu mir genommen mit Wucher.',
     r: 'Matthäus 25,27',
   },
-  bankNote: 'Nach jeder Welle, die du schaffst, zahlt dir die Bank Zinsen aus, als Talente zum Ausgeben. Zahlst du sie mit ein, bringen auch sie Zinsen. Abheben kostet eine Gebühr. Die Bank geht nie verloren, auch nicht, wenn du fällst. Der Treue Haushalter (Upgrades) erhöht den Zinssatz.',
+  bankNote: 'Nach jeder Welle, die du schaffst, zahlt dir die Bank Zinsen aus, als Talente zum Ausgeben. Zahlst du sie mit ein, bringen auch sie Zinsen. Abheben kostet eine Gebühr. Die Bank fasst bis zu 9.999 Talente und dein Beutel bis zu 9.999; was du darüber hinaus verdienst, wird zu Punkten. Die Bank geht nie verloren, auch nicht, wenn du fällst. Der Treue Haushalter (Upgrades) erhöht den Zinssatz.',
   bankBalance: 'In der Bank',
   bankRate: (p) => `Zinsen: ${p} pro geschaffter Welle`,
   bankNext: (n) => `Nächste geschaffte Welle: +${n}`,
   bankFee: (p) => `Abheben kostet ${p}`,
-  bankDeposit: 'Alles einzahlen',
-  bankWithdraw: 'Alles abheben',
+  bankDeposit: 'Einzahlen',
+  bankWithdraw: 'Abheben',
+  bankCaps: (m) => `Fasst bis ${m} · Beutel bis ${m}`,
   bankInterest: 'Bankzinsen',
   pickups: {
     manna: 'MANNA',
@@ -697,6 +712,8 @@ const de: Strings = {
   offerTaken: (n) => `Alles oder nichts: ${n} Talente stehen in der nächsten Welle auf dem Spiel`,
   offerTakenShort: 'Alles oder nichts, gratis (nächste Welle)',
   allInStakeFree: (n) => `Einsatz: ${n} Talente · ohne Gebühr`,
+  allInFrom: (w) => `Gespielt bis Welle ${w - 1}: wieder ab Welle ${w}`,
+  boons: { life: 'Ein Extraleben', shield: 'Eine Extraladung Schild', manna: 'Manna: Licht füllt sich schneller' },
   blessSpecial: (s) => `Segen: ${s} für die nächste Welle`,
   blessSpecialShort: (s) => `${s} (nächste Welle)`,
   quizPenalty: 'Dein Schild ist in der nächsten Welle zerbrochen. Der erste Treffer zählt!',

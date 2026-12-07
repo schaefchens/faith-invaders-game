@@ -1,4 +1,4 @@
-import type { GameSettings, SpecialId, UpgradeId, WeaponId } from '../../native/protocol';
+import type { Boon, GameSettings, SpecialId, UpgradeId, WeaponId } from '../../native/protocol';
 import { AudioEngine } from './audio';
 import { config, haptic, send, setHapticsEnabled } from './core/bridge';
 import {
@@ -10,6 +10,8 @@ import {
   BLESSING_SPECIAL_CHANCE,
   FREE_ALL_IN_CHANCE,
   FREE_ALL_IN_MIN,
+  TALENT_CAP,
+  TALENT_SCORE,
   LASER_CAPSULE_TIME,
   SPECIALS,
   SKYFIRE_KILL_CHANCE,
@@ -78,6 +80,8 @@ export interface WaveStats {
   redeemed: number;
   damaged: boolean;
   talents: number;
+  /** Talents earned beyond a full purse this wave (they became score). */
+  overflow: number;
   /** Permanent upgrades won this wave (Golden Calf). */
   blessings: string[];
 }
@@ -109,6 +113,8 @@ export interface TallyData {
   blessings: string[];
   /** Talents the bank paid out for this wave (into the hand). */
   interest: number;
+  /** Talents beyond a full purse this wave: they became score (TALENT_SCORE each). */
+  overflow: number;
   /** All or Nothing was staked on this wave: what came back. */
   allIn?: { stake: number; payout: number; perfect: boolean };
 }
@@ -134,7 +140,11 @@ interface Blessing {
   weapon?: WeaponId;
   special?: SpecialId;
   talents?: number;
+  /** Everything maxed: a life, a shield charge or manna instead of a level. */
+  boon?: Boon;
 }
+
+const BOONS: readonly Boon[] = ['life', 'shield', 'manna'];
 
 const COIN_CHANCE: Record<Enemy['type'], number> = { shade: 0.05, locust: 0.07, serpent: 0.12, idol: 0.45, brimstone: 0.1 };
 
@@ -177,9 +187,11 @@ export class Game {
   private scrollSpawned = false;
   scrollCaught = false;
   quiz: QuizRound | null = null;
-  private quizAsked = new Set<number>();
+  private quizAsked = new Set<number>(); // this run's questions: never asked twice
   /** The quiz offered a free All or Nothing round and waits for the player's yes or no. */
   private offerOpen = false;
+  /** A quiz blessing for the next wave once everything is maxed (an extra life, shield charge or manna). */
+  private pendingBoon: Boon | null = null;
   /** Wrong answer: the next wave is played without any shield. */
   private curseNext = false;
   noShieldWave = false;
@@ -220,7 +232,7 @@ export class Game {
   private noLightT = 0;
   private verseIdx = Math.floor(Math.random() * 15);
 
-  ws: WaveStats = { shots: 0, hits: 0, redeemed: 0, damaged: false, talents: 0, blessings: [] };
+  ws: WaveStats = { shots: 0, hits: 0, redeemed: 0, damaged: false, talents: 0, overflow: 0, blessings: [] };
   banner: Banner | null = null;
   tally: TallyData | null = null;
   tutorial = { active: false, moved: 0 };
@@ -354,7 +366,8 @@ export class Game {
     this.brimHintShown = false;
     this.curseNext = run?.noShield ?? false;
     this.noShieldWave = false;
-    this.quizAsked.clear();
+    this.quizAsked = new Set(run?.asked ?? []);
+    this.pendingBoon = run?.boon ?? null;
     if (!run) this.save.data.stats.gamesPlayed++;
     this.save.markDirty();
     this.input.reset();
@@ -383,6 +396,9 @@ export class Game {
     this.noShieldWave = this.curseNext;
     this.curseNext = false;
     if (this.noShieldWave) this.player.shield = 0;
+    // a quiz blessing for this wave (everything maxed): an extra life, shield charge or manna
+    if (this.pendingBoon) this.applyBoon(this.pendingBoon);
+    this.pendingBoon = null;
     this.scroll = null;
     this.scrollSpawned = false;
     this.scrollCaught = false;
@@ -392,7 +408,7 @@ export class Game {
     this.player.visible = true;
     this.player.y = this.worldH - 36;
     this.bunkers.build(this.player.y); // fresh Rocks of Refuge every wave
-    this.ws = { shots: 0, hits: 0, redeemed: 0, damaged: false, talents: 0, blessings: [] };
+    this.ws = { shots: 0, hits: 0, redeemed: 0, damaged: false, talents: 0, overflow: 0, blessings: [] };
     // the special bought in the Armory belongs to this wave
     this.special = this.save.data.special ?? null;
     this.specialLeft = 0;
@@ -402,8 +418,9 @@ export class Game {
       // next one costs twice the fee
       if (this.special === 'allin') {
         this.stake = this.save.data.specialStake ?? 0;
-        // a free round (the quiz's offer) doesn't raise the fee
+        // a free round (the quiz's offer) doesn't raise the fee; any round blocks this wave and lower ones
         if (!this.save.data.specialGift) this.save.data.allInPlays = (this.save.data.allInPlays ?? 0) + 1;
+        this.save.data.allInWave = this.wave;
       }
       this.specialLeft = this.special === 'allin' ? 1 : clamp(this.save.data.specialCharges ?? 1, 1, SPECIAL_MAX_CHARGES);
       this.save.data.special = null;
@@ -524,18 +541,14 @@ export class Game {
     // earns interest once the player deposits it again
     const { paid: interest, carry } = bankPayout(d.bank ?? 0, this.player.stats.interest, d.bankCarry);
     d.bankCarry = carry;
-    if (interest > 0) {
-      d.talents += interest;
-      d.lifetimeTalents += interest;
-      this.runTalents += interest;
-    }
+    if (interest > 0) this.addTalents(interest, false);
     // All or Nothing: the stake comes back with +50 %, or +100 % for a perfect wave
     let allIn: TallyData['allIn'];
     if (this.stake > 0) {
       const perfect = !this.ws.damaged;
       const payout = Math.round(this.stake * (perfect ? ALL_IN_PERFECT : ALL_IN_WIN));
-      d.talents += payout;
-      d.lifetimeTalents += payout - this.stake;
+      this.addTalents(payout, false);
+      d.lifetimeTalents -= this.stake; // only the winnings were earned
       allIn = { stake: this.stake, payout, perfect };
       this.stake = 0;
     }
@@ -551,6 +564,7 @@ export class Game {
       boss: !!this.spec.boss,
       blessings: this.ws.blessings.slice(),
       interest,
+      overflow: this.ws.overflow,
       allIn,
     };
     this.saveRun(); // cleared: leaving now continues at the next wave
@@ -580,14 +594,23 @@ export class Game {
     this.audio.chargeStop();
     // coins vacuumed up after the clear count too
     this.tally!.talents = this.ws.talents;
+    this.tally!.overflow = this.ws.overflow;
     this.save.commitIfDirty();
     if (this.scrollCaught && !this.quiz) {
       // Scroll of Wisdom: a quiz before the tally
-      this.phase = 'quiz';
-      this.quiz = pickQuestion(T.locale, this.quizAsked);
-      this.audio.play('uiOpen');
-      this.ui.showQuiz(this.quiz);
-      return;
+      const q = pickQuestion(T.locale, this.quizAsked);
+      if (q) {
+        this.phase = 'quiz';
+        this.quiz = q;
+        this.saveRun(); // the question counts as asked, even if the run is left now
+        this.audio.play('uiOpen');
+        this.ui.showQuiz(q);
+        return;
+      }
+      // every question was asked this run: the Scroll blesses as a maxed-out Calf does
+      this.quizBlessing(true);
+      this.audio.play('lifeUp');
+      this.saveRun();
     }
     this.phase = 'tally';
     this.ui.showTally(this.tally!);
@@ -605,7 +628,8 @@ export class Game {
     send({ type: 'quizAnswered', correct, question: q.question, timedOut: choice < 0 });
     let result: { correct: boolean; offer?: number } & Partial<Blessing>;
     const d = this.save.data;
-    if (correct && !d.special && d.talents >= FREE_ALL_IN_MIN && Math.random() < FREE_ALL_IN_CHANCE) {
+    const allInOk = !d.special && d.talents >= FREE_ALL_IN_MIN && this.wave + 1 > (d.allInWave ?? 0);
+    if (correct && allInOk && Math.random() < FREE_ALL_IN_CHANCE) {
       this.offerOpen = true;
       result = { correct, offer: d.talents };
       this.audio.play('allInOffer'); // a little tune for the rare offer
@@ -626,11 +650,16 @@ export class Game {
     return result;
   }
 
-  /** A quiz's blessing (no weapon levels: from a quiz they would be too strong), noted in the tally. */
-  private quizBlessing(): Blessing {
-    const b = this.bless(false);
-    if (b.talents) this.tally!.talents += b.talents; // the tally already counted the wave's Talents
-    this.tally!.quiz = { correct: true, text: this.blessingText(b) };
+  /**
+   * A quiz's blessing (no weapon levels: from a quiz they would be too strong), noted in the tally.
+   * `noLevels`: every question was asked, so it blesses as when everything is maxed.
+   */
+  private quizBlessing(noLevels = false): Blessing {
+    const b = this.bless('quiz', noLevels);
+    // the tally already counted the wave's Talents
+    this.tally!.talents = this.ws.talents;
+    this.tally!.overflow = this.ws.overflow;
+    this.tally!.quiz = { correct: true, text: this.blessingText(b, true) };
     return b;
   }
 
@@ -681,14 +710,20 @@ export class Game {
 
   /**
    * A blessing (quiz reward, Golden Calf), by chance: a permanent level (see grantLevel), a free
-   * special for the next wave, or Talents (see BLESSING_LEVEL_CHANCE).
+   * special for the next wave, or Talents (see BLESSING_LEVEL_CHANCE). With nothing left to level
+   * (or `noLevels`), a boon takes the level's place: an extra life, shield charge or manna, at once
+   * from the Calf, for the next wave from the quiz.
    */
-  private bless(weapons: boolean): Blessing {
+  private bless(from: 'calf' | 'quiz', noLevels = false): Blessing {
     const d = this.save.data;
     const roll = Math.random();
     if (roll < BLESSING_LEVEL_CHANCE) {
-      const b = this.grantLevel(weapons);
+      const b = noLevels ? null : this.grantLevel(from === 'calf');
       if (b) return b;
+      const boon = pick(BOONS);
+      if (from === 'calf') this.applyBoon(boon);
+      else this.pendingBoon = boon;
+      return { boon };
     } else if (roll < BLESSING_LEVEL_CHANCE + BLESSING_SPECIAL_CHANCE && !d.special) {
       const special = pick(SPECIALS.filter((s) => s.id !== 'allin')).id; // a gift never stakes your Talents
       d.special = special;
@@ -703,12 +738,21 @@ export class Game {
     return { talents };
   }
 
-  /** What a blessing brought, short (tally, floating text). */
-  private blessingText(b: Blessing): string {
+  /** What a blessing brought, short (tally, floating text); `nextWave`: a boon waits for the next wave. */
+  private blessingText(b: Blessing, nextWave = false): string {
     if (b.upgrade) return T.quizRewardShort(T.upgrades[b.upgrade].name);
     if (b.weapon) return T.quizRewardShort(T.weapons[b.weapon].name);
     if (b.special) return T.blessSpecialShort(T.specials[b.special].name);
+    if (b.boon) return nextWave ? T.blessSpecialShort(T.boons[b.boon]) : T.boons[b.boon];
     return `+${b.talents ?? 0} ${T.talents}`;
+  }
+
+  /** A boon: an extra life, an extra shield charge (a life instead in a shieldless wave), or manna. */
+  private applyBoon(b: Boon): void {
+    const p = this.player;
+    if (b === 'shield' && !this.noShieldWave) p.shield += 1;
+    else if (b === 'manna') p.applyBuff('manna', this.arcade);
+    else p.lives = Math.min(p.lives + 1, 9);
   }
 
   /**
@@ -735,7 +779,7 @@ export class Game {
 
   /** Standard mode: the fallen Golden Calf brings a blessing (a level may be the weapon's). */
   private calfBlessing(x: number, y: number): void {
-    const text = this.blessingText(this.bless(true));
+    const text = this.blessingText(this.bless('calf'));
     this.ws.blessings.push(text);
     this.floats.add(x, y + 26, `${T.calfBlessing} ${text}`, '#ffe08a', 12, 2.4);
     this.audio.play('lifeUp');
@@ -824,6 +868,7 @@ export class Game {
 
   private gameOver(): void {
     this.phase = 'over';
+    this.save.data.run = null;
     this.input.enabled = false;
     this.input.reset();
     const d = this.save.data;
@@ -893,9 +938,43 @@ export class Game {
         lives: p.lives,
         talents: this.runTalents,
         noShield: between ? this.curseNext : this.noShieldWave,
+        asked: [...this.quizAsked],
+        boon: between ? this.pendingBoon : null,
       };
     }
     this.save.commit();
+  }
+
+  /**
+   * Leaving a wave in play (pause menu: Main menu, Restart wave, Exit) costs a life, so a wave going
+   * badly can't be escaped for free. With no life left the run ends: Game Over (returns false).
+   * Cheat mode and leaving between waves cost nothing.
+   */
+  leaveWave(): boolean {
+    if (this.scene !== 'play' || this.cheatMode || (this.phase !== 'intro' && this.phase !== 'combat')) return true;
+    const p = this.player;
+    p.lives = Math.max(0, p.lives - 1);
+    if (p.lives > 0) {
+      this.saveRun();
+      return true;
+    }
+    this.paused = false;
+    this.stakeLost += this.stake; // All or Nothing: gone
+    this.stake = 0;
+    this.gameOver();
+    return false;
+  }
+
+  /** Pause menu "Main menu": the run is kept (Play continues it), for a life if a wave is in play. */
+  leaveToTitle(): void {
+    if (this.leaveWave()) this.toTitle();
+  }
+
+  /** Pause menu "Restart wave": the wave starts over, for a life. */
+  restartWave(): void {
+    if (!this.leaveWave()) return;
+    this.toTitle();
+    this.startRun();
   }
 
   /** Wipe progress (talents, upgrades, weapons, best score) and return to the title screen. */
@@ -1673,13 +1752,31 @@ export class Game {
     this.floats.add(x, y - 6, `+${pts}`, this.mult > 1 && useMult ? '#ffd36a' : '#fff3c4', this.mult > 2 ? 11 : 9, 0.7);
   }
 
-  addTalents(n: number): void {
+  /**
+   * Talents into the purse, up to TALENT_CAP: what doesn't fit becomes score (TALENT_SCORE points
+   * each). `tally`: counted as this wave's Talents earned. Returns what went into the purse.
+   */
+  addTalents(n: number, tally = true): number {
     const d = this.save.data;
-    d.talents += n;
+    const kept = Math.max(0, Math.min(n, TALENT_CAP - d.talents));
+    const over = n - kept;
+    d.talents += kept;
     d.lifetimeTalents += n;
-    this.runTalents += n;
-    this.ws.talents += n;
+    this.runTalents += kept;
+    if (tally) this.ws.talents += kept;
+    if (over > 0) {
+      this.score += over * TALENT_SCORE;
+      this.ws.overflow += over;
+    }
     this.save.markDirty();
+    return kept;
+  }
+
+  /** The wave the next special is bought for: the next one in a run, else the one Play starts at. */
+  upcomingWave(): number {
+    if (this.scene === 'play' && this.phase !== 'over') return this.wave + 1;
+    if (this.cheatMode) return clamp(Math.round(this.cheats.startWave), 1, CHEAT_MAX_WAVE);
+    return this.save.data.run?.wave ?? 1;
   }
 
   noLight(): void {

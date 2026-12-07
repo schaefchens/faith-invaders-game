@@ -1,12 +1,15 @@
-import type { GameSettings, SaveData, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
+import type { Boon, GameSettings, SaveData, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
 import { BUILD, VERSION, config, haptic, openUrl, privacyUrl, send } from '../core/bridge';
 import {
   ALL_IN_PERFECT,
   bankPayout,
   ALL_IN_WIN,
   allInFee,
+  BANK_CAP,
   BANK_WITHDRAW_FEE,
   bankWithdrawal,
+  TALENT_CAP,
+  TALENT_SCORE,
   QUIZ_TIME,
   SPECIAL_MAX_CHARGES,
   SPECIALS,
@@ -64,6 +67,19 @@ const esc = (s: string): string =>
 
 
 type ArmoryTab = 'upgrades' | 'weapons' | 'specials' | 'bank';
+
+/** What "Deposit" moves: the Talents in hand, as far as the bank has room. */
+function bankDepositable(d: SaveData): number {
+  return Math.max(0, Math.min(d.talents, Math.floor(BANK_CAP - (d.bank ?? 0))));
+}
+
+/** What "Withdraw" puts in hand: the bank less the fee, as far as the purse has room. */
+function bankWithdrawable(d: SaveData): number {
+  return Math.max(0, Math.min(bankWithdrawal(d.bank ?? 0), TALENT_CAP - d.talents));
+}
+
+/** The icon of each boon (a blessing once everything is maxed). */
+const BOON_ICON: Record<Boon, string> = { life: 'grace', shield: 'shield', manna: 'manna' };
 
 /** What swapping out the special waiting in `d` gives back: every bought charge in full, a free one nothing. */
 function specialRefund(d: SaveData): number {
@@ -375,7 +391,8 @@ export class Overlay {
   }
 
   /** What a quiz's blessing brought, for the result box. */
-  private quizReward(res: Partial<{ upgrade: UpgradeId; weapon: WeaponId; special: SpecialId; talents: number }>): string {
+  private quizReward(res: Partial<{ upgrade: UpgradeId; weapon: WeaponId; special: SpecialId; talents: number; boon: Boon }>): string {
+    if (res.boon) return `${this.icon(BOON_ICON[res.boon], 28)}${esc(T.blessSpecial(T.boons[res.boon]))}`;
     return res.upgrade
       ? `${this.icon(res.upgrade, 28)}${esc(T.quizReward(T.upgrades[res.upgrade].name))}`
       : res.weapon
@@ -550,6 +567,7 @@ export class Overlay {
         <button class="btn" data-act="restart">${T.restart}</button>
         <button class="btn" data-act="title">${T.toTitle}</button>
         ${this.exitBtn()}
+        ${this.g.cheatMode ? '' : `<p class="leave-note">${esc(T.leaveCost(this.g.player.lives <= 1))}</p>`}
       </div>`,
       'center dim',
     );
@@ -573,6 +591,7 @@ export class Overlay {
     }
     row(T.talentsEarned, `${this.coin(16)}+${fmt(t.talents)}`, 'gold');
     if (t.interest > 0) row(T.bankInterest, `${this.icon('bank', 16)}${this.coin(16)}+${fmt(t.interest)}`, 'gold');
+    if (t.overflow > 0) row(T.overflowLabel, `${this.coin(16)}${fmt(t.overflow)} → +${fmt(t.overflow * TALENT_SCORE)}`, 'gold');
     this.set(
       'tally',
       `<div class="card tally-card">
@@ -599,7 +618,6 @@ export class Overlay {
         ${o.isNew ? `<div class="perfect">${T.newHigh}</div>` : ''}
         <div class="big-score">${fmt(o.score)}</div>
         <div class="sub">${T.reachedWave(o.wave)} · ${T.best} ${fmt(o.best)}</div>
-        <div class="earned">${this.coin(18)}<b>+${fmt(o.talents)}</b><span>${T.talentsKept}</span></div>
         ${o.lost ? `<div class="lost">${this.icon('allin', 18)}<span>${esc(T.allInLost(fmt(o.lost)))}</span></div>` : ''}
         ${this.updateButton()}
         <button class="btn primary big" data-act="play">${SVG.play}<span>${T.playAgain}</span></button>
@@ -699,12 +717,14 @@ export class Overlay {
         const armed = d.special === s.id;
         // All or Nothing costs everything in hand: a fee, the rest is its stake
         const allIn = s.id === 'allin';
-        const cost = allIn ? allInFee(d.allInPlays ?? 0) : s.cost; // All or Nothing: the fee, doubling with every play
+        const cost = allIn ? allInFee(d.allInPlays ?? 0) : s.cost; // All or Nothing: the fee, 100 more with every play
+        // All or Nothing can't be played again at or below the last wave it was played on
+        const lockedTo = allIn && !armed && this.g.upcomingWave() <= (d.allInWave ?? 0) ? (d.allInWave ?? 0) + 1 : 0;
         const stake = armed ? (d.specialStake ?? 0) : Math.max(0, d.talents + refund - cost);
         // another charge of the armed special costs its price from the hand; a new one may use the refund
         const charges = armed ? (d.specialCharges ?? 1) : 0;
         const full = armed && (allIn || charges >= SPECIAL_MAX_CHARGES);
-        const poor = allIn ? stake < 1 : cost > d.talents + (armed ? 0 : refund);
+        const poor = allIn ? stake < 1 || lockedTo > 0 : cost > d.talents + (armed ? 0 : refund);
         const action = full
           ? `<div class="maxed eq">${T.specialReady}</div>`
           : `<button class="buy ${poor ? 'poor' : ''}" data-act="buys" data-id="${s.id}">${armed ? '+1 ' : ''}${this.coin(16)}${allIn ? T.allInBuy : fmt(cost)}</button>`;
@@ -715,6 +735,7 @@ export class Overlay {
             <div class="name">${esc(tr.name)} <span class="ref">${esc(tr.ref)}</span></div>
             <div class="desc">${esc(tr.desc)}</div>
             <div class="stat">${esc(allIn ? (armed && d.specialGift ? T.allInStakeFree(fmt(stake)) : T.allInStake(fmt(stake), fmt(cost))) : armed ? `${time} · ${T.specialCharges(charges, SPECIAL_MAX_CHARGES)}` : time)}</div>
+            ${lockedTo ? `<div class="stat locked">${esc(T.allInFrom(lockedTo))}</div>` : ''}
           </div>
           ${action}
         </div>`;
@@ -723,7 +744,8 @@ export class Overlay {
       // the bank: deposit and withdraw; it pays interest into the hand on every wave cleared (Game.waveCleared)
       const bank = d.bank ?? 0;
       const rate = computeStats(d.upgrades).interest;
-      // two buttons, each moving everything: all Talents in hand in, or the whole bank out (less the fee)
+      // two buttons, each moving all it can: the Talents in hand in (up to BANK_CAP in the bank), or
+      // the bank out (less the fee, up to a full purse)
       const btn = (dir: 'in' | 'out', label: string, have: number): string =>
         `<button class="buy bank-btn" data-act="bank" data-dir="${dir}" ${have < 1 ? 'disabled' : ''}><span>${esc(label)}</span><small>${this.coin(14)}${fmt(have)}</small></button>`;
       cards += `<div class="item bank-card ${flashId === 'bank' ? 'flash' : ''}">
@@ -734,9 +756,10 @@ export class Overlay {
             <div class="stat">${esc(T.bankRate(fmtPct(rate)))}</div>
             <div class="stat">${esc(T.bankNext(fmt(bankPayout(bank, rate, d.bankCarry).paid)))}</div>
             <div class="stat">${esc(T.bankFee(fmtPct(BANK_WITHDRAW_FEE)))}</div>
+            <div class="stat">${esc(T.bankCaps(fmt(BANK_CAP)))}</div>
           </div>
         </div>
-        <div class="bank-actions">${btn('in', T.bankDeposit, d.talents)}${btn('out', T.bankWithdraw, bankWithdrawal(bank))}</div>
+        <div class="bank-actions">${btn('in', T.bankDeposit, bankDepositable(d))}${btn('out', T.bankWithdraw, bankWithdrawable(d))}</div>
         <p class="tab-note">${esc(T.bankNote)}</p>
         <p class="tab-note verse">“${esc(T.bankVerse.t)}”<em>${esc(T.bankVerse.r)}</em></p>`;
     } else {
@@ -861,11 +884,10 @@ export class Overlay {
         g.resume();
         break;
       case 'restart':
-        g.toTitle();
-        g.startRun();
+        g.restartWave(); // costs a life mid-wave
         break;
       case 'title':
-        g.toTitle();
+        g.leaveToTitle(); // costs a life mid-wave
         break;
       case 'update-now':
         this.onApplyUpdate?.();
@@ -899,6 +921,7 @@ export class Overlay {
         haptic('warning');
         break;
       case 'exit':
+        g.leaveWave(); // costs a life mid-wave
         g.save.commit();
         send({ type: 'exit' });
         break;
@@ -1084,7 +1107,7 @@ export class Overlay {
     const purse = d.talents + specialRefund(d);
     if (id === 'allin') {
       const fee = allInFee(d.allInPlays ?? 0);
-      if (purse - fee < 1) return this.deny(el);
+      if (purse - fee < 1 || g.upcomingWave() <= (d.allInWave ?? 0)) return this.deny(el);
       d.talents = 0;
       d.specialStake = purse - fee; // the fee is gone, whatever happens
     } else {
@@ -1102,21 +1125,23 @@ export class Overlay {
   }
 
   /**
-   * The bank: all Talents in hand go in (`in`), or the whole bank comes out (`out`): the balance less
-   * BANK_WITHDRAW_FEE reaches the hand in whole Talents, the rest is gone.
+   * The bank: the Talents in hand go in (`in`, until the bank holds BANK_CAP), or the bank comes out
+   * (`out`, until the purse holds TALENT_CAP): what leaves the bank reaches the hand less
+   * BANK_WITHDRAW_FEE, in whole Talents.
    */
   private bankMove(dir: 'in' | 'out', el: HTMLElement): void {
     const g = this.g;
     const d = g.save.data;
     const bank = d.bank ?? 0;
-    const amount = dir === 'in' ? d.talents : bankWithdrawal(bank);
+    const amount = dir === 'in' ? bankDepositable(d) : bankWithdrawable(d);
     if (amount < 1) return this.deny(el);
     if (dir === 'in') {
       d.talents -= amount;
       d.bank = Math.round((bank + amount) * 100) / 100;
     } else {
       d.talents += amount;
-      d.bank = 0;
+      // all of it out, or as much as the purse holds: the bank keeps the rest (the fee is on what left)
+      d.bank = amount >= bankWithdrawal(bank) ? 0 : Math.max(0, Math.round((bank - amount / (1 - BANK_WITHDRAW_FEE)) * 100) / 100);
     }
     g.save.commit();
     g.audio.play('coin', { pitch: dir === 'in' ? 1.1 : 0.9 });

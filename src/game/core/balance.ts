@@ -139,7 +139,7 @@ export const SPECIALS: readonly SpecialDef[] = [
   { id: 'skyfire', cost: 220, dur: 0 },
   { id: 'samson', cost: 150, dur: 6 },
   { id: 'mirror', cost: 180, dur: 5 },
-  { id: 'allin', cost: 100, dur: 0 }, // the first fee, gone either way, doubling with every play (allInFee); the stake is every Talent left
+  { id: 'allin', cost: 100, dur: 0 }, // the first fee, gone either way, 100 more with every play (allInFee); the stake is every Talent left
 ];
 
 export const specialDef = (id: SpecialId): SpecialDef => SPECIALS.find((s) => s.id === id) ?? SPECIALS[0];
@@ -157,10 +157,11 @@ export const ALL_IN_WIN = 1.5;
 export const ALL_IN_PERFECT = 2;
 
 /**
- * All or Nothing's fee: 100, doubled for every time it was played before (SaveData.allInPlays,
- * never reset), so it soon costs too much to farm early waves with: 100, 200, 400, 800 …
+ * All or Nothing's fee: 100, plus 100 for every time it was played before (SaveData.allInPlays,
+ * never reset): 100, 200, 300, 400 … It also can't be played again at or below the last wave it
+ * was played on (SaveData.allInWave), so early waves can't be farmed with it.
  */
-export const allInFee = (plays: number): number => specialDef('allin').cost * 2 ** Math.min(Math.max(0, plays), 40);
+export const allInFee = (plays: number): number => specialDef('allin').cost * (1 + Math.max(0, plays));
 
 /**
  * Talents for clearing a wave: 5 + 2 × wave, plus WAVE_BONUS_STEP more for every WAVE_BONUS_EVERY
@@ -182,6 +183,15 @@ export const clearTalents = (wave: number, boss = false): number =>
  */
 export const BANK_INTEREST_BASE = 0.01;
 export const BANK_INTEREST_STEP = 0.008; // 5 levels: 1 % → 5 %
+
+/**
+ * Most Talents the purse (in hand) and the bank can each hold: about 20,000 in all. Deposits stop
+ * at BANK_CAP (the rest stays in hand); what is earned beyond a full purse turns into score,
+ * TALENT_SCORE points per Talent.
+ */
+export const TALENT_CAP = 9999;
+export const BANK_CAP = 9999;
+export const TALENT_SCORE = 10;
 
 /** Taking the bank's Talents out costs this share of them: moving money around has a price. */
 export const BANK_WITHDRAW_FEE = 0.1;
@@ -209,7 +219,7 @@ export const blessingTalents = (wave: number): number => 20 + 2 * wave;
 
 /**
  * A right quiz answer rarely brings an offer instead of a blessing: a free round of All or Nothing
- * (no fee, and it doesn't count towards the fee's doubling). The player must accept it; declining
+ * (no fee, and it doesn't raise the fee). The player must accept it; declining
  * brings an ordinary blessing. Only offered with no special waiting and FREE_ALL_IN_MIN+ in hand.
  */
 export const FREE_ALL_IN_CHANCE = 0.1;
