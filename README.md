@@ -128,6 +128,45 @@ bash scripts/deploy.sh --verify-only --url http://…   # check over plain http,
 
 The server config (`.htaccess`: no caching for the app shell, gzip, manifest MIME type, dotfiles denied) is a template in `deploy/htaccess` and is uploaded with every deploy.
 
+### Online: highscore list, player ID and backup
+
+Three lists: **Normal**, **Arcade** and **Hardcore**. The title screen has a **Highscores** button. At Game Over, when the score beats the player's own best of its kind (normal, Hardcore or Fresh), they may type a name and **Submit** it (not in cheat mode); otherwise a **Highscores** button opens the list. On the Hardcore list a sprout marks Fresh runs, and **Fresh runs only** shows just those. Each player keeps one entry per list, with their best score and the name sent last. The own entry is highlighted, also when it is outside the top 50. **Remove my entry** deletes it from all lists, and **Report a name** opens an email to the publisher.
+
+The server is **`server/api/`**, a small PHP API over SQLite, deployed with the site to `<website>/api/` (needs PHP 7.4+ with `pdo_sqlite`):
+
+| Request | Does |
+|---|---|
+| `GET api/scores.php?mode=standard&limit=50&pid=…` | The top list of `standard`, `arcade` or `hardcore`. With `pid` (the player's public id) the own entry is marked, and returned as `me` even outside the top. Entries from a Fresh run have `fresh: true`; `mode=hardcore&fresh=1` lists only Fresh runs. |
+| `POST` `{"pid","key","name","score","wave","mode","fresh"?}` | Enters a score; the best per player and list stays. Answers rank, total and best. `fresh` (Hardcore only): a Fresh run, entered in the Hardcore list and in the Fresh runs; the answer is about the latter. |
+| `POST` `{"action":"unlist","pid","key"}` | Removes the player's highscore entries (ID and backup stay). |
+| `POST` `{"action":"register","pid","key"}` | Claims a new player ID (`taken`: make another). |
+| `POST` `{"action":"backup","pid","key","data","base"}` | Stores the progress. `base` is the revision this device last wrote or restored; a newer one from another device answers `conflict` (unless `force`). |
+| `POST` `{"action":"restore","pid","key"}` | The backup (or `data: null`) and the name. A wrong ID or code answers `key`. |
+| `POST` `{"action":"forget","pid","key"}` | Deletes the player ID, backup and highscore entries. |
+
+**Player ID & backup** (title screen link): the player creates a **player ID** (8 characters, `XXXX-XXXX`) and a **recovery code** (12, `XXXX-XXXX-XXXX`). Both use 0-9 and A-Z without I, L, O and U, so nothing can be misread. The server keeps IDs unique and stores only a hash of the code.
+- From then on, progress is backed up by itself at Game Over, back on the title screen and when the app goes to the background. It only goes out when something changed, at most every 20 s, and the player can turn it off.
+- A backup is the save without the device's settings and without the identity: the code never goes into it.
+- **Restore progress** on any device takes the ID and code (typing is forgiving: case, spaces, O/0 and I/L/1). It shows what the backup holds and replaces this device's progress and player ID only after a confirmation; the device's settings stay.
+- Two devices with one ID: a device whose backup is behind gets `conflict`. Automatic backups then wait until the player picks **Restore the other device's progress** or **Back up this device**.
+- **Delete player ID and backup** removes everything on the server. Backups nobody updated for two years are deleted.
+- Client: `src/game/core/cloud.ts`.
+
+- POST bodies are JSON sent as `text/plain`: a simple CORS request (no preflight), so the inline-HTML WebView of the store app can use it too.
+- The player's identity is the player ID and recovery code (see below), made on the first submission or under Player ID & backup, and kept in the save. `Reset progress` keeps it.
+- Checks:
+  - Names must be 2–16 letters, digits, spaces or `. _ ' -`.
+  - Words and names in `server/api/blocklist.php` are refused. To remove an offensive entry, add its name there and deploy: it is hidden at once and deleted with the next submission.
+  - Scores must be plausible for the wave reached.
+  - Per IP and 10 minutes: 8 submissions (and registrations, removals), 30 backups, 10 restore attempts. Only a keyed hash of the IP is stored for this, and deleted after an hour.
+- Storage:
+  - The database (`api/data/scores.sqlite`) is created on the server on first use. `api/data/.htaccess` keeps it from being served, and deploys never touch it.
+  - After a deploy, `npm run deploy` checks that the API answers and that the database is not served.
+- The URL comes from `leaderboard.url` in `publisher.config.mjs`. It is built into production builds only, so a dev build never writes test scores into the real list.
+  - To try it locally, run `php -S 127.0.0.1:8787 -t <copy of server>` and pass `leaderboardUrl: 'http://127.0.0.1:8787/api/scores.php'` in the GameConfig.
+  - Host apps can pass `leaderboardUrl={null}` (React Native) or `leaderboardUrl: null` (GameConfig) to turn the list off.
+- The client code is in `src/game/core/leaderboard.ts`.
+
 ### Store app (App Store & Google Play)
 
 **`app/`** is the game as a standalone app: an Expo shell around the component, full screen, the device's language, progress saved on the device. Name, bundle ID `de.schaefchens.games.faithinvaders`, version and icons are in `app/app.json`.
@@ -158,7 +197,7 @@ The cleanup never removes `.env`, `.deploy/`, the shipped builds (`dist/faith-in
 | **Light** (energy) | Each shot costs Light, and Light regenerates over time. More Light allows longer rapid fire. |
 | **Consecutive shots** | You start with 1 and a 0.84 s reload. Trumpets of Jericho raise it to 7 and reload faster. Tongues of Fire adds +2 for a while. |
 | **Charge shot** | Hold fire. Its power scales with your consecutive shots (and damage), and it consumes Light. |
-| **Lives** | You start with 1 life and 1 shield, so you survive one hit and the next ends the game. Breastplate upgrades and Grace pickups add lives. |
+| **Lives** | You start with 1 life and 1 shield, so you survive one hit and the next ends the game. Breastplate upgrades and Grace pickups add lives. Hardcore: one life, no shield, always. |
 | **Shield** | Absorbs one fiery dart per charge and refills every wave. A subtle bubble around the Dove shows the charges left; a faint red ring means no shield. |
 | **Agility** | Top speed and acceleration. Raised by Sandals of Peace, and temporarily by Eagle Wings. |
 | **Talents** | Collected from coins, the Golden Calf, bosses and wave clears (5 + 2 × wave, plus 10 more for waves 11–20, 20 more for 21–30, and so on; twice that for a boss wave). They are kept after Game Over. The Armory's bank pays interest on its balance into the hand on every wave cleared (1–5 %); deposited again, it earns interest too. Withdrawing costs 10 %. Purse and bank hold up to 9,999 each; Talents beyond a full purse turn into score (10 points each). |
@@ -180,6 +219,25 @@ Weapons can be bought in the Armory, then upgraded there in 9 levels. Levels 1�
 
 **Pickups** fall from the top every 14–22 s ("manna from heaven"). Golden "blessed" enemies, the Golden Calf and bosses drop them too. Catch them before they leave the screen, and don't shoot them: your own shots destroy falling powerups and Talent coins.
 
+**Hardcore** opens once everything is maxed: every Armory upgrade, every weapon at level 9, and a full purse and bank (9,999 each). It opens with its own fanfare and a banner, and it stays open after **Reset progress**.
+- From then on, every new game asks **Normal** or **Hardcore**.
+- Hardcore is one life and no shield: the first hit ends the run.
+  - No shield or Grace pickups fall.
+  - Blessings that would bring a life or a shield bring manna.
+- Upgrades still count, except Breastplate (lives) and Shield of Faith.
+- It has its own best score and its own highscore list.
+- Standard mode only; arcade keeps its own rules.
+
+**Fresh Hardcore**, the third choice once Hardcore is open: a Hardcore run from nothing. No upgrades, only Light Bolts, no Talents, and what is earned on the way (Talents, Armory buys, bank) is the run's own. The player's real progress waits, and at Game Over everything is as it was before the run, as when leaving cheat mode. A Fresh run can be left and continued like any run ("Continue · Fresh · Wave N"). It keeps its own best score, counts for Hardcore too, and its entries carry a sprout on the Hardcore list.
+
+**Achievements** (title screen): earned once and kept for good, also after **Reset progress**. Each slides in at the top with a medal (bronze, silver, gold, platinum) and a short tune. The screen lists only the ones earned, so nothing is spoiled.
+- Every boss defeated, and again each time it returns stronger (Goliath on wave 5, 40, 75 …).
+- Each weapon at its highest level; the Armor of God (Shield of Faith, Breastplate, Sandals of Peace, Two-Edged Sword) and the Faithful Steward at theirs; everything maxed; a full purse and bank; Hardcore unlocked; wave 100 cleared in Hardcore.
+- Firsts: a perfect wave, bank interest after a wave, All or Nothing won.
+- Three for fun: opening the game, Game Over on wave 1, and bursting from an overcharged shot.
+
+The full list is in `docs/DESIGN.md`.
+
 **Cheat mode** (for testing): tap the title screen along with the title melody, 7 notes in a row. While it is on, nothing is saved; it offers 99,999 Talents, invincibility, a "Clear wave" button and a start wave of your choice. See `docs/DESIGN.md`.
 
 Some enemies carry a **dark ward**, a violet ring that absorbs hits and regenerates 2.2 s after the last hit. Focus your fire on one enemy, or use a charged shot to break it.
@@ -198,14 +256,15 @@ src/game/
   world/               player, shots & weapons, enemies & waves, pickups, bunkers (Rocks of Refuge)
   world/bosses/        one file per boss + base.ts (phases, entering, dying)
   render/              procedural sprites, background, HUD + joysticks, particles
-  ui/overlay.ts        DOM menus: title, armory, pause, wave tally, game over
-  audio/               WebAudio engine, 40 synthesised SFX, music sequencer (4 tracks)
+  ui/overlay.ts        DOM menus: title, armory, pause, wave tally, game over, highscores, achievements, new game
+  audio/               WebAudio engine, 50 synthesised SFX, music sequencer (4 tracks)
   index.html, styles.css
 src/pwa/               PWA manifest, service worker template, generated icons
 native/                React Native component (TypeScript source, compiled by Metro)
   gameHtml.ts          GENERATED: the built game as a string (run `npm run build`)
 scripts/build.mjs      esbuild → single inlined HTML, PWA build, dev server
 scripts/deploy.sh      SFTP deploy of dist/web (+ scripts/lib/sftp.sh, deploy/htaccess)
+server/api/            online: highscore list and progress backup (scores.php, PHP + SQLite), blocklist.php, .htaccess files
 scripts/clean.sh       removes build output (and with --all node_modules)
 scripts/gen-icons.mjs  renders the PWA icons
 scripts/store-assets.mjs  store screenshots, icons, feature graphic and listing texts (headless Chromium)

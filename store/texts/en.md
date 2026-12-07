@@ -16,7 +16,7 @@
 | Privacy Policy URL | `https://faithinvaders.games.schaefchens.de/privacy.html` |
 | Category | `Games › Arcade, Trivia` |
 | Age rating | `9+` |
-| App Privacy | `Data Not Collected` |
+| App Privacy | `Data Linked to You (optional: highscore list, progress backup): User Content › Gameplay Content; Identifiers › User ID · Purpose: App Functionality · Tracking: No` |
 
 **Google Play Console**
 
@@ -28,7 +28,7 @@
 | Category | `Game › Arcade` |
 | Tags | `Arcade, Shooter, Casual, Trivia` |
 | Content rating | `PEGI 7 · USK 6` |
-| Data safety | `No data collected · No data shared` |
+| Data safety | `Collected, optional, not shared: Personal info › User IDs (highscore name, random player ID); App activity › App interactions (score, wave), Other user-generated content (game progress backup) · Purpose: App functionality · Encrypted in transit · Deletion: in the app (Delete player ID and backup)` |
 | Target audience | `16–17, 18+` |
 
 ## Apple App Store

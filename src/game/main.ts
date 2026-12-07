@@ -78,6 +78,7 @@ function boot(): void {
       game.pause();
       audio.suspend();
       save.commitIfDirty();
+      void game.cloud.backup({ keepalive: true }); // Player ID & backup: the page may not come back
     } else {
       audio.resume();
     }
@@ -133,6 +134,8 @@ function boot(): void {
   };
 
   game.toTitle();
+  // the joke achievement: for opening the game (it shows with the first touch, when sound may start)
+  if (save.earn('start')) save.commit();
   if (config.autoStart) {
     game.startRun(); // as if the player tapped "Play"
     input.focus(); // no button was clicked, so take keyboard focus ourselves

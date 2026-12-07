@@ -3,6 +3,10 @@
  * After each boss the next chapter begins; the list repeats after the last one.
  */
 import type { MusicTrack } from '../audio';
+import type { BossKind } from './types';
+
+/** One boss ends every chapter (wave 5, 10, 15 …) in this order; the list repeats, stronger each time. */
+export const BOSS_ORDER: readonly BossKind[] = ['goliath', 'apollyon', 'chariot', 'image', 'dragon', 'leviathan', 'beast'];
 
 export type StageId = 'bethlehem' | 'wilderness' | 'sea' | 'sinai' | 'zion';
 export type AmbientKind = 'shooting' | 'sand' | 'bubbles' | 'storm' | 'rays';

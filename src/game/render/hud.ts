@@ -203,6 +203,26 @@ export function drawOffscreen(ctx: Ctx, g: Game, cam: number): void {
 // Top HUD (screen coordinates)
 // ---------------------------------------------------------------------------
 
+/** A little sprout (Fresh Hardcore), about 10 px wide, from x, centred on y. */
+function drawSprout(ctx: Ctx, x: number, y: number, color: string): void {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x + 5, y + 5);
+  ctx.lineTo(x + 5, y - 0.5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(x + 2.4, y - 1.4, 2.9, 1.5, Math.PI / 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x + 7.6, y - 2.6, 2.9, 1.5, -Math.PI / 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export function drawHud(ctx: Ctx, g: Game): void {
   const L = g.L;
   const h = L.hud;
@@ -223,13 +243,20 @@ export function drawHud(ctx: Ctx, g: Game): void {
   ctx.font = `600 9px ${FONT_UI}`;
   ctx.fillStyle = 'rgba(255,236,200,0.55)';
   ctx.fillText(T.score.toUpperCase(), left, cy - 10);
-  if (g.cheatMode) {
-    // nothing counts for real: say so where the score is
-    const sw = ctx.measureText(T.score.toUpperCase()).width;
-    ctx.font = `800 9px ${FONT_UI}`;
-    ctx.fillStyle = 'rgba(255,130,110,0.95)';
-    ctx.fillText(T.cheat.hud, left + sw + 6, cy - 10);
+  // tags next to the score: cheat mode (nothing counts for real), a Hardcore run, and a sprout for
+  // a Fresh one (a word would run into the wave label on narrow phones)
+  let tagX = left + ctx.measureText(T.score.toUpperCase()).width + 6;
+  ctx.font = `800 9px ${FONT_UI}`;
+  for (const [on, text, color] of [
+    [g.cheatMode, T.cheat.hud, 'rgba(255,130,110,0.95)'],
+    [g.hardcore, T.hardcore.hud, 'rgba(255,96,96,0.95)'],
+  ] as const) {
+    if (!on) continue;
+    ctx.fillStyle = color;
+    ctx.fillText(text, tagX, cy - 10);
+    tagX += ctx.measureText(text).width + 6;
   }
+  if (g.freshRun) drawSprout(ctx, tagX, cy - 10, 'rgba(150,236,140,0.95)');
   ctx.font = `700 18px ${FONT_TITLE}`;
   ctx.fillStyle = '#fff6dc';
   const scoreText = fmt(g.score);

@@ -43,6 +43,8 @@ export type SfxName =
   | 'gameOver'
   | 'newHighScore'
   | 'allInOffer'
+  | 'hardcoreUnlock'
+  | 'trophy'
   | 'uiTap'
   | 'uiOpen'
   | 'uiBuy'
@@ -491,6 +493,63 @@ export const SFX: Record<SfxName, SfxDef> = {
       s.pad(['A4', 'D5', 'E5'].map(hz), { at: 0.77, dur: 0.9, gain: 0.06, attack: 0.04, release: 0.6, cutoff: 2600, wet: 0.45 });
       s.tone({ type: 'triangle', freq: hz('A2'), at: 0.77, dur: 0.9, gain: 0.1, hold: true, release: 0.4 });
       return Math.max(end, s.t0 + 1.7, sparkles(s, 5, 0.6, 0.035, 0.8));
+    },
+  },
+
+  hardcoreUnlock: {
+    priority: true,
+    duck: 3.4,
+    fn: (s) => {
+      // Hardcore unlocked: drums of the trial, a brass call climbing out of D minor, then a crown of
+      // D major with bells: everything is won, now the real test begins
+      for (let i = 0; i < 4; i++) {
+        const at = i < 3 ? i * 0.15 : 0.5;
+        s.tone({ type: 'sine', freq: hz('D3'), freqEnd: hz('D2'), glide: 0.12, at, dur: 0.22, gain: i < 3 ? 0.14 : 0.2, wet: 0.2 });
+        s.noise({ at, dur: 0.08, gain: 0.05, rate: 0.5, filter: { type: 'lowpass', freq: 900 }, wet: 0.2 });
+      }
+      const call: [string, number, number][] = [
+        ['D4', 0.5, 0.16],
+        ['A4', 0.68, 0.16],
+        ['D5', 0.86, 0.34],
+        ['C5', 1.22, 0.14],
+        ['D5', 1.38, 0.14],
+        ['F5', 1.54, 0.34],
+        ['E5', 1.9, 0.14],
+        ['F#5', 2.06, 0.14],
+        ['A5', 2.22, 1.1],
+      ];
+      let end = s.t0;
+      for (const [n, at, d] of call) {
+        end = brass(s, hz(n), at, d, 0.045, 0.4);
+        s.tone({ type: 'triangle', freq: hz(n), at, dur: d + 0.06, gain: 0.05, wet: 0.35 });
+      }
+      s.pad(['D4', 'F4', 'A4'].map(hz), { at: 0.5, dur: 1.6, gain: 0.045, attack: 0.2, release: 0.3, vowel: true, cutoff: 1400, wet: 0.5 });
+      s.pad(['D4', 'F#4', 'A4', 'D5'].map(hz), { at: 2.22, dur: 1.6, gain: 0.08, attack: 0.04, release: 1.1, cutoff: 3200, wet: 0.6 });
+      s.tone({ type: 'triangle', freq: hz('D2'), at: 2.22, dur: 1.6, gain: 0.12, hold: true, release: 0.9 });
+      for (const [n, at] of [['D6', 2.22], ['F#6', 2.34], ['A6', 2.46], ['D7', 2.58]] as [string, number][]) {
+        s.bell(hz(n), { at, dur: 1.2, gain: 0.05, index: 0.9, wet: 0.55 });
+      }
+      return Math.max(end, s.t0 + 3.9, sparkles(s, 12, 1.2, 0.04, 2.3));
+    },
+  },
+
+  trophy: {
+    priority: true,
+    duck: 1.2,
+    fn: (s) => {
+      // an achievement: a quick climb of bells (G, C, E, G) that lands on a bright C chord, a soft
+      // low C under it, a high bell ringing on, and a little glitter
+      const steps: [string, number][] = [
+        ['G5', 0],
+        ['C6', 0.075],
+        ['E6', 0.15],
+        ['G6', 0.225],
+      ];
+      for (const [n, at] of steps) s.bell(hz(n), { at, dur: 0.45, gain: 0.07, index: 0.7, wet: 0.4, pan: (at - 0.11) * 3 });
+      s.pad(['C5', 'E5', 'G5', 'D6'].map(hz), { at: 0.3, dur: 0.95, gain: 0.05, attack: 0.02, release: 0.7, cutoff: 4200, wet: 0.55 });
+      s.tone({ type: 'triangle', freq: hz('C4'), at: 0.3, dur: 0.7, gain: 0.09, release: 0.5 });
+      const end = s.bell(hz('C7'), { at: 0.3, dur: 1.1, gain: 0.055, index: 0.9, wet: 0.6 });
+      return Math.max(end, sparkles(s, 7, 0.55, 0.03, 0.34));
     },
   },
 

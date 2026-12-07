@@ -21,3 +21,6 @@ sftp.env
 .deploy/
 
 .DS_Store
+
+# highscore API: a database from local testing never belongs in the repo
+server/api/data/*.sqlite*

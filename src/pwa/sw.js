@@ -25,6 +25,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // the highscore API: always the network, never a cached list
+  if (new URL(req.url).pathname.includes('/api/')) return;
 
   // The game page: network first so a new version arrives as soon as you're online,
   // the cached copy when offline (query strings like ?autostart=1 share the same page).

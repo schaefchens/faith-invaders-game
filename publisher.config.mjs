@@ -36,20 +36,28 @@ export default {
     privacyUrl: 'https://www.hetzner.com/legal/privacy-policy',
   },
 
+  // The online highscore list: scores.php from server/api, deployed with the site to <website>/api/.
+  // The game reads and submits to `url` (production builds; dev builds only with GameConfig.leaderboardUrl).
+  // Set leaderboard to null to build the game without it (no Highscores button, nothing sent anywhere).
+  leaderboard: { url: '{website}/api/scores.php' },
+
   // "Last updated" date of the privacy notice: change it whenever the notice's content changes.
-  privacyDate: '2026-12-01',
+  privacyDate: '2026-12-07',
 
   appStore: {
     category: 'Games › Arcade, Trivia', // no Family/Kids: the app is not directed at children
     ageRating: '9+', // the result of the age-rating questionnaire in App Store Connect
-    appPrivacy: 'Data Not Collected',
+    // optional: the online highscore list (name + score, public) and the progress backup, both under a random player ID
+    appPrivacy:
+      'Data Linked to You (optional: highscore list, progress backup): User Content › Gameplay Content; Identifiers › User ID · Purpose: App Functionality · Tracking: No',
   },
 
   googlePlay: {
     category: 'Game › Arcade',
     tags: ['Arcade', 'Shooter', 'Casual', 'Trivia'],
     contentRating: 'PEGI 7 · USK 6', // the result of the IARC questionnaire in the Play Console
-    dataSafety: 'No data collected · No data shared',
+    dataSafety:
+      'Collected, optional, not shared: Personal info › User IDs (highscore name, random player ID); App activity › App interactions (score, wave), Other user-generated content (game progress backup) · Purpose: App functionality · Encrypted in transit · Deletion: in the app (Delete player ID and backup)',
     // Age groups for "Target audience and content". 16+ stays clear of Google's Families policy
     // (any group under 13) and of the GDPR's age of digital consent in Germany (16, Art. 8), and
     // matches "not directed at children" in the privacy notice. The content rating (USK/PEGI) is separate.

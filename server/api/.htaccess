@@ -1,0 +1,12 @@
+# Faith Invaders highscores API (server/api in the repo; uploaded by scripts/deploy.sh).
+# Only scores.php is meant for the web: the word list, the database and anything else stay private.
+
+Options -Indexes
+
+<FilesMatch "^(blocklist\.php|.*\.(sqlite|sqlite3|db|sqlite-journal|sqlite-wal|sqlite-shm|log|txt|json))$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/json
+</IfModule>

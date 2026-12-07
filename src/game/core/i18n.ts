@@ -1,4 +1,5 @@
-import type { Locale, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
+import type { BoardMode, Locale, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
+import type { FixedAchievement, Tier } from './achievements';
 import type { StageId } from './stages';
 import type { BossKind, PickupKind, Verse } from './types';
 
@@ -16,6 +17,117 @@ export interface Strings {
   play: string;
   /** Title screen's Play button with a run in progress. */
   continueRun: (wave: number) => string;
+  /** Play, with a Hardcore run in progress. */
+  continueHardcore: (wave: number) => string;
+  /** Fresh Hardcore: a Hardcore run from nothing, with its own progress until Game Over. */
+  fresh: {
+    /** The mode's name on its button and badges. */
+    name: string;
+    rules: string;
+    best: (score: string) => string;
+    continueRun: (wave: number) => string;
+    /** Highscores: show only Fresh runs (Hardcore list). */
+    filter: string;
+    /** Highscores: next to an entry from a Fresh run. */
+    mark: string;
+    ranked: (rank: string, total: string) => string;
+    kept: (best: string, rank: string, total: string) => string;
+  };
+  /** Hardcore: open once everything is maxed; one life, no shield. */
+  hardcore: {
+    hud: string;
+    /** The choice when a new game starts (once Hardcore is open). */
+    newGame: string;
+    normal: string;
+    name: string;
+    rules: string;
+    best: (score: string) => string;
+    unlockedTitle: string;
+    unlockedBody: string;
+  };
+  /** Achievements: the screen (earned ones only) and the note when one is earned. */
+  ach: {
+    title: string;
+    /** Above the name when one is earned. */
+    unlocked: string;
+    none: string;
+    tiers: Record<Tier, string>;
+    list: Record<FixedAchievement, NamedDesc>;
+    /** A weapon at its highest level. */
+    weapon: (weapon: string) => string;
+    weaponDesc: string;
+    /** A boss defeated (a Roman numeral follows from its second round on). */
+    boss: Record<BossKind, string>;
+    bossDesc: (wave: number) => string;
+  };
+  /** Player ID & backup: the online identity and the progress backup. */
+  online: {
+    link: string;
+    title: string;
+    intro: string;
+    create: string;
+    creating: string;
+    haveCode: string;
+    restore: string;
+    id: string;
+    code: string;
+    codeNote: string;
+    copy: string;
+    copied: string;
+    copyText: (id: string, code: string) => string;
+    auto: string;
+    lastBackup: (when: string) => string;
+    never: string;
+    backupNow: string;
+    backingUp: string;
+    backedUp: string;
+    backupFailed: string;
+    conflict: string;
+    takeOther: string;
+    overwrite: string;
+    forget: string;
+    forgetConfirm: string;
+    forgotten: string;
+    restoreIntro: string;
+    restoreBtn: string;
+    checking: string;
+    badFormat: string;
+    wrong: string;
+    confirmTitle: string;
+    from: (when: string) => string;
+    replaces: string;
+    noBackup: string;
+    useId: string;
+    restored: string;
+  };
+  /** The online highscore list. */
+  lb: {
+    title: string;
+    tabs: Record<BoardMode, string>;
+    /** Game Over: the name entry. */
+    enter: string;
+    namePlaceholder: string;
+    submit: string;
+    sending: string;
+    publicNote: string;
+    nameRule: string;
+    nameBlocked: string;
+    slow: string;
+    offline: string;
+    ranked: (rank: string, total: string) => string;
+    kept: (best: string, rank: string, total: string) => string;
+    cheat: string;
+    loading: string;
+    loadError: string;
+    retry: string;
+    empty: string;
+    entries: (n: number) => string;
+    remove: string;
+    removeConfirm: string;
+    removed: string;
+    report: string;
+    reportSubject: string;
+  };
   armory: string;
   sound: string;
   music: string;
@@ -211,6 +323,129 @@ const en: Strings = {
   tagline: { t: 'Put on the armour of light', r: 'Romans 13:12' },
   play: 'Play',
   continueRun: (w) => `Continue · Wave ${w}`,
+  continueHardcore: (w) => `Continue · Hardcore · Wave ${w}`,
+  fresh: {
+    name: 'Fresh Hardcore',
+    rules:
+      'Fresh Hardcore starts from nothing: no upgrades, only Light Bolts, no Talents. What you earn on the way is yours for this run. Afterwards all your progress is back.',
+    best: (n) => `Fresh best: ${n}`,
+    continueRun: (w) => `Continue · Fresh · Wave ${w}`,
+    filter: 'Fresh runs only',
+    mark: 'Fresh run',
+    ranked: (r, t) => `Fresh: rank ${r} of ${t}!`,
+    kept: (b, r, t) => `Your Fresh best, ${b}, stays at rank ${r} of ${t}.`,
+  },
+  hardcore: {
+    hud: 'HARDCORE',
+    newGame: 'New game',
+    normal: 'Normal',
+    name: 'Hardcore',
+    rules: 'One life, no shield: the first hit ends the run. Hardcore has its own highscore list.',
+    best: (n) => `Hardcore best: ${n}`,
+    unlockedTitle: 'Hardcore unlocked!',
+    unlockedBody: 'Everything is maxed. Start a new game in Hardcore: one life, no shield.',
+  },
+  ach: {
+    title: 'Achievements',
+    unlocked: 'Achievement unlocked',
+    none: 'No achievements yet.',
+    tiers: { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' },
+    list: {
+      hardcore100: { name: 'Crown of Life', desc: 'Cleared wave 100 in Hardcore.' },
+      hardcore: { name: 'The Narrow Way', desc: 'Unlocked Hardcore.' },
+      maxed: { name: 'Thoroughly Equipped', desc: 'Every weapon and every upgrade at the highest level.' },
+      rich: { name: 'Barns Filled With Plenty', desc: 'A full purse and a full bank: 9,999 Talents each.' },
+      armor: {
+        name: 'The Whole Armor of God',
+        desc: 'Shield of Faith, Breastplate of Righteousness, Sandals of Peace and Two-Edged Sword at the highest level.',
+      },
+      steward: { name: 'Good and Faithful Servant', desc: 'Faithful Steward at the highest level.' },
+      perfect: { name: 'Without Blemish', desc: 'Cleared a wave without being hit.' },
+      interest: { name: 'With Interest', desc: 'The bank paid interest after a wave for the first time.' },
+      allin: { name: 'Bread Upon the Waters', desc: 'Won All or Nothing for the first time.' },
+      overcharge: { name: 'Pride Goes Before a Fall', desc: 'Held the charge too long and burst.' },
+      wave1: { name: 'The Last Shall Be First', desc: 'Game Over on wave 1.' },
+      start: { name: 'Here Am I', desc: 'You opened the game. That’s it. That’s the achievement.' },
+    },
+    weapon: (w) => `${w}, Perfected`,
+    weaponDesc: 'Upgraded to the highest level.',
+    boss: {
+      goliath: 'Goliath Has Fallen',
+      apollyon: 'Back to the Pit',
+      chariot: 'Chariots in the Sea',
+      image: 'The Image Shattered',
+      dragon: 'The Dragon Cast Out',
+      leviathan: 'Leviathan Hooked',
+      beast: 'The Beast Overcome',
+    },
+    bossDesc: (w) => `Defeated on wave ${w}.`,
+  },
+  online: {
+    link: 'Player ID & backup',
+    title: 'Player ID & backup',
+    intro:
+      'Get a player ID and a recovery code. Your progress is then backed up on our server, and the code brings it back on another device or after reinstalling.',
+    create: 'Create player ID',
+    creating: 'Creating…',
+    haveCode: 'Already have a code?',
+    restore: 'Restore progress',
+    id: 'Player ID',
+    code: 'Recovery code',
+    codeNote: 'Keep the code secret and write it down: with it, anyone can take over your progress.',
+    copy: 'Copy',
+    copied: 'Copied.',
+    copyText: (id, code) => `Faith Invaders · Player ID ${id} · Recovery code ${code}`,
+    auto: 'Back up automatically',
+    lastBackup: (when) => `Last backup: ${when}`,
+    never: 'Not backed up yet',
+    backupNow: 'Back up now',
+    backingUp: 'Backing up…',
+    backedUp: 'Backed up.',
+    backupFailed: 'Couldn’t reach the server. Try again later.',
+    conflict: 'Another device has backed up this player ID since. Keep that progress, or back up this device over it?',
+    takeOther: 'Restore the other device’s progress',
+    overwrite: 'Back up this device',
+    forget: 'Delete player ID and backup',
+    forgetConfirm: 'Tap again to delete everything',
+    forgotten: 'Player ID, backup and highscore entries deleted.',
+    restoreIntro: 'Enter the player ID and recovery code of your backup.',
+    restoreBtn: 'Restore',
+    checking: 'Checking…',
+    badFormat: 'The ID has 8 characters, the code 12.',
+    wrong: 'Player ID or code is wrong.',
+    confirmTitle: 'Restore this progress?',
+    from: (when) => `Backup of ${when}`,
+    replaces: 'It replaces the progress and player ID on this device.',
+    noBackup: 'This player ID has no backed-up progress yet. Use it on this device anyway? Its highscore entries come with it.',
+    useId: 'Use this ID',
+    restored: 'Progress restored.',
+  },
+  lb: {
+    title: 'Highscores',
+    tabs: { standard: 'Normal', arcade: 'Arcade', hardcore: 'Hardcore' },
+    enter: 'Highscore list',
+    namePlaceholder: 'Your name',
+    submit: 'Submit',
+    sending: 'Sending…',
+    publicNote: 'Your name and score will be shown publicly.',
+    nameRule: 'Use 2–16 letters or digits.',
+    nameBlocked: 'Please choose another name.',
+    slow: 'Too many tries. Please wait a few minutes.',
+    offline: 'Couldn’t reach the highscore list. Try again later.',
+    ranked: (r, t) => `Rank ${r} of ${t}!`,
+    kept: (b, r, t) => `Your best, ${b}, stays at rank ${r} of ${t}.`,
+    cheat: 'Cheat mode: no entry in the highscore list.',
+    loading: 'Loading…',
+    loadError: 'Couldn’t load the highscore list.',
+    retry: 'Try again',
+    empty: 'No entries yet. Be the first!',
+    entries: (n) => (n === 1 ? '1 entry' : `${fmt(n)} entries`),
+    remove: 'Remove my entry',
+    removeConfirm: 'Tap again to remove it',
+    removed: 'Your entry was removed.',
+    report: 'Report a name',
+    reportSubject: 'Faith Invaders: offensive name in the highscore list',
+  },
   armory: 'Armory',
   sound: 'Sound',
   music: 'Music',
@@ -494,7 +729,7 @@ const en: Strings = {
     zion: { name: 'New Jerusalem', verse: { t: 'I John saw the holy city, new Jerusalem, coming down from God out of heaven.', r: 'Revelation 21:2' } },
   },
   resetTitle: 'Start over?',
-  resetBody: 'All talents, upgrades, weapons and your best score will be reset. The next game starts at wave\u00a01. This cannot be undone.',
+  resetBody: 'All talents, upgrades, weapons and your best score will be reset. Your achievements stay. The next game starts at wave\u00a01. This cannot be undone.',
   resetConfirm: 'Reset',
   cancel: 'Cancel',
 };
@@ -507,6 +742,129 @@ const de: Strings = {
   tagline: { t: 'Lasset uns anlegen die Waffen des Lichts', r: 'Römer 13,12' },
   play: 'Spielen',
   continueRun: (w) => `Weiter · Welle ${w}`,
+  continueHardcore: (w) => `Weiter · Hardcore · Welle ${w}`,
+  fresh: {
+    name: 'Hardcore-Neuanfang',
+    rules:
+      'Der Neuanfang beginnt bei null: keine Verbesserungen, nur Lichtpfeile, keine Talente. Was du unterwegs verdienst, gehört dir für diesen Lauf. Danach ist dein ganzer Fortschritt wieder da.',
+    best: (n) => `Neuanfang-Rekord: ${n}`,
+    continueRun: (w) => `Weiter · Neuanfang · Welle ${w}`,
+    filter: 'Nur Neuanfänge',
+    mark: 'Neuanfang',
+    ranked: (r, t) => `Neuanfang: Platz ${r} von ${t}!`,
+    kept: (b, r, t) => `Dein Neuanfang-Rekord von ${b} bleibt auf Platz ${r} von ${t}.`,
+  },
+  hardcore: {
+    hud: 'HARDCORE',
+    newGame: 'Neues Spiel',
+    normal: 'Normal',
+    name: 'Hardcore',
+    rules: 'Ein Leben, kein Schild: Der erste Treffer beendet den Lauf. Hardcore hat eine eigene Bestenliste.',
+    best: (n) => `Hardcore-Rekord: ${n}`,
+    unlockedTitle: 'Hardcore freigeschaltet!',
+    unlockedBody: 'Alles ist ausgebaut. Starte ein neues Spiel in Hardcore: ein Leben, kein Schild.',
+  },
+  ach: {
+    title: 'Erfolge',
+    unlocked: 'Erfolg freigeschaltet',
+    none: 'Noch keine Erfolge.',
+    tiers: { bronze: 'Bronze', silver: 'Silber', gold: 'Gold', platinum: 'Platin' },
+    list: {
+      hardcore100: { name: 'Die Krone des Lebens', desc: 'Welle 100 in Hardcore geschafft.' },
+      hardcore: { name: 'Der schmale Weg', desc: 'Hardcore freigeschaltet.' },
+      maxed: { name: 'Zu allem gerüstet', desc: 'Jede Waffe und jede Verbesserung auf der höchsten Stufe.' },
+      rich: { name: 'Volle Scheunen', desc: 'Voller Beutel und volle Bank: je 9.999 Talente.' },
+      armor: {
+        name: 'Die ganze Waffenrüstung Gottes',
+        desc: 'Schild des Glaubens, Panzer der Gerechtigkeit, Schuhe des Friedens und Zweischneidiges Schwert auf der höchsten Stufe.',
+      },
+      steward: { name: 'Du guter und treuer Knecht', desc: 'Treuer Haushalter auf der höchsten Stufe.' },
+      perfect: { name: 'Ohne Fehl', desc: 'Eine Welle geschafft, ohne getroffen zu werden.' },
+      interest: { name: 'Mit Zinsen', desc: 'Die Bank hat zum ersten Mal nach einer Welle Zinsen gezahlt.' },
+      allin: { name: 'Brot über das Wasser', desc: 'Zum ersten Mal Alles oder nichts gewonnen.' },
+      overcharge: { name: 'Hochmut kommt vor dem Fall', desc: 'Die Ladung zu lange gehalten und geplatzt.' },
+      wave1: { name: 'Die Letzten werden die Ersten sein', desc: 'Game Over in Welle 1.' },
+      start: { name: 'Hier bin ich', desc: 'Du hast das Spiel geöffnet. Das war’s. Das ist der Erfolg.' },
+    },
+    weapon: (w) => `${w}, vollendet`,
+    weaponDesc: 'Auf die höchste Stufe verbessert.',
+    boss: {
+      goliath: 'Goliath ist gefallen',
+      apollyon: 'Zurück in den Abgrund',
+      chariot: 'Wagen im Meer',
+      image: 'Das Bild zermalmt',
+      dragon: 'Der Drache gestürzt',
+      leviathan: 'Leviathan am Haken',
+      beast: 'Das Tier überwunden',
+    },
+    bossDesc: (w) => `Besiegt in Welle ${w}.`,
+  },
+  online: {
+    link: 'Spieler-ID & Sicherung',
+    title: 'Spieler-ID & Sicherung',
+    intro:
+      'Hol dir eine Spieler-ID und einen Wiederherstellungscode. Dein Fortschritt wird dann auf unserem Server gesichert, und mit dem Code holst du ihn auf ein anderes Gerät oder nach einer Neuinstallation zurück.',
+    create: 'Spieler-ID erstellen',
+    creating: 'Wird erstellt …',
+    haveCode: 'Schon einen Code?',
+    restore: 'Fortschritt wiederherstellen',
+    id: 'Spieler-ID',
+    code: 'Wiederherstellungscode',
+    codeNote: 'Halte den Code geheim und schreib ihn dir auf: Wer ihn hat, kann deinen Fortschritt übernehmen.',
+    copy: 'Kopieren',
+    copied: 'Kopiert.',
+    copyText: (id, code) => `Faith Invaders · Spieler-ID ${id} · Wiederherstellungscode ${code}`,
+    auto: 'Automatisch sichern',
+    lastBackup: (when) => `Letzte Sicherung: ${when}`,
+    never: 'Noch nicht gesichert',
+    backupNow: 'Jetzt sichern',
+    backingUp: 'Wird gesichert …',
+    backedUp: 'Gesichert.',
+    backupFailed: 'Der Server ist gerade nicht erreichbar. Versuch es später noch einmal.',
+    conflict: 'Ein anderes Gerät hat diese Spieler-ID inzwischen gesichert. Diesen Fortschritt übernehmen oder dieses Gerät darüber sichern?',
+    takeOther: 'Fortschritt des anderen Geräts holen',
+    overwrite: 'Dieses Gerät sichern',
+    forget: 'Spieler-ID und Sicherung löschen',
+    forgetConfirm: 'Zum Löschen von allem nochmal tippen',
+    forgotten: 'Spieler-ID, Sicherung und Bestenlisten-Einträge gelöscht.',
+    restoreIntro: 'Gib die Spieler-ID und den Wiederherstellungscode deiner Sicherung ein.',
+    restoreBtn: 'Wiederherstellen',
+    checking: 'Wird geprüft …',
+    badFormat: 'Die ID hat 8 Zeichen, der Code 12.',
+    wrong: 'Spieler-ID oder Code stimmt nicht.',
+    confirmTitle: 'Diesen Fortschritt wiederherstellen?',
+    from: (when) => `Sicherung vom ${when}`,
+    replaces: 'Er ersetzt den Fortschritt und die Spieler-ID auf diesem Gerät.',
+    noBackup: 'Zu dieser Spieler-ID gibt es noch keine Sicherung. Trotzdem auf diesem Gerät verwenden? Ihre Bestenlisten-Einträge kommen mit.',
+    useId: 'Diese ID verwenden',
+    restored: 'Fortschritt wiederhergestellt.',
+  },
+  lb: {
+    title: 'Bestenliste',
+    tabs: { standard: 'Normal', arcade: 'Arcade', hardcore: 'Hardcore' },
+    enter: 'Bestenliste',
+    namePlaceholder: 'Dein Name',
+    submit: 'Eintragen',
+    sending: 'Senden …',
+    publicNote: 'Name und Punkte werden öffentlich angezeigt.',
+    nameRule: 'Bitte 2–16 Buchstaben oder Ziffern.',
+    nameBlocked: 'Bitte wähle einen anderen Namen.',
+    slow: 'Zu viele Versuche. Bitte warte ein paar Minuten.',
+    offline: 'Die Bestenliste ist gerade nicht erreichbar. Versuch es später noch einmal.',
+    ranked: (r, t) => `Platz ${r} von ${t}!`,
+    kept: (b, r, t) => `Dein Rekord von ${b} bleibt auf Platz ${r} von ${t}.`,
+    cheat: 'Cheat-Modus: kein Eintrag in die Bestenliste.',
+    loading: 'Wird geladen …',
+    loadError: 'Die Bestenliste konnte nicht geladen werden.',
+    retry: 'Nochmal versuchen',
+    empty: 'Noch keine Einträge. Trag dich als Erstes ein!',
+    entries: (n) => (n === 1 ? '1 Eintrag' : `${fmt(n)} Einträge`),
+    remove: 'Meinen Eintrag löschen',
+    removeConfirm: 'Zum Löschen nochmal tippen',
+    removed: 'Dein Eintrag wurde gelöscht.',
+    report: 'Namen melden',
+    reportSubject: 'Faith Invaders: anstößiger Name in der Bestenliste',
+  },
   armory: 'Rüstkammer',
   sound: 'Sound',
   music: 'Musik',
@@ -787,7 +1145,7 @@ const de: Strings = {
     zion: { name: 'Das neue Jerusalem', verse: { t: 'Und ich, Johannes, sah die heilige Stadt, das neue Jerusalem, von Gott aus dem Himmel herabfahren.', r: 'Offenbarung 21,2' } },
   },
   resetTitle: 'Neu beginnen?',
-  resetBody: 'Alle Talente, Verbesserungen, Waffen und dein Rekord werden zurückgesetzt. Das nächste Spiel beginnt bei Welle\u00a01. Das kann nicht rückgängig gemacht werden.',
+  resetBody: 'Alle Talente, Verbesserungen, Waffen und dein Rekord werden zurückgesetzt. Deine Erfolge bleiben. Das nächste Spiel beginnt bei Welle\u00a01. Das kann nicht rückgängig gemacht werden.',
   resetConfirm: 'Zurücksetzen',
   cancel: 'Abbrechen',
 };

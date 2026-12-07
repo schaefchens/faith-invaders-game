@@ -2,7 +2,8 @@
  * Faith Invaders — the standalone store app: the game, full screen.
  *
  * - Language follows the device (German → Deutsch, everything else → English).
- * - Progress is saved on the device (AsyncStorage); nothing leaves the phone.
+ * - Progress is saved on the device (AsyncStorage). Only the online highscore list and the
+ *   opt-in Player ID & backup talk to the server.
  * - The splash screen stays until the game reports it is ready.
  * - Leaving the app (home / back gesture) pauses the game; it resumes on the pause menu.
  */

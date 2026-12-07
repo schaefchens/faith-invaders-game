@@ -52,12 +52,13 @@ export function randomGift(g: Game): PickupKind {
   );
   const w = weighted<PickupKind | 'weapon'>([
     ['manna', p.energy < p.stats.maxEnergy * 0.5 ? 34 : 22],
-    ['shield', p.shield < p.stats.maxShield ? 26 : 10],
+    // Hardcore: no shield and no extra life ever falls
+    ['shield', g.hardcore ? 0 : p.shield < p.stats.maxShield ? 26 : 10],
     ['wings', 13],
     ['fire', 13],
     ['loaves', 11],
     ['weapon', g.wave >= 2 ? 13 : 5],
-    ['grace', p.lives <= 1 ? 3 : 1],
+    ['grace', g.hardcore ? 0 : p.lives <= 1 ? 3 : 1],
   ]);
   if (w === 'weapon') return weapons[Math.floor(Math.random() * weapons.length)];
   return w;

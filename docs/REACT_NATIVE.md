@@ -64,13 +64,15 @@ A runnable Expo app is in [`example/`](../example). Run `cd example && npm insta
 | `onGameStart` | `() => void` | — | A run started. |
 | `onWaveStart` | `(wave: number) => void` | — | |
 | `onWaveClear` | `({ wave, score }) => void` | — | |
-| `onGameOver` | `({ score, wave, talentsEarned, highScore, isNewHighScore }) => void` | — | |
+| `onGameOver` | `({ score, wave, talentsEarned, highScore, isNewHighScore, hardcore, fresh }) => void` | — | In a Hardcore run `highScore` is the best Hardcore score; in a Fresh Hardcore run (from nothing), the best Fresh score. |
+| `onAchievement` | `(id, tier) => void` | — | An achievement was earned; `tier` is `bronze`, `silver`, `gold` or `platinum`. The game shows it itself; use this to mirror it to Game Center or Play Games. Ids: see `SaveData.achievements` in `native/protocol.ts`. |
 | `onMessage` | `(msg: GameToHostMessage) => void` | — | Every raw message (see protocol below). |
 | `onExit` | `() => void` | — | When set, the game shows an **Exit** button on the title, pause, and game-over screens. |
 | `mode` | `'standard' \| 'arcade'` | `'standard'` | Standard: pickups from the sky last until the end of the wave, the Golden Calf grants permanent upgrades. Arcade: classic rules, pickups persist across waves. Read at boot. |
 | `autoStart` | `boolean` | `false` | Skips the title screen and starts a run as soon as the game loads, as if the player tapped **Play**. Read at boot. Sound starts with the player's first touch. After game over, the normal game-over screen appears. |
 | `showResetButton` | `boolean` | `true` | Shows the **Reset progress** link (with confirmation) on the title screen. Set `false` if your app offers its own reset via `ref.resetProgress()`. |
 | `privacyUrl` | `string \| null` | the game's own notice | The **Privacy** link on the title screen. Default: the notice built from `publisher.config.mjs`, in the player's language (no link until that config names the publisher). Pass your app's policy URL instead, or `null` to hide the link. Read at boot. |
+| `leaderboardUrl` | `string \| null` | the game's own server | The online API (`server/api/scores.php`): the **Highscores** button, the name entry at Game Over and **Player ID & backup**. Pass `null` to turn it all off (nothing is sent anywhere), or your own deployment's URL. Read at boot. |
 | `onOpenUrl` | `(url: string) => void` | `Linking.openURL` | Called when the player taps a link in the game. The WebView never navigates away from the game. |
 | `hapticsEnabled` | `boolean` | `true` | Host-side master switch. Players can also turn vibration off in the game settings. |
 | `onHaptic` | `(style: HapticStyle) => void` | RN `Vibration` adapter | Custom haptics; see below. |
@@ -96,7 +98,7 @@ Messages sent before the game reports `ready` are queued and delivered once it d
 
 ## Persistence
 
-Progress (Talents, upgrades, weapons, the special bought for the next wave, high score, settings) is one JSON object (`SaveData`, `v: 1`).
+Progress (Talents, upgrades, weapons, the special bought for the next wave, high score, achievements, settings) is one JSON object (`SaveData`, `v: 1`).
 The game never relies on WebView `localStorage`, because it is not reliable for inline-HTML WebViews.
 Instead:
 
@@ -105,7 +107,7 @@ Instead:
 
 Corrupt or unknown save data is ignored, so the game starts fresh. Storage errors never crash the game.
 
-**Resetting progress.** Players can reset from the title screen (**Reset progress**, with a confirmation). Your app can also call `ref.current?.resetProgress()`. Either way the game returns to the title screen with starting conditions: 0 Talents, no upgrades, only Light Bolts, best score 0, and the tutorial shown again. The next game starts at wave 1. Sound, music and vibration settings are kept. The fresh save goes through the normal `save` path, so `storage` and `onSave` are updated automatically.
+**Resetting progress.** Players can reset from the title screen (**Reset progress**, with a confirmation). Your app can also call `ref.current?.resetProgress()`. Either way the game returns to the title screen with starting conditions: 0 Talents, no upgrades, only Light Bolts, best score 0, and the tutorial shown again. The next game starts at wave 1. Sound, music and vibration settings, an unlocked Hardcore, the achievements and the player ID are kept. The fresh save goes through the normal `save` path, so `storage` and `onSave` are updated automatically.
 
 ## Haptics
 
@@ -133,7 +135,7 @@ The WebView usually fills the screen edge to edge. Pass `safeAreaInsets` (from `
 Defined in [`native/protocol.ts`](../native/protocol.ts).
 
 - **Boot config**: `window.__FAITH_INVADERS_CONFIG__ = { locale, save, settings, insets, showExitButton, bridge: 'react-native' }`. It is inlined as the first `<script>` in `<head>` and also passed via `injectedJavaScriptBeforeContentLoaded`.
-- **Game → host**: `window.ReactNativeWebView.postMessage(JSON.stringify(msg))` with `ready`, `haptic`, `save`, `gameStart`, `waveStart`, `waveClear`, `gameOver`, `exit`, `openUrl` `{ url }` (handled by `onOpenUrl`), or `log`.
+- **Game → host**: `window.ReactNativeWebView.postMessage(JSON.stringify(msg))` with `ready`, `haptic`, `save`, `gameStart`, `waveStart`, `waveClear`, `gameOver`, `achievement` `{ id, tier }`, `exit`, `openUrl` `{ url }` (handled by `onOpenUrl`), or `log`.
 - **Host → game**: `window.FaithInvaders.receive(msg)` with `pause`, `resume`, `restart`, `resetProgress`, `setSettings`, `setInsets`, or `setSave`.
 - **Game → host** (besides the callbacks above): `quizAnswered` `{ correct, question, timedOut }` when the player answers a Scroll of Wisdom quiz, available through `onMessage`.
 

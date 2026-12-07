@@ -36,6 +36,117 @@ With a special already waiting for the next wave, the special blessing brings Ta
 
 **A run lasts until Game Over.** Leaving it (Main menu, the host's `restart`, or closing the app) keeps it in the save (`SaveData.run`, written by `Game.saveRun`), and the title screen's Play button reads **"Continue · Wave N"**: it goes on at that wave. Left between waves (tally, quiz, Armory), the next wave comes, for free. **Leaving a wave in play through the pause menu costs a life** (*Main menu*, *Restart wave*, or the host's *Exit* button; `Game.leaveWave`), so a wave going badly can't be escaped; with the last life it is Game Over. The pause menu says so in red. That wave then starts over, from the score it began with and with the lives left (a life lost stays lost). The quiz questions asked so far and a waiting boon are kept too. The special armed for a wave is used up when it starts, so leaving mid-wave loses it and any All or Nothing stake, as before. A wrong quiz answer's shieldless wave is kept too. Only Game Over ends the run; the next Play starts at wave 1, so the easy waves can't be replayed for money. Cheat mode starts at its own wave and leaves the saved run alone. Boosts, capsules and Grace lives are not kept (arcade mode's included).
 
+## Hardcore
+
+Opens once **everything is maxed** (`everythingMaxed` in `balance.ts`):
+- every Armory upgrade at its maximum;
+- every weapon owned, at level 9;
+- a full purse and a full bank (9,999 Talents each).
+
+The check runs whenever the save is written (`SaveStore.commit`). The moment it opens, the `hardcoreUnlock` fanfare plays and a banner says so: drums, a brass call climbing out of D minor, then a crown of D major with bells. `SaveData.hardcoreUnlocked` keeps it open for good, also after **Reset progress**.
+
+From then on, every new game (Play without a run in progress, Play again) asks **Normal** or **Hardcore**:
+- **One life, no shield.** The first hit ends the run.
+- `refreshStats` sets `lives: 1, maxShield: 0` whatever the Armory says.
+- No shield or Grace pickups fall. One already falling gives points.
+- Blessings bring manna where they would bring a life or a shield.
+- Every other upgrade, the weapons and the specials work as usual.
+- The HUD shows **HARDCORE** next to the score.
+- A Hardcore run is kept like any run (`SavedRun.hardcore`): Play reads **"Continue · Hardcore · Wave N"**.
+- Its best score is its own (`SaveData.hardcoreBest`), and so is its online highscore list.
+- Standard mode only: arcade mode has its own rules and list.
+
+In cheat mode, Hardcore opens like everything else (for that session only) and can be played for testing.
+
+### Fresh Hardcore
+
+The third button on the new-game card: Hardcore from nothing.
+- The run starts like a new save: no upgrades, only Light Bolts at level 0, no Talents, an empty bank, no specials.
+- Everything earned on the way is the run's own: Talents, Armory buys between waves, the bank, specials.
+- The player's real progress waits meanwhile; at Game Over all of it is back, as when leaving cheat mode.
+- Shared with the real save the whole time: settings, achievements, the player ID, Hardcore unlocked and the best scores.
+- How (`SaveStore.enterFresh` / `leaveFresh`):
+  - The real save is put aside; `data` holds the run's progress.
+  - What is stored is the real save with the run's progress in `SaveData.fresh`.
+  - So a Fresh run left for the title screen, or the app closed, continues with Play: "Continue · Fresh · Wave N". The title screen and its Armory meanwhile show the real progress.
+  - A backup holds the real save (with `fresh`).
+- Its best is `SaveData.freshBest`; a Fresh score also counts for `hardcoreBest`.
+- The HUD shows a green sprout after **HARDCORE**; Game Over shows a **Fresh Hardcore** badge.
+- Online it goes into the Hardcore list (a sprout marks the entry when it is the player's best there) and into the Fresh runs, which the **Fresh runs only** filter on the Hardcore tab shows.
+- Not in cheat mode. **Reset progress** discards a Fresh run that was left.
+
+## Online highscore list
+
+Three lists, **Normal**, **Arcade** and **Hardcore** (`BoardMode`). The **Highscores** button on the title screen opens them.
+
+**Entering a score:**
+- At Game Over, a name field and **Submit** enter the score, only when it beats the player's own best of its kind (`highScore`, `hardcoreBest` or `freshBest`): a lower score wouldn't change the entry. Otherwise a **Highscores** button opens the list. Nothing is shown in cheat mode, with no score, or when the list is off.
+- The player is known to the list by a random public id and a secret key (`SaveData.player`). They are made on the first submission and kept by Reset progress.
+- The server keeps the best score per player and list, with the name sent last. It answers with the rank, or with "your best stays at rank N".
+
+**The list screen:**
+- It shows the top 50 and highlights the own entry. When the own entry is outside the top 50, it is added below.
+- On the Hardcore tab a sprout marks entries from a Fresh run, and **Fresh runs only** lists each player's best Fresh run.
+- **Remove my entry** (tap twice) deletes it from all lists.
+- **Report a name** opens an email to the publisher.
+
+Server: `server/api/scores.php` (PHP + SQLite); see the README. Client: `src/game/core/leaderboard.ts`.
+
+## Player ID & backup
+
+A link on the title screen, **Player ID & backup**. It is opt-in: nothing is backed up before the player creates an ID.
+- **Create player ID** makes a player ID (8 characters) and a recovery code (12), and registers the ID.
+  - Both use Crockford base32: 0-9 and A-Z without I, L, O and U.
+  - The server keeps the ID unique and stores only a hash of the code.
+  - The card shows both, with **Copy**, and a reminder to keep the code secret.
+  - An ID made by a first highscore entry is the same identity, with automatic backup off until the player turns it on.
+- **Backups** (`CloudSync` in `src/game/core/cloud.ts`):
+  - They go out by themselves at Game Over, back on the title screen and when the app goes to the background.
+  - Only when something changed (a fingerprint of the save), and at most every 20 s.
+  - They hold the save without `player` and `settings`, so the device's sound and vibration settings stay its own.
+  - The switch **Back up automatically** turns them off; **Back up now** sends one at once.
+- **Restore progress** asks for the ID and code.
+  - Typing is forgiving: case, spaces and dashes, O for 0, I or L for 1.
+  - The game shows the backup's date, best score, wave and Talents, then replaces this device's progress and player ID after a confirmation (`Game.restoreSave`).
+  - An ID without a backup can still be taken over, with its highscore entries.
+- **Two devices, one ID.**
+  - Each backup names the revision it builds on.
+  - If another device backed up since, the server answers `conflict`, and automatic backups wait.
+  - The card then offers **Restore the other device's progress** or **Back up this device** (overwrites).
+- **Delete player ID and backup** (tap twice) removes the ID, the backup and the highscore entries on the server, and the ID on the device.
+- Not in cheat mode.
+
+## Achievements
+
+A button on the title screen, next to Highscores. Code: `src/game/core/achievements.ts`; stored in `SaveData.achievements` (id → when).
+- Earned once, kept for good: they survive **Reset progress**, go into the backup, and a restore keeps those of both devices.
+- None in cheat mode.
+- **When one is earned** it slides in at the top, about a second later: a medal in its tier's colours, "Achievement unlocked", the name and what it was for. A short tune plays (`trophy`: bells climbing G-C-E-G onto a bright C chord), with a haptic.
+  - Several queue up, one after another; behind the Hardcore fanfare they wait until it is done.
+  - Before the player's first touch the game may not play sound yet, so a toast waits for it.
+- **The screen** lists only the earned ones (nothing to spoil): best tier first, with the date, and a count per tier at the top.
+- Hosts get an `achievement` message `{ id, tier }` (React Native: `onAchievement`).
+- **A save from before achievements** gets what it clearly earned already, without toasts: every boss below its best wave, and what is maxed, full or unlocked.
+
+| Achievement | For | Tier |
+| --- | --- | --- |
+| Crown of Life | wave 100 cleared in Hardcore | platinum |
+| The Narrow Way | Hardcore unlocked | gold |
+| Thoroughly Equipped | every weapon and every upgrade at the highest level | gold |
+| Barns Filled With Plenty | a full purse and a full bank (9,999 each) | gold |
+| The Whole Armor of God | Shield of Faith, Breastplate of Righteousness, Sandals of Peace and Two-Edged Sword maxed | gold |
+| Good and Faithful Servant | Faithful Steward maxed | silver |
+| *Weapon*, Perfected | that weapon at level 9 (one each) | silver |
+| Goliath Has Fallen, Back to the Pit (Apollyon), Chariots in the Sea, The Image Shattered, The Dragon Cast Out, Leviathan Hooked, The Beast Overcome | that boss defeated; again from its second round on (II on waves 40–70, III on 75–105 …) | bronze up to wave 20, silver up to 50, gold after |
+| Without Blemish | the first perfect wave | bronze |
+| With Interest | the first bank interest after a wave | bronze |
+| Bread Upon the Waters | All or Nothing won the first time | bronze |
+| Pride Goes Before a Fall | the ship burst from holding a charge too long (ironic) | bronze |
+| The Last Shall Be First | Game Over on wave 1 (ironic) | bronze |
+| Here Am I | opening the game (the joke) | bronze |
+
+There are none for single waves or for the other upgrades.
+
 ## Controls
 
 Two virtual joysticks in a control panel at the bottom of the screen (on landscape screens they sit in the side margins).
@@ -328,14 +439,14 @@ All audio is synthesised at runtime with WebAudio. There are no asset files.
 ```ts
 export type SfxName =
   | 'shootBolt' | 'shootLaser' | 'shootSeeker' | 'shootScatter' | 'shootEmpty'
-  | 'chargeFull' | 'powerShot' | 'flockRelease' | 'scatterBurst'
-  | 'enemyHit' | 'redeem' | 'redeemBig' | 'dart' | 'spear' | 'dive'
-  | 'playerHit' | 'shieldBlock' | 'shieldBreak' | 'invade'
-  | 'powerup' | 'coin' | 'coinBig' | 'lifeUp' | 'weaponPickup' | 'pickupMiss'
-  | 'calfAppear' | 'calfHit' | 'calfRedeem'
-  | 'bossAppear' | 'bossHit' | 'bossRoar' | 'bossDefeat'
-  | 'waveStart' | 'waveClear' | 'gameOver' | 'newHighScore'
-  | 'uiTap' | 'uiOpen' | 'uiBuy' | 'uiDeny';
+  | 'chargeFull' | 'powerShot' | 'flockRelease' | 'scatterBurst' | 'enemyHit'
+  | 'redeem' | 'redeemBig' | 'dart' | 'spear' | 'dive' | 'playerHit' | 'shieldBlock'
+  | 'shieldBreak' | 'invade' | 'powerup' | 'coin' | 'coinBig' | 'lifeUp' | 'weaponPickup'
+  | 'pickupMiss' | 'calfAppear' | 'calfHit' | 'calfRedeem' | 'bossAppear' | 'bossHit'
+  | 'bossRoar' | 'bossDefeat' | 'waveStart' | 'waveClear' | 'gameOver' | 'newHighScore'
+  | 'allInOffer' | 'hardcoreUnlock' | 'trophy' | 'uiTap' | 'uiOpen' | 'uiBuy'
+  | 'uiDeny' | 'specialJar' | 'seedBlast' | 'holyBlast' | 'specialTower' | 'specialFire'
+  | 'specialSamson' | 'specialMirror';
 
 export type MusicTrack =
   | 'title' | 'shop' | 'boss' | 'none'

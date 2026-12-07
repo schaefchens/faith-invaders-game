@@ -1,6 +1,12 @@
 import { inRect, type Layout } from './layout';
 import { clamp } from './math';
 
+/** The event happens in a text field (the name entry at Game Over). */
+function typing(e: Event): boolean {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable === true);
+}
+
 export class MoveStick {
   pointerId = -1;
   active = false;
@@ -79,12 +85,14 @@ export class Input {
     };
     document.addEventListener('touchmove', stop, { passive: false });
     document.addEventListener('gesturestart', stop as EventListener, { passive: false });
-    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('contextmenu', (e) => {
+      if (!typing(e)) e.preventDefault(); // a text field keeps its paste menu
+    });
     document.addEventListener(
       'pointerdown',
-      () => {
+      (e) => {
         this.onFirstGesture?.();
-        this.focus();
+        if (!typing(e)) this.focus(); // a tap into a text field keeps its focus (and keyboard)
       },
       { capture: true, passive: true },
     );
@@ -239,6 +247,7 @@ export class Input {
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    if (typing(e)) return; // the name at Game Over: keys are letters, not controls
     const k = e.code;
     if (k === 'KeyP' || k === 'Escape') {
       this.onPauseKey?.();
@@ -262,6 +271,7 @@ export class Input {
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
+    if (typing(e)) return;
     const k = e.code;
     if (k === 'ArrowLeft' || k === 'KeyA') this.keyLeft = false;
     else if (k === 'ArrowRight' || k === 'KeyD') this.keyRight = false;

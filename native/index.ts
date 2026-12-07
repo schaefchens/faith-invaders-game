@@ -19,6 +19,8 @@ export { GAME_HTML, GAME_VERSION } from './gameHtml';
 
 export { API_GLOBAL, CONFIG_GLOBAL } from './protocol';
 export type {
+  BoardMode,
+  FreshProgress,
   GameConfig,
   GameMode,
   GameSettings,
@@ -27,6 +29,7 @@ export type {
   HostToGameMessage,
   Insets,
   Locale,
+  OnlinePlayer,
   SaveData,
   SpecialId,
   UpgradeId,

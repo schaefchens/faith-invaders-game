@@ -2,6 +2,10 @@
 #
 # Deploy the Faith Invaders PWA (dist/web) to the web space configured in .env.
 #
+# dist/web includes the highscore API (server/api → api/: scores.php, its word list and .htaccess
+# files). Its database (api/data/scores.sqlite) is created on the server by scores.php; the upload
+# never deletes or overwrites it.
+#
 # Upload order matters for a live site: icons, manifest and the .htaccess first,
 # then index.html, and sw.js LAST — a client that picks up the new service worker
 # must find the new page already in place when it caches the app shell.
@@ -199,9 +203,23 @@ verify() {
     expect 200 "privacy notice (/privacy.html)"
   fi
 
+  # the highscore API answers (its first call creates the database on the server)
+  if [ -f "$DIST/api/scores.php" ]; then
+    fetch "/api/scores.php?limit=1"
+    expect 200 "highscore API (/api/scores.php)"
+    if [ "$STATUS" = 200 ]; then
+      if grep -q '"ok":true' "$tmp/body"; then ok "highscore API answers with a list"
+      else bad "highscore API gave no list — PHP or SQLite (pdo_sqlite) missing?"; failed=$((failed + 1)); fi
+    elif [ "$STATUS" = 503 ]; then
+      warn "503: the API can't open its database — is api/data/ writable for PHP?"
+    fi
+  fi
+
   # Must NOT be reachable.
   local p
-  for p in /.htaccess /.env; do
+  local private=(/.htaccess /.env)
+  [ -f "$DIST/api/scores.php" ] && private+=(/api/data/scores.sqlite)
+  for p in "${private[@]}"; do
     fetch "$p"
     if [ "$STATUS" = 200 ]; then bad "$p is publicly readable!"; failed=$((failed + 1))
     elif [ "$STATUS" = 000 ]; then warn "$p could not be checked (no answer)"

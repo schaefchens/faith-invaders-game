@@ -62,7 +62,38 @@ export interface SavedRun {
   asked?: number[];
   /** A quiz blessing waiting for that wave: an extra life, shield charge, or manna. */
   boon?: Boon | null;
+  /** A Hardcore run: one life, no shield. */
+  hardcore?: boolean;
 }
+
+/**
+ * The player's online identity: a unique player ID and a secret recovery code, made on the device
+ * when the player creates them (or first enters a score). With both, the highscore entries and the
+ * backed-up progress can be recovered on any device.
+ */
+export interface OnlinePlayer {
+  /** Player ID: public and unique, 8 characters of 0-9 A-Z without I L O U (shown as XXXX-XXXX). */
+  id: string;
+  /** Recovery code: secret, 12 such characters (shown as XXXX-XXXX-XXXX). The server keeps only a hash. */
+  key: string;
+  /** The name last entered with a score. */
+  name: string;
+  /** The server knows this ID. */
+  registered?: boolean;
+  /** Progress is backed up automatically (the player's choice). */
+  backup?: boolean;
+  /** Server revision of the backup this device last wrote or restored. */
+  rev?: number;
+  /** When this device last backed up (ms since 1970). */
+  backedUpAt?: number;
+  /** A fingerprint of what was backed up last: unchanged progress isn't sent again. */
+  hash?: string;
+  /** Another device backed up this ID since: automatic backups wait for the player to decide. */
+  conflict?: boolean;
+}
+
+/** The online highscore lists: standard play, arcade mode, Hardcore runs. */
+export type BoardMode = 'standard' | 'arcade' | 'hardcore';
 
 /** What a blessing brings once every upgrade (and, for the Calf, the weapon) is maxed. */
 export type Boon = 'life' | 'shield' | 'manna';
@@ -98,7 +129,49 @@ export interface SaveData {
   bankCarry?: number;
   stats: { gamesPlayed: number; redeemed: number };
   tutorialDone: boolean;
+  /**
+   * Hardcore is open: everything was maxed once (every upgrade and weapon, a full purse and bank).
+   * New games may then be played in Hardcore (one life, no shield). Survives "Reset progress".
+   */
+  hardcoreUnlocked?: boolean;
+  /** Best Hardcore score (Fresh runs included). */
+  hardcoreBest?: number;
+  /** Best Fresh Hardcore score. */
+  freshBest?: number;
+  /**
+   * A Fresh Hardcore run in progress (Play continues it): its own progress from nothing, kept apart
+   * from the player's until the run ends at Game Over. Then all is as it was before the run.
+   */
+  fresh?: FreshProgress | null;
+  /**
+   * Achievements earned: id → when (ms since 1970). Ids: `start`, `wave1`, `perfect`, `interest`,
+   * `allin`, `armor`, `steward`, `maxed`, `rich`, `hardcore`, `hardcore100`, `weapon-<WeaponId>`,
+   * `boss-<BossKind>-<round>` (round 1 on waves 5–35, 2 on 40–70, …). Survive "Reset progress".
+   */
+  achievements?: Record<string, number>;
+  /** The player's online identity (highscore list, backup). Survives "Reset progress"; never backed up itself. */
+  player?: OnlinePlayer | null;
 }
+
+/** What a Fresh Hardcore run plays with: a new save's progress, its own until the run ends. */
+export type FreshProgress = Pick<
+  SaveData,
+  | 'talents'
+  | 'lifetimeTalents'
+  | 'bestWave'
+  | 'upgrades'
+  | 'weapons'
+  | 'special'
+  | 'specialCharges'
+  | 'specialGift'
+  | 'specialStake'
+  | 'allInPlays'
+  | 'allInWave'
+  | 'run'
+  | 'bank'
+  | 'bankCarry'
+  | 'stats'
+>;
 
 export interface Insets {
   top: number;
@@ -135,6 +208,12 @@ export interface GameConfig {
    * The game never navigates away: in React Native the link arrives as an `openUrl` message.
    */
   privacyUrl?: string | null;
+  /**
+   * The online API (scores.php, see server/api): the highscore list and Player ID & backup.
+   * Omitted: the game's own server (from publisher.config.mjs; production builds only).
+   * `null`: neither, nothing is sent.
+   */
+  leaderboardUrl?: string | null;
   /** Who receives messages. Auto-detected when omitted. */
   bridge?: 'react-native' | 'web';
 }
@@ -155,7 +234,13 @@ export type GameToHostMessage =
       talentsEarned: number;
       highScore: number;
       isNewHighScore: boolean;
+      /** A Hardcore run (`highScore` is then the best Hardcore score). */
+      hardcore: boolean;
+      /** A Fresh Hardcore run, from nothing (`highScore` is then the best Fresh score). */
+      fresh: boolean;
     }
+  /** An achievement was earned (see SaveData.achievements); e.g. for Game Center or Play Games. */
+  | { type: 'achievement'; id: string; tier: 'bronze' | 'silver' | 'gold' | 'platinum' }
   /** The player answered a Scroll of Wisdom quiz question. */
   | { type: 'quizAnswered'; correct: boolean; question: string; timedOut?: boolean }
   | { type: 'exit' }
@@ -173,7 +258,7 @@ export type HostToGameMessage =
   /**
    * Wipe all progress back to starting conditions (talents, upgrades, weapons, best score, stats,
    * tutorial) and return to the title screen; the next run starts at wave 1. Sound/music/vibration
-   * settings are kept. The game answers with a `save` message containing the fresh save.
+   * settings, an unlocked Hardcore, the achievements and the online identity are kept. The game answers with a `save` message containing the fresh save.
    */
   | { type: 'resetProgress' }
   | { type: 'setSettings'; settings: Partial<GameSettings> }

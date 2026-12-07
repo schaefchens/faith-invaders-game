@@ -8,6 +8,8 @@ import type {
 declare const __VERSION__: string;
 declare const __BUILD__: string;
 declare const __PRIVACY_URL__: { en: string; de: string } | null;
+declare const __LEADERBOARD_URL__: string | null;
+declare const __SUPPORT_EMAIL__: string | null;
 export const VERSION: string = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
 /** Build time (UTC), shown on the title screen. */
 export const BUILD: string = typeof __BUILD__ !== 'undefined' ? __BUILD__ : '';
@@ -91,6 +93,17 @@ export function privacyUrl(locale: 'en' | 'de'): string | null {
   if (config.privacyUrl !== undefined) return config.privacyUrl || null;
   const builtIn = typeof __PRIVACY_URL__ !== 'undefined' ? __PRIVACY_URL__ : null;
   return builtIn ? builtIn[locale] : null;
+}
+
+/** The online highscore list's API: the host's `leaderboardUrl`, else the built-in one (or none). */
+export function leaderboardUrl(): string | null {
+  if (config.leaderboardUrl !== undefined) return config.leaderboardUrl || null;
+  return typeof __LEADERBOARD_URL__ !== 'undefined' ? __LEADERBOARD_URL__ : null;
+}
+
+/** Where players report an offensive name in the highscore list (publisher.config.mjs). */
+export function supportEmail(): string | null {
+  return typeof __SUPPORT_EMAIL__ !== 'undefined' ? __SUPPORT_EMAIL__ : null;
 }
 
 /** Opens a link outside the game: the React Native host opens it, browsers get a new tab. */

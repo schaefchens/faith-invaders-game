@@ -60,6 +60,11 @@ export interface FaithInvadersProps {
   onWaveStart?: (wave: number) => void;
   onWaveClear?: (info: WaveClearInfo) => void;
   onGameOver?: (info: GameOverInfo) => void;
+  /**
+   * An achievement was earned (ids: see SaveData.achievements), e.g. to mirror it to Game Center or
+   * Play Games. The game shows it itself.
+   */
+  onAchievement?: (id: string, tier: 'bronze' | 'silver' | 'gold' | 'platinum') => void;
   /** Raw access to every message coming from the game. */
   onMessage?: (message: GameToHostMessage) => void;
   /** When provided, the game shows an "Exit" button; tapping it calls this. */
@@ -84,6 +89,12 @@ export interface FaithInvadersProps {
    * Pass your app's policy URL instead, or `null` to hide the link. Read at boot.
    */
   privacyUrl?: string | null;
+  /**
+   * The online API the game uses (the game's own `scores.php`, see server/api): the highscore list
+   * and Player ID & backup. Default: the game's own server. Pass `null` to turn both off: no
+   * Highscores button, no name entry at Game Over, no backup, nothing is sent. Read at boot.
+   */
+  leaderboardUrl?: string | null;
   /**
    * Called when the player taps a link in the game (the privacy notice). Default: `Linking.openURL`.
    * Use it to open an in-app browser instead.
@@ -339,6 +350,7 @@ export const FaithInvaders = forwardRef<FaithInvadersHandle, FaithInvadersProps>
       bridge: 'react-native',
     };
     if (p.privacyUrl !== undefined) config.privacyUrl = p.privacyUrl;
+    if (p.leaderboardUrl !== undefined) config.leaderboardUrl = p.leaderboardUrl;
     return `window.${CONFIG_GLOBAL} = ${toJsLiteral(config)}; true;`;
     // Boot config is captured per (re)boot; later prop changes are sent as messages.
   }, [boot]);
@@ -469,6 +481,9 @@ export const FaithInvaders = forwardRef<FaithInvadersHandle, FaithInvadersProps>
             p.onGameOver?.(info);
             break;
           }
+          case 'achievement':
+            p.onAchievement?.(msg.id, msg.tier);
+            break;
           case 'exit':
             p.onExit?.();
             break;

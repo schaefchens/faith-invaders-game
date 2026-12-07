@@ -33,6 +33,9 @@ const pkg = JSON.parse(fs.readFileSync(r('package.json'), 'utf8'));
 const pub = await loadPublisher();
 // the title screen links the privacy notice once publisher.config.mjs names who is responsible
 const PRIVACY_URL = pub.privacyReady ? { en: pub.privacyUrl.en, de: pub.privacyUrl.de } : null;
+// the online highscore list (server/api): production builds only, so playing a dev build never
+// enters test scores in the real list (pass GameConfig.leaderboardUrl to try it locally)
+const LEADERBOARD_URL = pub.leaderboard?.url || null;
 
 const TARGETS = ['es2019', 'safari15', 'chrome80'];
 // shown on the title screen so you can tell which build is running (UTC)
@@ -99,6 +102,8 @@ function writeWeb(html) {
     .replace('__CACHE_VERSION__', () => `${pkg.version}-${hash}`)
     .replace('__SHELL__', () => JSON.stringify(PWA_SHELL));
   fs.writeFileSync(path.join(out, 'sw.js'), sw);
+  // the highscore API (PHP), next to the game: <site>/api/. Its database is made on the server.
+  if (LEADERBOARD_URL) copyDir(r('server/api'), path.join(out, 'api'));
   // privacy notice: static pages next to the game (not part of the offline shell)
   if (pub.privacyReady) {
     for (const lang of ['en', 'de']) {
@@ -107,6 +112,18 @@ function writeWeb(html) {
     }
   }
   return hash;
+}
+
+/** Copies a folder (dotfiles too: the API's .htaccess files), skipping databases left by local tests. */
+function copyDir(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    if (/\.sqlite/.test(e.name)) continue;
+    const src = path.join(from, e.name);
+    const dst = path.join(to, e.name);
+    if (e.isDirectory()) copyDir(src, dst);
+    else fs.copyFileSync(src, dst);
+  }
 }
 
 function reportPublisher() {
@@ -141,6 +158,8 @@ const buildOptions = (dev) => ({
     __BUILD__: JSON.stringify(BUILD),
     __DEV__: String(dev),
     __PRIVACY_URL__: JSON.stringify(PRIVACY_URL),
+    __LEADERBOARD_URL__: JSON.stringify(dev ? null : LEADERBOARD_URL),
+    __SUPPORT_EMAIL__: JSON.stringify(pub.publisher.email || null),
   },
   write: false,
   legalComments: 'none',

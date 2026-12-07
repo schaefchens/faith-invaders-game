@@ -1,4 +1,4 @@
-import type { SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
+import type { SaveData, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
 
 /** The playfield is always 360 world units wide; its height depends on the screen. */
 export const WORLD_W = 360;
@@ -192,6 +192,20 @@ export const BANK_INTEREST_STEP = 0.008; // 5 levels: 1 % → 5 %
 export const TALENT_CAP = 9999;
 export const BANK_CAP = 9999;
 export const TALENT_SCORE = 10;
+
+/**
+ * Hardcore opens once everything is maxed: every Armory upgrade, every weapon owned at
+ * WEAPON_MAX_LEVEL, a full purse and a full bank. From then on a new game may be played in Hardcore:
+ * one life and no shield, so the first hit ends the run (its own highscore list).
+ */
+export function everythingMaxed(d: SaveData): boolean {
+  return (
+    UPGRADES.every((u) => (d.upgrades[u.id] ?? 0) >= u.max) &&
+    WEAPONS.every((w) => d.weapons.owned.includes(w.id) && (d.weapons.levels?.[w.id] ?? 0) >= WEAPON_MAX_LEVEL) &&
+    d.talents >= TALENT_CAP &&
+    (d.bank ?? 0) >= BANK_CAP
+  );
+}
 
 /** Taking the bank's Talents out costs this share of them: moving money around has a price. */
 export const BANK_WITHDRAW_FEE = 0.1;

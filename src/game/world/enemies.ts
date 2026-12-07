@@ -1,4 +1,5 @@
 import { WORLD_W } from '../core/balance';
+import { BOSS_ORDER } from '../core/stages';
 import { approach, chance, clamp, easeOutBack, pick, rand, TAU } from '../core/math';
 import type { BossKind, EnemyType } from '../core/types';
 import { S, blit, type Sprite } from '../render/sprites';
@@ -96,8 +97,6 @@ const LATER: EnemyType[][] = [
   ['idol', 'idol', 'serpent', 'locust', 'shade'],
 ];
 
-/** One boss ends every chapter (wave 5, 10, 15 …) in this order; the list repeats, stronger each time. */
-export const BOSS_ORDER: readonly BossKind[] = ['goliath', 'apollyon', 'chariot', 'image', 'dragon', 'leviathan', 'beast'];
 
 export function waveSpec(n: number): WaveSpec {
   const cycle = Math.floor((n - 1) / 5);

@@ -1,5 +1,24 @@
-import type { Boon, GameSettings, SaveData, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
-import { BUILD, VERSION, config, haptic, openUrl, privacyUrl, send } from '../core/bridge';
+import type { BoardMode, Boon, GameSettings, SaveData, SpecialId, UpgradeId, WeaponId } from '../../../native/protocol';
+import { BUILD, VERSION, config, haptic, leaderboardUrl, openUrl, privacyUrl, send, supportEmail } from '../core/bridge';
+import {
+  LeaderboardFailure,
+  cleanName,
+  fetchBoard,
+  newPlayer,
+  removeEntry,
+  submitScore,
+  NAME_MAX,
+  CODE_LEN,
+  ID_LEN,
+  formatCode,
+  isCode,
+  normalizeCode,
+  type Board,
+  type SubmitResult,
+} from '../core/leaderboard';
+import { fetchBackup, forgetPlayer, registerPlayer, type Backup } from '../core/cloud';
+import { TIERS, describe as describeAchievement, earnedList, type Tier } from '../core/achievements';
+import { loadSave } from '../core/save';
 import {
   ALL_IN_PERFECT,
   bankPayout,
@@ -44,8 +63,39 @@ import {
 } from '../core/pwaInstall';
 import type { Game, TallyData } from '../game';
 
-type Screen = 'title' | 'hud' | 'pause' | 'tally' | 'gameover' | 'armory' | 'confirm-reset' | 'quiz' | 'cheats' | 'update';
+type Screen =
+  | 'title'
+  | 'hud'
+  | 'pause'
+  | 'tally'
+  | 'gameover'
+  | 'armory'
+  | 'confirm-reset'
+  | 'quiz'
+  | 'cheats'
+  | 'update'
+  | 'newgame'
+  | 'scores'
+  | 'online'
+  | 'achievements';
 type ArmoryReturn = 'title' | 'tally' | 'gameover';
+/** Where the highscore list and the new-game choice go back to. */
+type MenuReturn = 'title' | 'gameover';
+
+export interface GameOverInfo {
+  score: number;
+  wave: number;
+  talents: number;
+  best: number;
+  isNew: boolean;
+  lost?: number;
+  /** The highscore list the score belongs on. */
+  mode: BoardMode;
+  /** A Fresh Hardcore run. */
+  freshRun?: boolean;
+}
+
+const BOARD_MODES: readonly BoardMode[] = ['standard', 'arcade', 'hardcore'];
 
 const SVG = {
   sound:
@@ -59,6 +109,13 @@ const SVG = {
   pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
+  trophy:
+    '<svg viewBox="0 0 24 24"><path d="M7 4h10v4.5a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 6H4.5v1.5A3 3 0 0 0 7.5 10.5M17 6h2.5v1.5a3 3 0 0 1-3 3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 13.2h3V16h-3z" fill="currentColor"/><rect x="8" y="16.5" width="8" height="3" rx="1" fill="currentColor"/></svg>',
+  podium: '<svg viewBox="0 0 24 24"><path d="M9.3 8.6h5.4V21H9.3zM2.5 13h5.6v8H2.5zM15.9 11h5.6v10h-5.6z" fill="currentColor"/><path d="M12.00 0.70L12.73 2.59L14.76 2.70L13.19 3.99L13.70 5.95L12.00 4.85L10.30 5.95L10.81 3.99L9.24 2.70L11.27 2.59z" fill="currentColor"/></svg>',
+  sprout:
+    '<svg viewBox="0 0 24 24"><path d="M12 21.5v-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M11.8 13.2C11.8 8.6 8.7 5.6 3.5 5.6c0 4.8 3.2 7.6 8.3 7.6zM12.2 11.2c0-4.4 2.9-7.3 8.3-7.3 0 4.6-3.1 7.3-8.3 7.3z" fill="currentColor"/></svg>',
+  flame:
+    '<svg viewBox="0 0 24 24"><path d="M12 2.5c.8 3.6 5.5 5.6 5.5 11a5.5 5.5 0 0 1-11 0c0-2.6 1.3-4.4 2.6-5.6.2 1.6.9 2.8 2.1 3.4C10.6 8.6 11 5.4 12 2.5z" fill="currentColor"/></svg>',
   cross: '<svg viewBox="0 0 24 24"><path d="M10.5 2h3v6.5H20v3h-6.5V22h-3V11.5H4v-3h6.5z" fill="currentColor"/></svg>',
 };
 
@@ -109,7 +166,26 @@ export class Overlay {
   private installEl: HTMLElement | null = null;
   private installState: 'idle' | 'checking' | 'ready' | 'manual' | 'prompting' | 'done' = 'idle';
   private installCleanup: (() => void) | null = null;
-  private lastGameOver: { score: number; wave: number; talents: number; best: number; isNew: boolean; lost?: number } | null = null;
+  private lastGameOver: GameOverInfo | null = null;
+  /** Game Over: entering the score in the online list. */
+  private submit: { state: 'idle' | 'sending' | 'done' | 'error'; msg?: string; result?: SubmitResult } = { state: 'idle' };
+  /** The name typed at Game Over (kept when the screen is redrawn). */
+  private nameDraft = '';
+  private scoresReturn: MenuReturn = 'title';
+  private scoresMode: BoardMode = 'standard';
+  private board: { mode: BoardMode; freshOnly: boolean; state: 'loading' | 'ok' | 'error'; data?: Board } | null = null;
+  /** Highscores, Hardcore list: only Fresh runs. */
+  private scoresFresh = false;
+  /** "Remove my entry" was tapped once: the next tap removes it. */
+  private removeArmed = false;
+  private newGameReturn: MenuReturn = 'title';
+  /** Player ID & backup: which card, and what is going on there. */
+  private onlineView: 'main' | 'restore' | 'confirm' = 'main';
+  private onlineBusy: '' | 'create' | 'backup' | 'restore' | 'forget' = '';
+  private onlineMsg: { text: string; err?: boolean } | null = null;
+  private restoreDraft = { id: '', code: '' };
+  private pendingRestore: (Backup & { id: string; code: string }) | null = null;
+  private forgetArmed = false;
   private recheckT: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -128,6 +204,19 @@ export class Overlay {
     root.appendChild(this.pauseBtn);
     root.addEventListener('click', this.onClick);
     root.addEventListener('pointerdown', this.onPointerDown);
+    // Game Over: the name entry (Enter / the keyboard's Send button submits)
+    root.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const form = ev.target as HTMLElement;
+      if (form.classList.contains('submit-box')) void this.submitScore();
+      else if (form.classList.contains('restore-form')) void this.lookUpBackup();
+    });
+    root.addEventListener('input', (ev) => {
+      const t = ev.target as HTMLInputElement;
+      if (t.id === 'fi-name') this.nameDraft = t.value;
+      else if (t.id === 'fi-rid') this.restoreDraft.id = t.value;
+      else if (t.id === 'fi-rcode') this.restoreDraft.code = t.value;
+    });
   }
 
   layout(L: Layout): void {
@@ -262,7 +351,13 @@ export class Overlay {
     }
     const d = this.g.save.data;
     // a run in progress: Play continues it (not in cheat mode, which starts at its own wave)
-    const run = this.g.cheatMode ? null : d.run;
+    const run = this.g.cheatMode ? null : (d.run ?? d.fresh?.run ?? null);
+    const freshRun = !this.g.cheatMode && !d.run && !!d.fresh?.run;
+    void this.g.cloud.backup(); // Player ID & backup: back on the title screen, if anything changed
+    const links = [
+      leaderboardUrl() ? `<button class="link-btn" data-act="online">${esc(T.online.link)}</button>` : '',
+      config.showResetButton === false ? '' : `<button class="link-btn" data-act="reset-ask">${T.resetProgress}</button>`,
+    ].filter(Boolean);
     this.set(
       'title',
       `<div class="title-screen">
@@ -275,8 +370,14 @@ export class Overlay {
         </div>
         <div class="title-spacer"></div>
         <div class="menu">
-          <button class="btn primary big" data-act="play">${SVG.play}<span>${run ? esc(T.continueRun(run.wave)) : T.play}</span></button>
+          <button class="btn primary big" data-act="play">${SVG.play}<span>${
+            run ? esc(freshRun ? T.fresh.continueRun(run.wave) : run.hardcore ? T.continueHardcore(run.wave) : T.continueRun(run.wave)) : T.play
+          }</span></button>
           ${this.armoryButton()}
+          <div class="menu-pair">
+            ${leaderboardUrl() ? `<button class="btn" data-act="scores">${SVG.podium}<span>${esc(T.lb.title)}</span></button>` : ''}
+            <button class="btn" data-act="ach">${SVG.trophy}<span>${esc(T.ach.title)}</span></button>
+          </div>
           ${this.toggles()}
           ${this.exitBtn()}
         </div>
@@ -288,9 +389,9 @@ export class Overlay {
         ${
           this.g.cheatMode
             ? `<button class="link-btn cheat-link" data-act="cheats">${esc(T.cheat.open)}</button>`
-            : config.showResetButton === false
-              ? ''
-              : `<button class="link-btn" data-act="reset-ask">${T.resetProgress}</button>`
+            : links.length
+              ? `<div class="title-links">${links.join('')}</div>`
+              : ''
         }
         <p class="imprint">${T.imprint.split(' · ').map((l) => `<span>${esc(l)}</span>`).join('')}</p>
         <div class="build-stamp">v${esc(VERSION)}${BUILD ? ` · ${esc(BUILD)} UTC` : ''}${
@@ -638,16 +739,32 @@ export class Overlay {
     );
   }
 
-  showGameOver(o: { score: number; wave: number; talents: number; best: number; isNew: boolean; lost?: number }): void {
+  /**
+   * `fresh`: a new Game Over (the score may be entered in the online list once); otherwise the same
+   * one shown again (back from the Armory or the list).
+   */
+  showGameOver(o: GameOverInfo, fresh = false): void {
+    if (fresh) {
+      this.submit = { state: 'idle' };
+      this.nameDraft = this.g.save.real.player?.name ?? '';
+    }
     this.lastGameOver = o;
     this.set(
       'gameover',
-      `<div class="card over-card">
+      `<div class="card over-card scroll">
         <p class="verse">“${esc(T.gameOverVerse.t)}”<em>${esc(T.gameOverVerse.r)}</em></p>
+        ${
+          o.freshRun
+            ? `<div class="mode-badge fresh-badge">${SVG.sprout}<span>${esc(T.fresh.name)}</span></div>`
+            : o.mode === 'hardcore'
+              ? `<div class="mode-badge hc-badge">${esc(T.hardcore.name)}</div>`
+              : ''
+        }
         ${o.isNew ? `<div class="perfect">${T.newHigh}</div>` : ''}
         <div class="big-score">${fmt(o.score)}</div>
         <div class="sub">${T.reachedWave(o.wave)} · ${T.best} ${fmt(o.best)}</div>
         ${o.lost ? `<div class="lost">${this.icon('allin', 18)}<span>${esc(T.allInLost(fmt(o.lost)))}</span></div>` : ''}
+        ${this.submitBox(o)}
         ${this.updateButton()}
         <button class="btn primary big" data-act="play">${SVG.play}<span>${T.playAgain}</span></button>
         ${this.armoryButton()}
@@ -656,6 +773,628 @@ export class Overlay {
       </div>`,
       'center dim',
     );
+  }
+
+  // -------------------------------------------------------------------------
+  // online highscore list
+  // -------------------------------------------------------------------------
+
+  /**
+   * Game Over: the name entry, or where the score landed. Only for a new best of its kind (normal,
+   * Hardcore, Fresh): a lower score wouldn't change the player's entry, so the list just opens.
+   * Nothing without a list; a note in cheat mode.
+   */
+  private submitBox(o: GameOverInfo): string {
+    if (!leaderboardUrl() || o.score <= 0) return '';
+    if (this.g.cheatMode) return `<p class="submit-note">${esc(T.lb.cheat)}</p>`;
+    if (!o.isNew) return `<button class="btn" data-act="scores">${SVG.podium}<span>${esc(T.lb.title)}</span></button>`;
+    const st = this.submit;
+    if (st.state === 'done' && st.result) {
+      const r = st.result;
+      const L = o.freshRun ? T.fresh : T.lb;
+      const text = r.improved ? L.ranked(fmt(r.rank), fmt(r.total)) : L.kept(fmt(r.best.score), fmt(r.rank), fmt(r.total));
+      return `<div class="submit-box done">
+        <p class="submit-rank">${SVG.trophy}<span>${esc(text)}</span></p>
+        <button class="btn" data-act="scores">${esc(T.lb.title)}</button>
+      </div>`;
+    }
+    const busy = st.state === 'sending' ? 'disabled' : '';
+    return `<form class="submit-box" novalidate>
+      <label class="kicker" for="fi-name">${esc(T.lb.enter)}</label>
+      <div class="submit-row">
+        <input id="fi-name" class="name-input" type="text" name="name" maxlength="${NAME_MAX}" autocomplete="nickname"
+          autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="send"
+          placeholder="${esc(T.lb.namePlaceholder)}" value="${esc(this.nameDraft)}" ${busy}>
+        <button class="btn primary" type="submit" ${busy}>${esc(st.state === 'sending' ? T.lb.sending : T.lb.submit)}</button>
+      </div>
+      <p class="submit-msg ${st.state === 'error' ? 'err' : ''}" role="status">${esc(st.state === 'error' ? (st.msg ?? '') : T.lb.publicNote)}</p>
+    </form>`;
+  }
+
+  /** Redraws just the name entry (keeps the Game Over card where it is). */
+  private refreshSubmit(): void {
+    const o = this.lastGameOver;
+    const box = this.screenEl.querySelector('.submit-box');
+    if (this.screen !== 'gameover' || !o || !box) return;
+    box.outerHTML = this.submitBox(o);
+  }
+
+  private async submitScore(): Promise<void> {
+    const o = this.lastGameOver;
+    const g = this.g;
+    if (!o || !o.isNew || g.cheatMode || this.submit.state === 'sending' || this.submit.state === 'done') return;
+    const name = cleanName(this.nameDraft);
+    g.audio.play('uiTap');
+    if (!name) {
+      this.submit = { state: 'error', msg: T.lb.nameRule };
+      g.audio.play('uiDeny');
+      this.refreshSubmit();
+      return;
+    }
+    // close the keyboard (iOS leaves the page scrolled up behind it)
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    window.scrollTo(0, 0);
+    this.nameDraft = name;
+    this.submit = { state: 'sending' };
+    this.refreshSubmit();
+    const save = g.save;
+    let player = { ...(save.data.player ?? newPlayer(name)), name };
+    save.data.player = player;
+    save.commit();
+    try {
+      let result: SubmitResult;
+      try {
+        result = await submitScore(player, o.mode, o.score, o.wave, o.freshRun === true);
+      } catch (e) {
+        // the id is taken (practically never): a new identity, once
+        if (!(e instanceof LeaderboardFailure) || e.code !== 'key') throw e;
+        player = newPlayer(name);
+        save.data.player = player;
+        save.commit();
+        result = await submitScore(player, o.mode, o.score, o.wave, o.freshRun === true);
+      }
+      const cur = save.data.player;
+      if (cur && cur.id === player.id && !cur.registered) {
+        cur.registered = true;
+        save.commit();
+      }
+      this.submit = { state: 'done', result };
+      g.audio.play(result.improved && result.rank <= 10 ? 'newHighScore' : 'uiBuy');
+      haptic('success');
+    } catch (e) {
+      const code = e instanceof LeaderboardFailure ? e.code : 'offline';
+      this.submit = { state: 'error', msg: code === 'name' ? T.lb.nameBlocked : code === 'slow' ? T.lb.slow : T.lb.offline };
+      g.audio.play('uiDeny');
+      haptic('warning');
+    }
+    this.refreshSubmit();
+  }
+
+  showScores(from: MenuReturn, mode: BoardMode, freshOnly = false): void {
+    this.scoresReturn = from;
+    this.scoresMode = mode;
+    this.scoresFresh = freshOnly;
+    this.removeArmed = false;
+    this.renderScores(true);
+    this.loadBoard(false);
+  }
+
+  /** The list the screen shows: its mode, and on the Hardcore tab maybe only Fresh runs. */
+  private boardView(): { mode: BoardMode; freshOnly: boolean } {
+    return { mode: this.scoresMode, freshOnly: this.scoresMode === 'hardcore' && this.scoresFresh };
+  }
+
+  private loadBoard(reload: boolean): void {
+    const { mode, freshOnly } = this.boardView();
+    const cur = this.board;
+    if (!cur || cur.mode !== mode || cur.freshOnly !== freshOnly || cur.state !== 'ok' || reload) {
+      this.board = { mode, freshOnly, state: 'loading' };
+      this.renderScores(false);
+    }
+    const current = (): boolean => {
+      const v = this.boardView();
+      return this.screen === 'scores' && v.mode === mode && v.freshOnly === freshOnly;
+    };
+    fetchBoard(mode, this.g.save.real.player?.id, { reload, freshOnly })
+      .then((data) => {
+        if (!current()) return;
+        this.board = { mode, freshOnly, state: 'ok', data };
+        this.renderScores(false);
+      })
+      .catch(() => {
+        if (!current()) return;
+        this.board = { mode, freshOnly, state: 'error' };
+        this.renderScores(false);
+      });
+  }
+
+  private renderScores(animate: boolean): void {
+    const view = this.boardView();
+    const b =
+      this.board && this.board.mode === view.mode && this.board.freshOnly === view.freshOnly ? this.board : { ...view, state: 'loading' as const };
+    const mark = `<span class="fresh-mark" role="img" aria-label="${esc(T.fresh.mark)}" title="${esc(T.fresh.mark)}">${SVG.sprout}</span>`;
+    const row = (e: Board['top'][number]): string =>
+      `<li class="${e.me ? 'me' : ''}"><span class="rk">${e.rank}</span><span class="nm"><span class="nm-t">${esc(e.name)}</span>${
+        e.fresh ? mark : ''
+      }</span><span class="wv">${esc(T.waveShort)} ${e.wave}</span><span class="sc">${fmt(e.score)}</span></li>`;
+    let body: string;
+    let foot = '';
+    if (b.state === 'loading') body = `<p class="scores-msg">${esc(T.lb.loading)}</p>`;
+    else if (b.state === 'error' || !b.data)
+      body = `<p class="scores-msg">${esc(T.lb.loadError)}</p><button class="btn" data-act="scores-retry">${esc(T.lb.retry)}</button>`;
+    else if (!b.data.top.length) body = `<p class="scores-msg">${esc(T.lb.empty)}</p>`;
+    else {
+      const d = b.data;
+      const meOutside = d.me && !d.top.some((e) => e.me) ? d.me : null;
+      body = `<ol class="scores">${d.top.map(row).join('')}</ol>${
+        meOutside ? `<div class="scores-gap">⋯</div><ol class="scores">${row({ ...meOutside, me: true })}</ol>` : ''
+      }`;
+      foot = `<p class="sub">${esc(T.lb.entries(d.total))}</p>`;
+    }
+    const links: string[] = [];
+    if (b.state === 'ok' && b.data?.me && this.g.save.real.player)
+      links.push(`<button class="link-btn" data-act="scores-remove">${esc(this.removeArmed ? T.lb.removeConfirm : T.lb.remove)}</button>`);
+    if (supportEmail()) links.push(`<button class="link-btn" data-act="scores-report">${esc(T.lb.report)}</button>`);
+    const tabs = BOARD_MODES.map(
+      (m) => `<button class="${m === this.scoresMode ? 'on' : ''}" data-act="scores-tab" data-id="${m}">${esc(T.lb.tabs[m])}</button>`,
+    ).join('');
+    const filter =
+      this.scoresMode === 'hardcore'
+        ? `<button class="chip fresh-chip ${view.freshOnly ? 'on' : ''}" data-act="scores-fresh" aria-pressed="${view.freshOnly}">${SVG.sprout}<span>${esc(
+            T.fresh.filter,
+          )}</span></button>`
+        : '';
+    const html = `<div class="card scores-card">
+        <h2>${esc(T.lb.title)}</h2>
+        <div class="tabs">${tabs}</div>
+        ${filter}
+        <div class="scores-list scroll">${body}</div>
+        ${foot}
+        <button class="btn primary big" data-act="scores-back"><span>${esc(T.back)}</span></button>
+        ${links.length ? `<div class="scores-links">${links.join('')}</div>` : ''}
+      </div>`;
+    if (animate) this.set('scores', html, 'center dim');
+    else if (this.screen === 'scores') {
+      const list = this.screenEl.querySelector('.scores-list') as HTMLElement | null;
+      const scroll = list?.scrollTop ?? 0;
+      this.screenEl.innerHTML = html;
+      const l = this.screenEl.querySelector('.scores-list') as HTMLElement | null;
+      if (l) l.scrollTop = scroll;
+    }
+  }
+
+  private leaveScores(): void {
+    if (this.scoresReturn === 'gameover' && this.lastGameOver) this.showGameOver(this.lastGameOver);
+    else this.showTitle();
+  }
+
+  private async removeMyEntry(): Promise<void> {
+    const player = this.g.save.real.player;
+    if (!player) return;
+    if (!this.removeArmed) {
+      this.removeArmed = true;
+      this.renderScores(false);
+      return;
+    }
+    this.removeArmed = false;
+    try {
+      await removeEntry(player);
+      this.toast(`<span>${esc(T.lb.removed)}</span>`);
+    } catch {
+      this.toast(`<span>${esc(T.lb.offline)}</span>`);
+    }
+    if (this.screen === 'scores') this.loadBoard(true);
+  }
+
+  private reportName(): void {
+    const email = supportEmail();
+    if (email) openUrl(`mailto:${email}?subject=${encodeURIComponent(T.lb.reportSubject)}`);
+  }
+
+  // -------------------------------------------------------------------------
+  // Player ID & backup
+  // -------------------------------------------------------------------------
+
+  showOnline(view: 'main' | 'restore' | 'confirm' = 'main', animate = true): void {
+    this.onlineView = view;
+    if (view !== 'main') this.forgetArmed = false;
+    const p = this.g.save.data.player;
+    const busy = this.onlineBusy;
+    const msg = this.onlineMsg ? `<p class="submit-msg ${this.onlineMsg.err ? 'err' : ''}" role="status">${esc(this.onlineMsg.text)}</p>` : '';
+    let html: string;
+    if (view === 'restore') {
+      const dis = busy === 'restore' ? 'disabled' : '';
+      html = `<form class="card online-card restore-form scroll" novalidate>
+        <h2>${esc(T.online.restore)}</h2>
+        <p class="body">${esc(T.online.restoreIntro)}</p>
+        <label class="kicker" for="fi-rid">${esc(T.online.id)}</label>
+        <input id="fi-rid" class="name-input code-input" type="text" maxlength="${ID_LEN + 2}" autocomplete="off" autocapitalize="characters"
+          autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX" value="${esc(this.restoreDraft.id)}" ${dis}>
+        <label class="kicker" for="fi-rcode">${esc(T.online.code)}</label>
+        <input id="fi-rcode" class="name-input code-input" type="text" maxlength="${CODE_LEN + 4}" autocomplete="off" autocapitalize="characters"
+          autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="XXXX-XXXX-XXXX" value="${esc(this.restoreDraft.code)}" ${dis}>
+        ${msg}
+        <button class="btn primary big" type="submit" ${dis}><span>${esc(busy === 'restore' ? T.online.checking : T.online.restoreBtn)}</span></button>
+        <button class="link-btn" type="button" data-act="online-main">${esc(T.back)}</button>
+      </form>`;
+    } else if (view === 'confirm' && this.pendingRestore) {
+      const r = this.pendingRestore;
+      const d = r.data;
+      const stats = d
+        ? `<div class="title-stats">
+            <div><label>${T.best}</label><b>${fmt(d.highScore ?? 0)}</b></div>
+            <div><label>${T.waveShort}</label><b>${d.bestWave ?? 0}</b></div>
+            <div><label>${T.talents}</label><b>${this.coin(16)}${fmt((d.talents ?? 0) + (d.bank ?? 0))}</b></div>
+          </div>${d.hardcoreUnlocked ? `<div class="mode-badge hc-badge">${esc(T.hardcore.name)}</div>` : ''}`
+        : '';
+      html = `<div class="card online-card scroll">
+        <h2>${esc(d ? T.online.confirmTitle : T.online.id)}</h2>
+        <p class="id-line">${esc(formatCode(r.id))}${r.name ? ` · ${esc(r.name)}` : ''}</p>
+        ${d ? `<p class="sub">${esc(T.online.from(this.fmtWhen(r.updated)))}</p>${stats}<p class="body">${esc(T.online.replaces)}</p>` : `<p class="body">${esc(T.online.noBackup)}</p>`}
+        <button class="btn primary big" data-act="online-apply"><span>${esc(d ? T.online.restoreBtn : T.online.useId)}</span></button>
+        <button class="btn" data-act="online-main">${esc(T.cancel)}</button>
+      </div>`;
+    } else if (!p) {
+      const dis = busy ? 'disabled' : '';
+      html = `<div class="card online-card scroll">
+        <h2>${esc(T.online.title)}</h2>
+        <p class="body">${esc(T.online.intro)}</p>
+        ${msg}
+        <button class="btn primary big" data-act="online-create" ${dis}><span>${esc(busy === 'create' ? T.online.creating : T.online.create)}</span></button>
+        <p class="kicker">${esc(T.online.haveCode)}</p>
+        <button class="btn" data-act="online-restore" ${dis}>${esc(T.online.restore)}</button>
+        <button class="link-btn" data-act="online-back">${esc(T.back)}</button>
+      </div>`;
+    } else {
+      const dis = busy ? 'disabled' : '';
+      const status = p.backedUpAt ? T.online.lastBackup(this.fmtWhen(p.backedUpAt)) : T.online.never;
+      html = `<div class="card online-card scroll">
+        <h2>${esc(T.online.title)}</h2>
+        <div class="id-box">
+          <label class="kicker">${esc(T.online.id)}</label>
+          <b class="code-big">${esc(formatCode(p.id))}</b>
+          <label class="kicker">${esc(T.online.code)}</label>
+          <b class="code-big secret">${esc(formatCode(p.key))}</b>
+          <button class="link-btn" data-act="online-copy">${esc(T.online.copy)}</button>
+        </div>
+        <p class="body small">${esc(T.online.codeNote)}</p>
+        <button class="cheat-row ${p.backup ? 'on' : ''}" data-act="online-auto" aria-pressed="${!!p.backup}"><span>${esc(T.online.auto)}</span><i class="switch"></i></button>
+        ${
+          p.conflict
+            ? `<div class="conflict-box">
+                <p>${esc(T.online.conflict)}</p>
+                <button class="btn" data-act="online-take" ${dis}>${esc(T.online.takeOther)}</button>
+                <button class="btn" data-act="online-overwrite" ${dis}>${esc(T.online.overwrite)}</button>
+              </div>`
+            : `<p class="sub">${esc(status)}</p>`
+        }
+        ${msg}
+        ${p.conflict ? '' : `<button class="btn primary" data-act="online-backup" ${dis}>${esc(busy === 'backup' ? T.online.backingUp : T.online.backupNow)}</button>`}
+        <button class="btn" data-act="online-restore" ${dis}>${esc(T.online.restore)}</button>
+        <button class="link-btn" data-act="online-forget" ${dis}>${esc(this.forgetArmed ? T.online.forgetConfirm : T.online.forget)}</button>
+        <button class="btn ghost" data-act="online-back">${esc(T.back)}</button>
+      </div>`;
+    }
+    if (animate) this.set('online', html, 'center dim');
+    else if (this.screen === 'online') this.screenEl.innerHTML = html;
+  }
+
+  private fmtWhen(ms: number): string {
+    try {
+      return new Date(ms).toLocaleString(T.locale === 'de' ? 'de-DE' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+    } catch {
+      return new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
+    }
+  }
+
+  private onlineNote(text: string, err = false): void {
+    this.onlineMsg = { text, err };
+  }
+
+  private async createPlayer(): Promise<void> {
+    const g = this.g;
+    if (this.onlineBusy || g.cheatMode) return;
+    this.onlineBusy = 'create';
+    this.onlineMsg = null;
+    this.showOnline('main', false);
+    try {
+      const p = await registerPlayer(g.save.data.player?.name ?? '');
+      g.save.data.player = { ...p, backup: true };
+      g.save.commit();
+      this.onlineBusy = 'backup';
+      this.showOnline('main', false);
+      const r = await g.cloud.backup({ now: true });
+      if (r !== 'ok') this.onlineNote(T.online.backupFailed, true);
+      g.audio.play('uiBuy');
+      haptic('success');
+    } catch {
+      this.onlineNote(T.online.backupFailed, true);
+      g.audio.play('uiDeny');
+    }
+    this.onlineBusy = '';
+    if (this.screen === 'online') this.showOnline('main', false);
+  }
+
+  private async backupNow(overwrite = false): Promise<void> {
+    const g = this.g;
+    const p = g.save.data.player;
+    if (this.onlineBusy || !p || g.cheatMode) return;
+    this.onlineBusy = 'backup';
+    this.onlineMsg = null;
+    this.showOnline('main', false);
+    if (!p.registered) {
+      // made with a highscore entry that never reached the server: claim the ID first
+      try {
+        const fresh = await registerPlayer(p.name);
+        g.save.data.player = { ...p, ...fresh, backup: p.backup };
+        g.save.commit();
+      } catch {
+        /* the backup below reports it */
+      }
+    }
+    const r = await g.cloud.backup({ now: true, overwrite });
+    this.onlineBusy = '';
+    if (r === 'ok') {
+      this.onlineNote(T.online.backedUp);
+      g.audio.play('uiBuy');
+    } else if (r === 'error') {
+      this.onlineNote(T.online.backupFailed, true);
+      g.audio.play('uiDeny');
+    }
+    if (this.screen === 'online') this.showOnline('main', false);
+  }
+
+  /** Restore: checks the ID and code with the server, then asks before replacing anything. */
+  private async lookUpBackup(): Promise<void> {
+    const g = this.g;
+    if (this.onlineBusy || g.cheatMode) return;
+    const id = normalizeCode(this.restoreDraft.id);
+    const code = normalizeCode(this.restoreDraft.code);
+    g.audio.play('uiTap');
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    window.scrollTo(0, 0);
+    if (!isCode(id, ID_LEN) || !isCode(code, CODE_LEN)) {
+      this.onlineNote(T.online.badFormat, true);
+      g.audio.play('uiDeny');
+      this.showOnline('restore', false);
+      return;
+    }
+    this.onlineBusy = 'restore';
+    this.onlineMsg = null;
+    this.showOnline('restore', false);
+    try {
+      const b = await fetchBackup(id, code);
+      this.pendingRestore = { ...b, id, code };
+      this.onlineBusy = '';
+      g.audio.play('uiOpen');
+      this.showOnline('confirm');
+      return;
+    } catch (e) {
+      const wrong = e instanceof LeaderboardFailure && e.code === 'key';
+      const slow = e instanceof LeaderboardFailure && e.code === 'slow';
+      this.onlineNote(wrong ? T.online.wrong : slow ? T.lb.slow : T.online.backupFailed, true);
+      g.audio.play('uiDeny');
+      haptic('warning');
+    }
+    this.onlineBusy = '';
+    if (this.screen === 'online') this.showOnline('restore', false);
+  }
+
+  private applyRestore(): void {
+    const g = this.g;
+    const r = this.pendingRestore;
+    if (!r || g.cheatMode) return;
+    this.pendingRestore = null;
+    this.restoreDraft = { id: '', code: '' };
+    this.onlineMsg = null;
+    const cur = g.save.data;
+    const player = { id: r.id, key: r.code, name: r.name || '', registered: true, backup: true, rev: r.rev, backedUpAt: r.updated || undefined };
+    // what was earned for good stays: an unlocked Hardcore, and the achievements of both
+    const restored = r.data ? loadSave(r.data) : null;
+    const next: SaveData = restored
+      ? {
+          ...restored,
+          player,
+          hardcoreUnlocked: restored.hardcoreUnlocked === true || cur.hardcoreUnlocked === true,
+          achievements: { ...restored.achievements, ...cur.achievements },
+        }
+      : { ...cur, player };
+    g.audio.play('uiBuy');
+    haptic('success');
+    g.restoreSave(next);
+    this.toast(`<span>${esc(T.online.restored)}</span>`);
+  }
+
+  private async forgetMe(): Promise<void> {
+    const g = this.g;
+    const p = g.save.data.player;
+    if (this.onlineBusy || !p || g.cheatMode) return;
+    if (!this.forgetArmed) {
+      this.forgetArmed = true;
+      this.showOnline('main', false);
+      return;
+    }
+    this.forgetArmed = false;
+    this.onlineBusy = 'forget';
+    this.showOnline('main', false);
+    try {
+      if (p.registered) await forgetPlayer(p);
+      g.save.data.player = null;
+      g.save.commit();
+      this.onlineMsg = null;
+      this.toast(`<span>${esc(T.online.forgotten)}</span>`);
+    } catch {
+      this.onlineNote(T.online.backupFailed, true);
+    }
+    this.onlineBusy = '';
+    if (this.screen === 'online') this.showOnline('main', false);
+  }
+
+  private copyIds(): void {
+    const p = this.g.save.data.player;
+    if (!p) return;
+    const text = T.online.copyText(formatCode(p.id), formatCode(p.key));
+    const done = (): void => this.toast(`<span>${esc(T.online.copied)}</span>`);
+    const fallback = (): void => {
+      // WebViews without the Clipboard API: a selected, hidden text field and the copy command
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-1000px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      ta.remove();
+      if (ok) done();
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+
+  // -------------------------------------------------------------------------
+  // new game: normal or Hardcore
+  // -------------------------------------------------------------------------
+
+  /** Play: a run in progress continues; a new game asks Normal or Hardcore once Hardcore is open. */
+  private newGame(from: MenuReturn): void {
+    const g = this.g;
+    const d = g.save.data;
+    // a run in progress (a Fresh one too) just continues
+    if ((!g.cheatMode && (d.run || d.fresh)) || !g.hardcoreAvailable) {
+      g.startRun();
+      return;
+    }
+    this.newGameReturn = from;
+    const best = d.hardcoreBest ?? 0;
+    const freshBest = d.freshBest ?? 0;
+    g.audio.play('uiOpen');
+    this.set(
+      'newgame',
+      `<div class="card newgame-card">
+        <h2>${esc(T.hardcore.newGame)}</h2>
+        <button class="btn primary big" data-act="play-normal">${SVG.play}<span>${esc(T.hardcore.normal)}</span></button>
+        <button class="btn big hc-btn" data-act="play-hardcore">${SVG.flame}<span>${esc(T.hardcore.name)}</span></button>
+        <p class="body">${esc(T.hardcore.rules)}</p>
+        ${best > 0 ? `<p class="sub">${esc(T.hardcore.best(fmt(best)))}</p>` : ''}
+        ${
+          g.cheatMode
+            ? ''
+            : `<button class="btn big fresh-btn" data-act="play-fresh">${SVG.sprout}<span>${esc(T.fresh.name)}</span></button>
+        <p class="body">${esc(T.fresh.rules)}</p>
+        ${freshBest > 0 ? `<p class="sub">${esc(T.fresh.best(fmt(freshBest)))}</p>` : ''}`
+        }
+        <button class="link-btn" data-act="newgame-back">${esc(T.back)}</button>
+      </div>`,
+      'center dim',
+    );
+  }
+
+  /** A trophy medal in its tier's colours. */
+  private medal(tier: Tier, cls = ''): string {
+    return `<span class="medal t-${tier} ${cls}" role="img" aria-label="${esc(T.ach.tiers[tier])}">${SVG.trophy}</span>`;
+  }
+
+  /** Achievements: the earned ones only (nothing to spoil), best first, with when. */
+  showAchievements(): void {
+    const list = earnedList(this.g.save.real);
+    const tally = TIERS.map((t) => [t, list.filter((a) => a.tier === t).length] as const)
+      .filter(([, n]) => n > 0)
+      .map(([t, n]) => `<span class="ach-count">${this.medal(t, 'sm')}<b>${n}</b></span>`)
+      .join('');
+    const day = (ms: number): string => {
+      try {
+        return new Date(ms).toLocaleDateString(T.locale === 'de' ? 'de-DE' : 'en-GB', { dateStyle: 'medium' });
+      } catch {
+        return new Date(ms).toISOString().slice(0, 10);
+      }
+    };
+    const rows = list
+      .map(
+        (a) =>
+          `<li>${this.medal(a.tier)}<div class="ach-txt"><b>${esc(a.name)}</b><span>${esc(a.desc)}</span>${
+            a.at ? `<time>${esc(day(a.at))}</time>` : ''
+          }</div></li>`,
+      )
+      .join('');
+    this.set(
+      'achievements',
+      `<div class="card ach-card">
+        <h2>${esc(T.ach.title)}</h2>
+        ${tally ? `<div class="ach-tally">${tally}</div>` : ''}
+        <div class="ach-scroll scroll">${rows ? `<ol class="ach-list">${rows}</ol>` : `<p class="scores-msg">${esc(T.ach.none)}</p>`}</div>
+        <button class="btn primary big" data-act="ach-back"><span>${esc(T.back)}</span></button>
+      </div>`,
+      'center dim',
+    );
+  }
+
+  private achQueue: string[] = [];
+  private achShowing = false;
+  /** Achievements wait until then (the Hardcore note has the top of the screen). */
+  private achHoldUntil = 0;
+
+  /** An achievement was earned: it slides in at the top with its tune, one after another. */
+  achievement(id: string): void {
+    this.achQueue.push(id);
+    if (this.achShowing) return;
+    this.achShowing = true;
+    setTimeout(() => this.nextAchievement(), 900); // let the moment that earned it sound first
+  }
+
+  private nextAchievement(): void {
+    const id = this.achQueue[0];
+    if (id === undefined) {
+      this.achShowing = false;
+      return;
+    }
+    const g = this.g;
+    // wait for the first touch (sound can't start before it), while the app is hidden, and behind
+    // the Hardcore note
+    if ((g.save.data.settings.sound && !g.audio.unlocked) || document.hidden || Date.now() < this.achHoldUntil) {
+      setTimeout(() => this.nextAchievement(), 300);
+      return;
+    }
+    this.achQueue.shift();
+    const a = describeAchievement(id);
+    if (!a) {
+      this.nextAchievement();
+      return;
+    }
+    const el = document.createElement('div');
+    el.className = `ach-toast t-${a.tier}`;
+    el.setAttribute('role', 'status');
+    el.innerHTML = `${this.medal(a.tier)}<div class="ach-txt"><small>${esc(T.ach.unlocked)}</small><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div>`;
+    this.root.appendChild(el);
+    g.audio.play('trophy');
+    haptic('success');
+    setTimeout(() => el.classList.add('out'), 3800);
+    setTimeout(() => {
+      el.remove();
+      this.nextAchievement();
+    }, 4300);
+  }
+
+  /** A short note over everything (fades by itself). */
+  private toast(html: string, cls = ''): void {
+    const el = document.createElement('div');
+    el.className = `toast ${cls}`;
+    el.setAttribute('role', 'status');
+    el.innerHTML = html;
+    this.root.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 4600);
+    setTimeout(() => el.remove(), 5200);
+  }
+
+  /** Everything is maxed: Hardcore is open (the game plays the fanfare). */
+  hardcoreUnlocked(): void {
+    this.achHoldUntil = Date.now() + 5000;
+    this.toast(`${SVG.flame}<b>${esc(T.hardcore.unlockedTitle)}</b><span>${esc(T.hardcore.unlockedBody)}</span>`, 'hc-toast');
   }
 
   showArmory(from: ArmoryReturn): void {
@@ -902,10 +1641,119 @@ export class Overlay {
       haptic('selection');
     }
     switch (act) {
-      case 'play':
+      case 'play': {
         g.audio.unlock();
-        if (this.askUpdate(() => g.startRun())) break;
-        g.startRun();
+        const from: MenuReturn = this.screen === 'gameover' ? 'gameover' : 'title';
+        if (this.askUpdate(() => this.newGame(from))) break;
+        this.newGame(from);
+        break;
+      }
+      case 'play-normal':
+      case 'play-hardcore':
+        g.startRun(act === 'play-hardcore');
+        break;
+      case 'play-fresh':
+        g.startRun(true, true);
+        break;
+      case 'newgame-back':
+        if (this.newGameReturn === 'gameover' && this.lastGameOver) this.showGameOver(this.lastGameOver);
+        else this.showTitle();
+        break;
+      case 'scores': {
+        const from: MenuReturn = this.screen === 'gameover' ? 'gameover' : 'title';
+        g.audio.play('uiOpen');
+        const last = from === 'gameover' ? this.lastGameOver : null;
+        this.showScores(from, last ? last.mode : g.arcade ? 'arcade' : 'standard', last?.freshRun === true);
+        break;
+      }
+      case 'scores-fresh':
+        this.scoresFresh = !this.scoresFresh;
+        this.removeArmed = false;
+        this.loadBoard(false);
+        this.screenEl.querySelector('.scores-list')?.scrollTo(0, 0);
+        break;
+      case 'scores-tab': {
+        const m = BOARD_MODES.find((x) => x === el.dataset.id) ?? 'standard';
+        if (m === this.scoresMode) break;
+        this.scoresMode = m;
+        this.removeArmed = false;
+        this.loadBoard(false);
+        this.screenEl.querySelector('.scores-list')?.scrollTo(0, 0);
+        break;
+      }
+      case 'scores-retry':
+        this.loadBoard(true);
+        break;
+      case 'scores-back':
+        this.leaveScores();
+        break;
+      case 'scores-remove':
+        void this.removeMyEntry();
+        break;
+      case 'scores-report':
+        this.reportName();
+        break;
+      case 'ach':
+        g.audio.play('uiOpen');
+        this.showAchievements();
+        break;
+      case 'ach-back':
+        this.showTitle();
+        break;
+      case 'online':
+        g.audio.play('uiOpen');
+        this.onlineMsg = null;
+        this.forgetArmed = false;
+        this.showOnline('main');
+        break;
+      case 'online-main':
+        this.onlineMsg = null;
+        this.pendingRestore = null;
+        this.showOnline('main');
+        break;
+      case 'online-back':
+        this.onlineMsg = null;
+        this.showTitle();
+        break;
+      case 'online-create':
+        void this.createPlayer();
+        break;
+      case 'online-backup':
+        void this.backupNow();
+        break;
+      case 'online-overwrite':
+        void this.backupNow(true);
+        break;
+      case 'online-take': {
+        const p = g.save.data.player;
+        if (!p) break;
+        // the other device's backup, through the usual check and confirmation
+        this.restoreDraft = { id: p.id, code: p.key };
+        void this.lookUpBackup();
+        break;
+      }
+      case 'online-restore':
+        this.onlineMsg = null;
+        this.showOnline('restore');
+        break;
+      case 'online-apply':
+        this.applyRestore();
+        break;
+      case 'online-auto': {
+        const p = g.save.data.player;
+        if (!p) break;
+        p.backup = !p.backup;
+        g.save.commit();
+        this.onlineMsg = null;
+        this.showOnline('main', false);
+        if (p.backup) void this.backupNow();
+        break;
+      }
+      case 'online-forget':
+        void this.forgetMe();
+        break;
+      case 'online-copy':
+        this.copyIds();
         break;
       case 'update-later': {
         const then = this.updateLater;
@@ -1060,7 +1908,7 @@ export class Overlay {
         break;
       case 'gameover':
         g.audio.playMusic('title');
-        if (this.lastGameOver) this.showGameOver({ ...this.lastGameOver, talents: this.lastGameOver.talents });
+        if (this.lastGameOver) this.showGameOver(this.lastGameOver);
         else this.showTitle();
         break;
       default:
@@ -1094,7 +1942,7 @@ export class Overlay {
     if (g.scene === 'play') {
       const p = g.player;
       if (id === 'shield') p.shield = Math.min(p.shield + 1, p.stats.maxShield);
-      if (id === 'armor') p.lives += 1;
+      if (id === 'armor' && !g.hardcore) p.lives += 1;
       if (id === 'oil') p.energy = p.stats.maxEnergy;
       if (id === 'trumpets') p.burst = p.maxBurst;
     }

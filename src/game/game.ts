@@ -1,4 +1,4 @@
-import type { Boon, GameSettings, SpecialId, UpgradeId, WeaponId } from '../../native/protocol';
+import type { BoardMode, Boon, GameSettings, SaveData, SpecialId, UpgradeId, WeaponId } from '../../native/protocol';
 import { AudioEngine } from './audio';
 import { config, haptic, send, setHapticsEnabled } from './core/bridge';
 import {
@@ -32,6 +32,8 @@ import type { Input } from './core/input';
 import type { Layout } from './core/layout';
 import { chance, clamp, pick, rand, randInt } from './core/math';
 import { CHEAT_MAX_WAVE, CHEAT_RICH, CHEAT_TAPS, NO_CHEATS, TapAlong, type CheatOptions } from './core/cheats';
+import { bossAchievement, describe as describeAchievement } from './core/achievements';
+import { CloudSync } from './core/cloud';
 import type { SaveStore } from './core/save';
 import { STAGES, roman, stageFor } from './core/stages';
 import { pickQuestion, type QuizRound } from './core/quiz';
@@ -221,6 +223,12 @@ export class Game {
   private skyStriking = false;
   /** Cheat mode options (they only count while the save is locked, see cheatMode). */
   cheats: CheatOptions = { ...NO_CHEATS };
+  /** This run is Hardcore: one life, no shield (open once everything was maxed, see everythingMaxed). */
+  hardcore = false;
+  /** A Fresh Hardcore run: from nothing, with its own progress; the player's comes back at Game Over. */
+  freshRun = false;
+  /** Player ID and backup: sends the progress to the server when due (opt-in). */
+  readonly cloud: CloudSync;
   private tapAlong = new TapAlong(CHEAT_TAPS);
 
   enemyFireT = 2;
@@ -255,6 +263,19 @@ export class Game {
     this.stats = computeStats(save.data.upgrades);
     this.player = new Player(this.stats);
     this.player.levelOf = (w) => this.save.weaponLevel(w);
+    this.cloud = new CloudSync(save);
+    // everything maxed: Hardcore opens, with a fanfare
+    save.onHardcoreUnlock = () => {
+      this.audio.play('hardcoreUnlock');
+      haptic('success');
+      this.ui?.hardcoreUnlocked();
+    };
+    // an achievement: the overlay shows it (with its tune) when the moment allows
+    save.onAchievement = (id) => {
+      const a = describeAchievement(id);
+      if (a) send({ type: 'achievement', id, tier: a.tier });
+      this.ui?.achievement(id);
+    };
   }
 
   // -------------------------------------------------------------------------
@@ -284,6 +305,16 @@ export class Game {
   /** Cheat mode: on while the save is locked, so nothing is gained for real. */
   get cheatMode(): boolean {
     return this.save.locked;
+  }
+
+  /** New games may be played in Hardcore (standard mode only; arcade has its own rules). */
+  get hardcoreAvailable(): boolean {
+    return !this.arcade && this.save.data.hardcoreUnlocked === true;
+  }
+
+  /** The highscore list this run's score belongs on. */
+  get boardMode(): BoardMode {
+    return this.hardcore ? 'hardcore' : this.arcade ? 'arcade' : 'standard';
   }
 
   get cheatInvincible(): boolean {
@@ -336,16 +367,25 @@ export class Game {
   }
 
   refreshStats(): void {
-    this.stats = computeStats(this.save.data.upgrades);
+    const st = computeStats(this.save.data.upgrades);
+    // Hardcore: one life and no shield, whatever the Armory says
+    this.stats = this.hardcore ? { ...st, lives: 1, maxShield: 0 } : st;
     this.player.stats = this.stats;
   }
 
   /**
-   * Play: continues the saved run at its wave (see saveRun), or starts a new one at wave 1. Cheat
-   * mode starts at its own wave and leaves the saved run alone.
+   * Play: continues the saved run at its wave (see saveRun), or starts a new one at wave 1, in
+   * Hardcore if asked (and open). Cheat mode starts at its own wave and leaves the saved run alone.
    */
-  startRun(): void {
+  startRun(hardcore = false, fresh = false): void {
+    if (!this.cheatMode) {
+      // Fresh Hardcore: a new one (only without a run in progress), or the one left continues
+      if (this.save.data.fresh) this.save.enterFresh(true);
+      else if (fresh && hardcore && this.hardcoreAvailable && !this.save.data.run) this.save.enterFresh(false);
+    }
+    this.freshRun = this.save.inFresh;
     const run = this.cheatMode ? null : (this.save.data.run ?? null);
+    this.hardcore = this.freshRun || (run ? run.hardcore === true : hardcore && this.hardcoreAvailable);
     this.scene = 'play';
     this.paused = false;
     this.wave = 0;
@@ -553,6 +593,13 @@ export class Game {
       this.stake = 0;
     }
     this.save.markDirty();
+    // achievements: the boss (again each time it returns), Hardcore's wave 100, and some firsts
+    const bossWon = this.spec.boss ? bossAchievement(this.wave) : null;
+    if (bossWon) this.save.earn(bossWon);
+    if (this.hardcore && this.wave >= 100) this.save.earn('hardcore100');
+    if (!this.ws.damaged) this.save.earn('perfect');
+    if (interest > 0) this.save.earn('interest');
+    if (allIn) this.save.earn('allin');
     this.tally = {
       wave: this.wave,
       redeemed: this.ws.redeemed,
@@ -705,7 +752,7 @@ export class Game {
     d.upgrades[id] = lvl + 1;
     this.save.commit();
     this.refreshStats();
-    if (id === 'armor') this.player.lives += 1;
+    if (id === 'armor' && !this.hardcore) this.player.lives += 1;
   }
 
   /**
@@ -720,7 +767,7 @@ export class Game {
     if (roll < BLESSING_LEVEL_CHANCE) {
       const b = noLevels ? null : this.grantLevel(from === 'calf');
       if (b) return b;
-      const boon = pick(BOONS);
+      const boon: Boon = this.hardcore ? 'manna' : pick(BOONS); // Hardcore: no extra life, no shield
       if (from === 'calf') this.applyBoon(boon);
       else this.pendingBoon = boon;
       return { boon };
@@ -750,6 +797,7 @@ export class Game {
   /** A boon: an extra life, an extra shield charge (a life instead in a shieldless wave), or manna. */
   private applyBoon(b: Boon): void {
     const p = this.player;
+    if (this.hardcore) b = 'manna';
     if (b === 'shield' && !this.noShieldWave) p.shield += 1;
     else if (b === 'manna') p.applyBuff('manna', this.arcade);
     else p.lives = Math.min(p.lives + 1, 9);
@@ -826,6 +874,7 @@ export class Game {
     p.lives = 0;
     p.shield = 0;
     this.ws.damaged = true;
+    this.save.earn('overcharge'); // the ironic one: held on too long
     this.die();
   }
 
@@ -872,11 +921,28 @@ export class Game {
     this.input.enabled = false;
     this.input.reset();
     const d = this.save.data;
-    const isNew = !this.cheatMode && this.score > d.highScore; // no records in cheat mode
-    if (isNew) d.highScore = this.score;
+    const fresh = this.freshRun;
+    // Hardcore and Fresh runs keep their own records (a Fresh run counts for Hardcore too); none in
+    // cheat mode
+    const record = (): number => (fresh ? (d.freshBest ?? 0) : this.hardcore ? (d.hardcoreBest ?? 0) : d.highScore);
+    const isNew = !this.cheatMode && this.score > record();
+    if (isNew) {
+      if (fresh) d.freshBest = this.score;
+      else if (this.hardcore) d.hardcoreBest = this.score;
+      else d.highScore = this.score;
+    }
+    if (fresh && !this.cheatMode && this.score > (d.hardcoreBest ?? 0)) d.hardcoreBest = this.score;
+    const best = record();
     if (this.wave > d.bestWave) d.bestWave = this.wave;
     d.stats.redeemed += this.runRedeemed;
+    if (this.wave === 1) this.save.earn('wave1'); // the ironic one
     this.save.commit();
+    // a Fresh run is over: everything is as it was before it
+    if (fresh) {
+      this.save.leaveFresh();
+      this.refreshStats();
+    }
+    void this.cloud.backup();
     this.audio.playMusic('none');
     this.audio.play(isNew ? 'newHighScore' : 'gameOver');
     haptic('warning');
@@ -885,10 +951,15 @@ export class Game {
       score: this.score,
       wave: this.wave,
       talentsEarned: this.runTalents,
-      highScore: d.highScore,
+      highScore: best,
       isNewHighScore: isNew,
+      hardcore: this.hardcore,
+      fresh,
     });
-    this.ui.showGameOver({ score: this.score, wave: this.wave, talents: this.runTalents, best: d.highScore, isNew, lost: this.stakeLost });
+    this.ui.showGameOver(
+      { score: this.score, wave: this.wave, talents: this.runTalents, best, isNew, lost: this.stakeLost, mode: this.boardMode, freshRun: fresh },
+      true,
+    );
   }
 
   toTitle(): void {
@@ -898,6 +969,12 @@ export class Game {
       this.runRedeemed = 0;
       this.saveRun();
     }
+    // a Fresh run is put aside (Play continues it): the player's own progress is back meanwhile
+    if (this.save.inFresh) {
+      this.save.leaveFresh();
+      this.refreshStats();
+    }
+    this.freshRun = false;
     this.scene = 'title';
     this.paused = false;
     this.phase = 'intro';
@@ -941,6 +1018,7 @@ export class Game {
         asked: [...this.quizAsked],
         boon: between ? this.pendingBoon : null,
       };
+      if (this.hardcore) d.run.hardcore = true;
     }
     this.save.commit();
   }
@@ -973,8 +1051,23 @@ export class Game {
   /** Pause menu "Restart wave": the wave starts over, for a life. */
   restartWave(): void {
     if (!this.leaveWave()) return;
+    const hardcore = this.hardcore;
     this.toTitle();
-    this.startRun();
+    this.startRun(hardcore); // cheat mode keeps no run: say again whether it was Hardcore
+  }
+
+  /**
+   * Progress from a backup (Player ID & backup → Restore): replaces this device's progress and
+   * player ID; the device's settings stay. Back to the title screen.
+   */
+  restoreSave(next: SaveData): void {
+    const settings = { ...this.save.real.settings };
+    this.save.replace({ ...next, settings });
+    this.save.commit();
+    this.cloud.markSynced();
+    this.save.commit();
+    this.refreshStats();
+    this.ui.showTitle();
   }
 
   /** Wipe progress (talents, upgrades, weapons, best score) and return to the title screen. */
@@ -1692,7 +1785,9 @@ export class Game {
         color = '#f0c890';
         break;
       case 'grace':
-        p.lives = Math.min(p.lives + 1, 9);
+        // Hardcore: one life, always (Grace doesn't fall there; one already falling gives points)
+        if (this.hardcore) this.addScore(100, k.x, k.y, false);
+        else p.lives = Math.min(p.lives + 1, 9);
         color = '#ff9ab8';
         this.audio.play('lifeUp');
         break;
