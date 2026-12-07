@@ -36,7 +36,7 @@ function content(pub, lang) {
 <h2>Kurz gesagt</h2>
 ${
   lb
-    ? `<p><strong>Faith Invaders erhebt keine personenbezogenen Daten, außer du trägst dich selbst in die Online-Bestenliste ein oder legst eine Spieler-ID für die Sicherung an.</strong> Es gibt keine Konten, keine Werbung, keine Analyse- oder Tracking-Werkzeuge und keine Cookies. Dein Spielstand bleibt auf deinem Gerät, solange du keine Sicherung einrichtest. Mit unserem Server verbindet sich das Spiel nur, wenn du die Bestenliste öffnest, deinen Punktestand einträgst oder deinen Fortschritt sicherst bzw. wiederherstellst.</p>`
+    ? `<p><strong>Faith Invaders erhebt keine personenbezogenen Daten, außer du trägst dich selbst in die Online-Bestenliste ein oder legst eine Spieler-ID für die Sicherung an.</strong> Es gibt keine Anmeldung mit E-Mail oder Passwort, keine Werbung, keine Analyse- oder Tracking-Werkzeuge und keine Cookies. Dein Spielstand bleibt auf deinem Gerät, solange du keine Sicherung einrichtest. Mit unserem Server verbindet sich das Spiel nur, wenn du die Bestenliste öffnest, deinen Punktestand einträgst oder deinen Fortschritt sicherst bzw. wiederherstellst.</p>`
     : `<p><strong>Faith Invaders erhebt keine personenbezogenen Daten.</strong> Es gibt keine Konten, keine Werbung, keine Analyse- oder Tracking-Werkzeuge und keine Cookies, und das Spiel sendet nichts über dein Spiel irgendwohin. Dein Spielstand bleibt auf deinem Gerät.</p>`
 }
 
@@ -69,12 +69,19 @@ ${
   <li>deinen Punktestand, die erreichte Welle und den Bereich (Normal, Arcade oder Hardcore),</li>
   <li>deine Spieler-ID und deinen Wiederherstellungscode. Beide sind Zufallscodes, die das Spiel beim ersten Eintragen (oder wenn du eine Spieler-ID anlegst) auf deinem Gerät erzeugt: Die ID kennzeichnet deinen Eintrag, der Code zeigt, dass er dir gehört. Sie verraten nichts über dich oder dein Gerät; den Code speichern wir nur als Einweg-Prüfwert.</li>
 </ul>
-<p><strong>Name, Punktestand und Welle sind öffentlich</strong>: Jeder, der die Bestenliste öffnet, sieht sie. Wir speichern pro Bereich deinen besten Punktestand mit dem zuletzt gesendeten Namen in einer Datenbank auf dem Server unseres Hosting-Anbieters (siehe oben). Ein Konto, eine E-Mail-Adresse oder eine Gerätekennung brauchen und erheben wir nicht.</p>
+<p><strong>Name, Punktestand und Welle sind öffentlich</strong>: Jeder, der die Bestenliste öffnet, sieht sie. Wir speichern pro Bereich deinen besten Punktestand mit dem zuletzt gesendeten Namen in einer Datenbank auf dem Server unseres Hosting-Anbieters (siehe oben). Eine E-Mail-Adresse, ein Passwort oder eine Gerätekennung brauchen und erheben wir nicht.</p>
 <p>Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du mit dem Eintragen gibst. Du kannst sie jederzeit widerrufen: „Meinen Eintrag löschen“ in der Bestenliste entfernt deine Einträge aus allen Bereichen sofort. Hast du das Spiel inzwischen gelöscht, schreib uns (${mail}) mit Name und Punktestand des Eintrags. „Fortschritt zurücksetzen“ behält Spieler-ID und Code, damit du deinen Eintrag weiterhin selbst löschen kannst. Ansonsten bleibt ein Eintrag gespeichert, solange es die Bestenliste gibt. Anstößige Namen entfernen wir.</p>
 <h2>Spieler-ID und Sicherung</h2>
 <p>Unter „Spieler-ID &amp; Sicherung“ auf dem Startbildschirm kannst du eine Spieler-ID mit Wiederherstellungscode anlegen. Dann sichert das Spiel deinen Fortschritt auf unserem Server: Talente, Bank, Verbesserungen, Waffen, Rekorde, den laufenden Lauf und ähnliche Spieldaten. Deine Einstellungen (Sound, Vibration, …) gehören nicht dazu, und nichts über dich oder dein Gerät. Gesichert wird von selbst am Spielende, beim Zurückkehren zum Startbildschirm und beim Verlassen der App, und nur, wenn sich etwas geändert hat. Du kannst das automatische Sichern ausschalten.</p>
 <p>Mit Spieler-ID und Wiederherstellungscode holst du den Fortschritt auf jedes Gerät zurück. Wir speichern die Sicherung zusammen mit der Spieler-ID und einem Einweg-Prüfwert des Codes, nie den Code selbst. Halte den Code geheim: Wer ihn kennt, kann den Fortschritt übernehmen.</p>
 <p>Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du mit dem Anlegen der Spieler-ID gibst. „Spieler-ID und Sicherung löschen“ entfernt Spieler-ID, Sicherung und deine Bestenlisten-Einträge sofort vom Server. Eine Sicherung, die zwei Jahre lang nicht mehr aktualisiert wurde, löschen wir.</p>
+<h2 id="loeschen">Spieler-ID und Daten löschen</h2>
+<p>Die Spieler-ID ist das einzige Konto, das es in Faith Invaders gibt. So löschst du sie mit allem, was dazu gespeichert ist:</p>
+<ol>
+  <li><strong>Im Spiel</strong>: Öffne auf dem Startbildschirm „Spieler-ID &amp; Sicherung“ und tippe auf „Spieler-ID und Sicherung löschen“. Das entfernt Spieler-ID, Sicherung und alle deine Bestenlisten-Einträge sofort von unserem Server.</li>
+  <li><strong>Ohne das Spiel</strong> (zum Beispiel, wenn du es deinstalliert hast): Schreib uns an ${mail} mit deiner Spieler-ID oder dem Namen und Punktestand deines Bestenlisten-Eintrags. Wir löschen Spieler-ID, Sicherung und Einträge innerhalb eines Monats und geben dir Bescheid.</li>
+</ol>
+<p>Nur deine Bestenlisten-Einträge entfernst du mit „Meinen Eintrag löschen“ in der Bestenliste; Spieler-ID und Sicherung bleiben dann erhalten. Nach dem Löschen bleibt auf unserem Server nichts davon zurück. Der Spielstand auf deinem Gerät bleibt, bis du „Fortschritt zurücksetzen“ wählst oder das Spiel deinstallierst.</p>
 
 <h2>Schutz vor Missbrauch</h2>
 <p>Gegen Missbrauch (massenhaft gefälschte Einträge, Durchprobieren von Codes) zählt der Server Eintragungen, Sicherungen und Wiederherstellungsversuche pro Absender: Er speichert dafür nicht deine IP-Adresse, sondern einen mit einem geheimen Schlüssel gebildeten Prüfwert daraus, zusammen mit der Uhrzeit, und löscht ihn nach einer Stunde. Rechtsgrundlage ist unser berechtigtes Interesse an einer fairen Bestenliste und sicheren Sicherungen (Art. 6 Abs. 1 lit. f DSGVO).</p>`
@@ -105,7 +112,7 @@ ${
 <h2>In short</h2>
 ${
   lb
-    ? `<p><strong>Faith Invaders collects no personal data unless you enter yourself in the online highscore list or create a player ID for backups.</strong> There are no accounts, no ads, no analytics or tracking tools and no cookies. Your progress stays on your device unless you set up a backup. The game only connects to our server when you open the highscore list, enter your score, or back up or restore your progress.</p>`
+    ? `<p><strong>Faith Invaders collects no personal data unless you enter yourself in the online highscore list or create a player ID for backups.</strong> There is no sign-up with an email or password, no ads, no analytics or tracking tools and no cookies. Your progress stays on your device unless you set up a backup. The game only connects to our server when you open the highscore list, enter your score, or back up or restore your progress.</p>`
     : `<p><strong>Faith Invaders collects no personal data.</strong> There are no accounts, no ads, no analytics or tracking tools and no cookies, and the game never sends anything about your play anywhere. Your progress stays on your device.</p>`
 }
 
@@ -138,12 +145,19 @@ ${
   <li>your score, the wave you reached and the section (Normal, Arcade or Hardcore),</li>
   <li>your player ID and recovery code. Both are random codes the game creates on your device the first time you submit (or when you create a player ID): the ID marks your entry, the code shows it is yours. They reveal nothing about you or your device; we store the code only as a one-way check value.</li>
 </ul>
-<p><strong>Name, score and wave are public</strong>: anyone who opens the highscore list can see them. For each section we store your best score with the name you sent last, in a database on our hosting provider's server (see above). We don't need or collect an account, an email address or a device identifier.</p>
+<p><strong>Name, score and wave are public</strong>: anyone who opens the highscore list can see them. For each section we store your best score with the name you sent last, in a database on our hosting provider's server (see above). We don't need or collect an email address, a password or a device identifier.</p>
 <p>The legal basis is your consent (Art. 6(1)(a) GDPR), which you give by submitting. You can withdraw it at any time: "Remove my entry" in the highscore list removes your entries from all sections at once. If you have deleted the game since, email us (${mail}) with the name and score of the entry. "Reset progress" keeps your player ID and code, so you can still remove your entry yourself. Otherwise an entry is kept for as long as the highscore list exists. We remove offensive names.</p>
 <h2>Player ID and backup</h2>
 <p>Under "Player ID &amp; backup" on the title screen you can create a player ID with a recovery code. The game then backs up your progress on our server: Talents, bank, upgrades, weapons, best scores, the run in progress and similar game data. Your settings (sound, vibration, …) are not included, and nothing about you or your device. Backups happen by themselves at the end of a game, when you return to the title screen and when you leave the app, and only when something changed. You can turn automatic backups off.</p>
 <p>With the player ID and recovery code you can bring your progress back on any device. We store the backup with the player ID and a one-way check value of the code, never the code itself. Keep the code secret: anyone who knows it can take over the progress.</p>
 <p>The legal basis is your consent (Art. 6(1)(a) GDPR), which you give by creating the player ID. "Delete player ID and backup" removes the player ID, the backup and your highscore entries from the server at once. A backup that hasn't been updated for two years is deleted.</p>
+<h2 id="delete">Deleting your player ID and data</h2>
+<p>The player ID is the only kind of account in Faith Invaders. To delete it with everything stored for it:</p>
+<ol>
+  <li><strong>In the game</strong>: on the title screen, open "Player ID &amp; backup" and tap "Delete player ID and backup". This removes the player ID, the backup and all your highscore entries from our server at once.</li>
+  <li><strong>Without the game</strong> (for example after uninstalling it): email us at ${mail} with your player ID, or with the name and score of your highscore entry. We delete the player ID, the backup and the entries within one month and let you know.</li>
+</ol>
+<p>To remove only your highscore entries, tap "Remove my entry" in the highscore list; the player ID and backup stay. After deletion nothing of it is kept on our server. The progress on your device stays until you use "Reset progress" or uninstall the game.</p>
 
 <h2>Preventing abuse</h2>
 <p>To prevent abuse (floods of fake entries, guessing codes), the server counts submissions, backups and restore attempts per sender. It doesn't store your IP address for this, only a check value derived from it with a secret key, together with the time, and deletes it after one hour. The legal basis is our legitimate interest in a fair highscore list and safe backups (Art. 6(1)(f) GDPR).</p>`
@@ -221,7 +235,7 @@ h1 { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(28p
 section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 8px 22px 14px; }
 h2 { font-family: Cinzel, Georgia, serif; font-size: 18px; letter-spacing: 0.02em; color: var(--gold); margin: 22px 0 6px; }
 p, li { color: var(--text); }
-ul { padding-left: 20px; }
+ul, ol { padding-left: 20px; }
 li { margin: 6px 0; }
 code { white-space: nowrap; font-size: 0.92em; background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 5px; }
 .addr { line-height: 1.55; }

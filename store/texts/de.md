@@ -28,7 +28,7 @@
 | Category | `Game › Arcade` |
 | Tags | `Arcade, Shooter, Casual, Trivia` |
 | Content rating | `PEGI 7 · USK 6` |
-| Data safety | `Collected, optional, not shared: Personal info › User IDs (highscore name, random player ID); App activity › App interactions (score, wave), Other user-generated content (game progress backup) · Purpose: App functionality · Encrypted in transit · Deletion: in the app (Delete player ID and backup)` |
+| Data safety | `Collected, optional, not shared, not ephemeral: Personal info › Name (highscore nickname), User IDs (random player ID; purposes also Account management); App activity › App interactions (score, wave), Other user-generated content (game progress backup) · Purpose: App functionality · Encrypted in transit · Account creation: Other (the optional player ID with its recovery code) · Delete account URL and delete data URL: https://faithinvaders.games.schaefchens.de/privacy.html#delete (in the game, or by email without it)` |
 | Target audience | `16–17, 18+` |
 
 ## Apple App Store

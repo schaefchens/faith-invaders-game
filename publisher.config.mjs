@@ -57,7 +57,7 @@ export default {
     tags: ['Arcade', 'Shooter', 'Casual', 'Trivia'],
     contentRating: 'PEGI 7 · USK 6', // the result of the IARC questionnaire in the Play Console
     dataSafety:
-      'Collected, optional, not shared: Personal info › User IDs (highscore name, random player ID); App activity › App interactions (score, wave), Other user-generated content (game progress backup) · Purpose: App functionality · Encrypted in transit · Deletion: in the app (Delete player ID and backup)',
+      'Collected, optional, not shared, not ephemeral: Personal info › Name (highscore nickname), User IDs (random player ID; purposes also Account management); App activity › App interactions (score, wave), Other user-generated content (game progress backup) · Purpose: App functionality · Encrypted in transit · Account creation: Other (the optional player ID with its recovery code) · Delete account URL and delete data URL: {website}/privacy.html#delete (in the game, or by email without it)',
     // Age groups for "Target audience and content". 16+ stays clear of Google's Families policy
     // (any group under 13) and of the GDPR's age of digital consent in Germany (16, Art. 8), and
     // matches "not directed at children" in the privacy notice. The content rating (USK/PEGI) is separate.
