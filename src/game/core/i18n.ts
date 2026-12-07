@@ -175,6 +175,11 @@ export interface Strings {
     leave: string;
   };
   updateReady: string;
+  /** Asked once when Play / Continue / Resume / Next wave is pressed while an update waits. */
+  updatePromptTitle: string;
+  updatePromptBody: string;
+  updateNow: string;
+  updateLater: string;
   imprint: string;
   privacy: string;
   install: {
@@ -456,6 +461,10 @@ const en: Strings = {
     leave: 'Leave cheat mode',
   },
   updateReady: '✨ New version available: tap to update',
+  updatePromptTitle: 'A new version is ready',
+  updatePromptBody: 'Update now? It only takes a moment, and your progress and your run are kept. Mid-wave, that wave starts over.',
+  updateNow: 'Update now',
+  updateLater: 'Later',
   imprint: 'Made by the grace of God and AI · by a servant of the Lord',
   privacy: 'Privacy',
   install: {
@@ -745,6 +754,10 @@ const de: Strings = {
     leave: 'Cheat-Modus verlassen',
   },
   updateReady: '✨ Neue Version verfügbar: zum Aktualisieren tippen',
+  updatePromptTitle: 'Eine neue Version ist da',
+  updatePromptBody: 'Jetzt aktualisieren? Das dauert nur einen Moment, dein Fortschritt und dein Lauf bleiben erhalten. Mitten in einer Welle beginnt diese neu.',
+  updateNow: 'Jetzt aktualisieren',
+  updateLater: 'Später',
   imprint: 'Gemacht durch Gottes Gnade und KI · von einem Diener des Herrn',
   privacy: 'Datenschutz',
   install: {

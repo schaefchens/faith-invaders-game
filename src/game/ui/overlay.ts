@@ -44,7 +44,7 @@ import {
 } from '../core/pwaInstall';
 import type { Game, TallyData } from '../game';
 
-type Screen = 'title' | 'hud' | 'pause' | 'tally' | 'gameover' | 'armory' | 'confirm-reset' | 'quiz' | 'cheats';
+type Screen = 'title' | 'hud' | 'pause' | 'tally' | 'gameover' | 'armory' | 'confirm-reset' | 'quiz' | 'cheats' | 'update';
 type ArmoryReturn = 'title' | 'tally' | 'gameover';
 
 const SVG = {
@@ -101,6 +101,10 @@ export class Overlay {
   private quizRaf = 0;
   /** A new version has taken over; reload when it can't interrupt a run. */
   private updateReady = false;
+  /** The player was asked about the waiting update once (Play / Continue / Resume / Next wave). */
+  private updateAsked = false;
+  /** What "Later" on the update prompt goes on with. */
+  private updateLater: (() => void) | null = null;
   onApplyUpdate: (() => void) | null = null;
   private installEl: HTMLElement | null = null;
   private installState: 'idle' | 'checking' | 'ready' | 'manual' | 'prompting' | 'done' = 'idle';
@@ -220,6 +224,30 @@ export class Overlay {
     // refresh the screen that's showing so its update button appears
     if (this.screen === 'pause') this.showPause();
     else if (this.screen === 'gameover' && this.lastGameOver) this.showGameOver(this.lastGameOver);
+    else if (this.screen === 'tally' && this.g.tally) this.showTally(this.g.tally);
+  }
+
+  /**
+   * A new version is waiting and the player presses Play / Continue / Resume / Next wave: say so
+   * once, with "Update now" (the run is kept in the save) or "Later" (goes on with `then`).
+   * Returns true when the prompt is showing instead.
+   */
+  private askUpdate(then: () => void): boolean {
+    if (!this.updateReady || this.updateAsked || !this.onApplyUpdate) return false;
+    this.updateAsked = true;
+    this.updateLater = then;
+    this.g.audio.play('uiOpen');
+    this.set(
+      'update',
+      `<div class="card update-card">
+        <h2>${esc(T.updatePromptTitle)}</h2>
+        <p class="body">${esc(T.updatePromptBody)}</p>
+        <button class="btn update-btn big" data-act="update-now"><span>${esc(T.updateNow)}</span></button>
+        <button class="btn" data-act="update-later"><span>${esc(T.updateLater)}</span></button>
+      </div>`,
+      'center dim',
+    );
+    return true;
   }
 
   private updateButton(): string {
@@ -600,6 +628,7 @@ export class Overlay {
         ${t.perfectBonus > 0 ? `<div class="perfect">${T.perfect}</div>` : ''}
         <div class="rows">${rows.join('')}</div>
         <div class="total"><span>${T.score}</span><b>${fmt(g.score)}</b></div>
+        ${this.updateButton()}
         <div class="actions">
           ${this.armoryButton()}
           <button class="btn primary" data-act="next">${T.nextWave(t.wave + 1)} ${SVG.play}</button>
@@ -875,12 +904,20 @@ export class Overlay {
     switch (act) {
       case 'play':
         g.audio.unlock();
+        if (this.askUpdate(() => g.startRun())) break;
         g.startRun();
         break;
+      case 'update-later': {
+        const then = this.updateLater;
+        this.updateLater = null;
+        then?.();
+        break;
+      }
       case 'pause':
         g.pause();
         break;
       case 'resume':
+        if (this.askUpdate(() => g.resume())) break;
         g.resume();
         break;
       case 'restart':
@@ -931,6 +968,7 @@ export class Overlay {
         break;
       }
       case 'next':
+        if (this.askUpdate(() => g.continueAfterTally())) break;
         g.continueAfterTally();
         break;
       case 'armory': {

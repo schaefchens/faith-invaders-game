@@ -459,6 +459,12 @@ h1 .l2 {
   cursor: pointer;
 }
 
+.update-card .body {
+  margin: 0 0 6px;
+  font: 14px/1.45 var(--ui);
+  color: rgba(255, 255, 255, 0.75);
+}
+
 .update-btn {
   border-color: rgba(126, 224, 160, 0.6);
   background: linear-gradient(180deg, rgba(40, 110, 70, 0.9), rgba(22, 70, 44, 0.95));

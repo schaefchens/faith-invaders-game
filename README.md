@@ -103,7 +103,7 @@ On the web, progress is saved in `localStorage`.
 **Updates:** a fresh start always loads the newest deploy (the page is fetched network-first).
 - An already-open game checks for a new version when it comes back to the foreground and every 30 minutes. Each check is one small request for `sw.js`, at most once every 10 minutes.
 - When a new version is found, the game reloads into it right away if you're on the title screen; your save is stored first.
-- During a run it never interrupts. The pause and game-over screens show **✨ New version available: tap to update**, and returning to the title screen applies it.
+- During a run it never interrupts. The pause, wave-tally and game-over screens show **✨ New version available: tap to update**, and returning to the title screen applies it. The first time the player then presses Play / Continue, Resume or Next wave, a short prompt says a new version is ready, with **Update now** (the run is kept; mid-wave, that wave starts over) or **Later** (asked once per update).
 - The title screen shows the running build (`v0.1.0 · 2026-12-01 15:30 UTC`). The code is in `src/game/core/pwaUpdate.ts`.
 - Icons from `src/pwa/icons/`. To change the artwork, edit `scripts/gen-icons.mjs` and run `npm run icons`.
 
