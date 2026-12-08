@@ -10,6 +10,7 @@ import {
   BLESSING_SPECIAL_CHANCE,
   FREE_ALL_IN_CHANCE,
   FREE_ALL_IN_MIN,
+  HARDCORE_TALENTS,
   TALENT_CAP,
   TALENT_SCORE,
   LASER_CAPSULE_TIME,
@@ -82,6 +83,8 @@ export interface WaveStats {
   redeemed: number;
   damaged: boolean;
   talents: number;
+  /** All the Talents the wave brought, before the purse's limit (Hardcore multiplies these). */
+  earned: number;
   /** Talents earned beyond a full purse this wave (they became score). */
   overflow: number;
   /** Permanent upgrades won this wave (Golden Calf). */
@@ -119,6 +122,8 @@ export interface TallyData {
   overflow: number;
   /** All or Nothing was staked on this wave: what came back. */
   allIn?: { stake: number; payout: number; perfect: boolean };
+  /** Hardcore: the wave's Talents counted ×`mult`; `talents` is what that added. */
+  hardcore?: { mult: number; talents: number };
 }
 
 /** Fire from Heaven: seconds a column takes to fall, then to burn out after its strike. */
@@ -190,6 +195,8 @@ export class Game {
   scrollCaught = false;
   quiz: QuizRound | null = null;
   private quizAsked = new Set<number>(); // this run's questions: never asked twice
+  /** Hardcore: the quiz was answered wrong; the run ends once the player closes the quiz card. */
+  private quizFatal = false;
   /** The quiz offered a free All or Nothing round and waits for the player's yes or no. */
   private offerOpen = false;
   /** A quiz blessing for the next wave once everything is maxed (an extra life, shield charge or manna). */
@@ -240,7 +247,7 @@ export class Game {
   private noLightT = 0;
   private verseIdx = Math.floor(Math.random() * 15);
 
-  ws: WaveStats = { shots: 0, hits: 0, redeemed: 0, damaged: false, talents: 0, overflow: 0, blessings: [] };
+  ws: WaveStats = { shots: 0, hits: 0, redeemed: 0, damaged: false, talents: 0, earned: 0, overflow: 0, blessings: [] };
   banner: Banner | null = null;
   tally: TallyData | null = null;
   tutorial = { active: false, moved: 0 };
@@ -407,6 +414,7 @@ export class Game {
     this.curseNext = run?.noShield ?? false;
     this.noShieldWave = false;
     this.quizAsked = new Set(run?.asked ?? []);
+    this.quizFatal = false;
     this.pendingBoon = run?.boon ?? null;
     if (!run) this.save.data.stats.gamesPlayed++;
     this.save.markDirty();
@@ -448,7 +456,7 @@ export class Game {
     this.player.visible = true;
     this.player.y = this.worldH - 36;
     this.bunkers.build(this.player.y); // fresh Rocks of Refuge every wave
-    this.ws = { shots: 0, hits: 0, redeemed: 0, damaged: false, talents: 0, overflow: 0, blessings: [] };
+    this.ws = { shots: 0, hits: 0, redeemed: 0, damaged: false, talents: 0, earned: 0, overflow: 0, blessings: [] };
     // the special bought in the Armory belongs to this wave
     this.special = this.save.data.special ?? null;
     this.specialLeft = 0;
@@ -639,6 +647,14 @@ export class Game {
     this.input.reset();
     this.player.cancelCharge();
     this.audio.chargeStop();
+    // Hardcore pays more: the wave's Talents (the coins vacuumed up after the clear too) count
+    // ×HARDCORE_TALENTS; not the bank's interest or All or Nothing (both outside ws.earned)
+    if (this.hardcore && this.ws.earned > 0) {
+      const mult = HARDCORE_TALENTS;
+      const extra = Math.round(this.ws.earned * (mult - 1));
+      this.addTalents(extra, false);
+      this.tally!.hardcore = { mult, talents: extra };
+    }
     // coins vacuumed up after the clear count too
     this.tally!.talents = this.ws.talents;
     this.tally!.overflow = this.ws.overflow;
@@ -668,12 +684,12 @@ export class Game {
    * (rarely, see FREE_ALL_IN_CHANCE) `offer`, the Talents a free All or Nothing round would stake;
    * the player then answers it with answerOffer.
    */
-  answerQuiz(choice: number): { correct: boolean; offer?: number } & Partial<Blessing> {
+  answerQuiz(choice: number): { correct: boolean; offer?: number; fatal?: boolean } & Partial<Blessing> {
     const q = this.quiz;
     if (!q || this.phase !== 'quiz') return { correct: false };
     const correct = choice === q.correct;
     send({ type: 'quizAnswered', correct, question: q.question, timedOut: choice < 0 });
-    let result: { correct: boolean; offer?: number } & Partial<Blessing>;
+    let result: { correct: boolean; offer?: number; fatal?: boolean } & Partial<Blessing>;
     const d = this.save.data;
     const allInOk = !d.special && d.talents >= FREE_ALL_IN_MIN && this.wave + 1 > (d.allInWave ?? 0);
     if (correct && allInOk && Math.random() < FREE_ALL_IN_CHANCE) {
@@ -685,6 +701,16 @@ export class Game {
       result = { correct, ...this.quizBlessing() };
       this.audio.play('lifeUp');
       haptic('success');
+    } else if (this.hardcore) {
+      // Hardcore has no shield to break: a wrong answer ends the run. It is over in the save at once
+      // (saveRun below, no life left), so closing the app now doesn't escape it; Game Over follows
+      // when the player closes the quiz card (afterQuiz).
+      this.quizFatal = true;
+      this.player.lives = 0;
+      result = { correct, fatal: true };
+      this.audio.play('playerHit');
+      this.audio.play('uiDeny', { volume: 0.6 });
+      haptic('error');
     } else {
       this.curseNext = true;
       result = { correct };
@@ -738,6 +764,11 @@ export class Game {
 
   afterQuiz(): void {
     if (this.phase !== 'quiz' || this.offerOpen) return;
+    if (this.quizFatal) {
+      this.quizFatal = false;
+      this.gameOver();
+      return;
+    }
     this.phase = 'tally';
     this.ui.showTally(this.tally!);
   }
@@ -1858,7 +1889,10 @@ export class Game {
     d.talents += kept;
     d.lifetimeTalents += n;
     this.runTalents += kept;
-    if (tally) this.ws.talents += kept;
+    if (tally) {
+      this.ws.talents += kept;
+      this.ws.earned += n;
+    }
     if (over > 0) {
       this.score += over * TALENT_SCORE;
       this.ws.overflow += over;

@@ -426,7 +426,7 @@ export class Overlay {
     this.set(
       'quiz',
       `<div class="card quiz-card">
-        <div class="quiz-head">${this.icon('scroll', 54)}<div><div class="kicker">${esc(T.quizTitle)}</div><p class="quiz-intro">${esc(T.quizIntro)}</p></div></div>
+        <div class="quiz-head">${this.icon('scroll', 54)}<div><div class="kicker">${esc(T.quizTitle)}</div><p class="quiz-intro">${esc(T.quizIntro)}</p>${this.g.hardcore ? `<p class="quiz-hc">${esc(T.quizHardcore)}</p>` : ''}</div></div>
         <p class="quiz-q">${esc(round.question)}</p>
         <div class="quiz-timer" role="progressbar" aria-label="time"><i></i></div>
         <div class="quiz-answers">${answers}</div>
@@ -492,7 +492,7 @@ export class Overlay {
     } else if (res.correct) {
       html = `<b>${esc(T.quizRight)}</b><span class="reward">${this.quizReward(res)}</span>`;
     } else {
-      html = `<b>${esc(i < 0 ? T.quizTimeUp : T.quizWrong)}</b><span>${esc(T.quizAnswerWas(st.round.answers[st.round.correct]))}</span><span class="pen">${esc(T.quizPenalty)}</span>`;
+      html = `<b>${esc(i < 0 ? T.quizTimeUp : T.quizWrong)}</b><span>${esc(T.quizAnswerWas(st.round.answers[st.round.correct]))}</span><span class="pen">${esc(res.fatal ? T.quizPenaltyHardcore : T.quizPenalty)}</span>`;
     }
     if (st.round.ref) html += `<em>${esc(st.round.ref)}</em>`;
     const box = this.screenEl.querySelector('.quiz-result') as HTMLElement | null;
@@ -719,6 +719,7 @@ export class Overlay {
       row(T.specials.allin.name, `✓ ${this.coin(16)}+${fmt(t.allIn.payout)} <small>+${fmtPct(gain)}</small>`, 'gold');
     }
     row(T.talentsEarned, `${this.coin(16)}+${fmt(t.talents)}`, 'gold');
+    if (t.hardcore) row(esc(T.hardcoreTalents(t.hardcore.mult)), `${this.coin(16)}+${fmt(t.hardcore.talents)}`, 'gold');
     if (t.interest > 0) row(T.bankInterest, `${this.icon('bank', 16)}${this.coin(16)}+${fmt(t.interest)}`, 'gold');
     if (t.overflow > 0) row(T.overflowLabel, `${this.coin(16)}${fmt(t.overflow)} → +${fmt(t.overflow * TALENT_SCORE)}`, 'gold');
     this.set(

@@ -259,6 +259,11 @@ export interface Strings {
   blessSpecialShort: (special: string) => string;
   quizPenalty: string;
   quizPenaltyShort: string;
+  /** Hardcore: the warning on the quiz card, and the result of a wrong answer (the run ends). */
+  quizHardcore: string;
+  quizPenaltyHardcore: string;
+  /** Tally: Hardcore's multiplier on the wave's Talents (×2). */
+  hardcoreTalents: (mult: number) => string;
   quizLabel: string;
   noShieldWave: string;
   shieldLocked: string;
@@ -340,7 +345,8 @@ const en: Strings = {
     newGame: 'New game',
     normal: 'Normal',
     name: 'Hardcore',
-    rules: 'One life, no shield: the first hit ends the run. Hardcore has its own highscore list.',
+    rules:
+      'One life, no shield: the first hit ends the run, and so does a wrong quiz answer. In return, a wave’s Talents count double (not bank interest or All or Nothing). Hardcore has its own highscore list.',
     best: (n) => `Hardcore best: ${n}`,
     unlockedTitle: 'Hardcore unlocked!',
     unlockedBody: 'Everything is maxed. Start a new game in Hardcore: one life, no shield.',
@@ -669,6 +675,9 @@ const en: Strings = {
   blessSpecialShort: (s) => `${s} (next wave)`,
   quizPenalty: 'Your shield is broken for the next wave. The first hit counts!',
   quizPenaltyShort: 'No shield next wave',
+  quizHardcore: 'Hardcore: a wrong answer ends the run!',
+  quizPenaltyHardcore: 'In Hardcore a wrong answer ends the run.',
+  hardcoreTalents: (m) => `Hardcore ×${m}`,
   quizLabel: 'Scroll of Wisdom',
   noShieldWave: 'NO SHIELD THIS WAVE: the first hit counts!',
   shieldLocked: 'NO SHIELD THIS WAVE',
@@ -759,7 +768,8 @@ const de: Strings = {
     newGame: 'Neues Spiel',
     normal: 'Normal',
     name: 'Hardcore',
-    rules: 'Ein Leben, kein Schild: Der erste Treffer beendet den Lauf. Hardcore hat eine eigene Bestenliste.',
+    rules:
+      'Ein Leben, kein Schild: Der erste Treffer beendet den Lauf, eine falsche Quiz-Antwort auch. Dafür zählen die Talente einer Welle doppelt (nicht Bankzinsen und Alles oder nichts). Hardcore hat eine eigene Bestenliste.',
     best: (n) => `Hardcore-Rekord: ${n}`,
     unlockedTitle: 'Hardcore freigeschaltet!',
     unlockedBody: 'Alles ist ausgebaut. Starte ein neues Spiel in Hardcore: ein Leben, kein Schild.',
@@ -1085,6 +1095,9 @@ const de: Strings = {
   blessSpecialShort: (s) => `${s} (nächste Welle)`,
   quizPenalty: 'Dein Schild ist in der nächsten Welle zerbrochen. Der erste Treffer zählt!',
   quizPenaltyShort: 'Kein Schild in der nächsten Welle',
+  quizHardcore: 'Hardcore: Eine falsche Antwort beendet den Lauf!',
+  quizPenaltyHardcore: 'In Hardcore beendet eine falsche Antwort den Lauf.',
+  hardcoreTalents: (m) => `Hardcore ×${String(m).replace('.', ',')}`,
   quizLabel: 'Schriftrolle',
   noShieldWave: 'KEIN SCHILD IN DIESER WELLE: der erste Treffer zählt!',
   shieldLocked: 'KEIN SCHILD',

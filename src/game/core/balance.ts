@@ -157,6 +157,14 @@ export const ALL_IN_WIN = 1.5;
 export const ALL_IN_PERFECT = 2;
 
 /**
+ * Hardcore pays more: the Talents a wave brought (coins, the clear reward, the Golden Calf's) count
+ * ×HARDCORE_TALENTS, added at the end of the wave. One flat rate: the first hit ends a Hardcore run,
+ * so every wave cleared there is a perfect one. Bank interest, All or Nothing and the quiz's
+ * blessing are not multiplied.
+ */
+export const HARDCORE_TALENTS = 2;
+
+/**
  * All or Nothing's fee: 100, plus 100 for every time it was played before (SaveData.allInPlays,
  * never reset): 100, 200, 300, 400 … It also can't be played again at or below the last wave it
  * was played on (SaveData.allInWave), so early waves can't be farmed with it.

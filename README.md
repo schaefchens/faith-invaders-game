@@ -15,7 +15,7 @@ An embeddable, faith-themed arcade shooter in the spirit of Space Invaders, buil
   - Arcade (`?mode=arcade`): classic rules, pickups persist.
 - **Brimstone** enemies burst into a ring of fire when shot: take cover behind a rock.
 - **Overcharge**: hold the charge too long and the ship explodes. The ship shakes and the phone vibrates about 1 s before.
-- **Scroll of Wisdom**: shoot the scroll that flies past once per wave to get a Bible quiz after the wave. A right answer brings a blessing: a free permanent upgrade, a free special for the next wave or Talents; a wrong one means no shield next wave. The Golden Calf brings a blessing too.
+- **Scroll of Wisdom**: shoot the scroll that flies past once per wave to get a Bible quiz after the wave. A right answer brings a blessing: a free permanent upgrade, a free special for the next wave or Talents; a wrong one means no shield next wave (in Hardcore, the end of the run). The Golden Calf brings a blessing too.
 - **Installable PWA** that works offline. `npm run deploy` publishes it.
 - **Rocks of Refuge**: classic destructible bunkers to hide behind. They block fiery darts, and your own shots carve through them.
 - **Progression**: a run goes on until Game Over: leave it or close the app, and Play continues at the same wave (leaving a wave in play costs a life). Talents (money) are kept between runs. They buy eight upgrades and four weapons, so players can choose to be tanky, speedy or damage-focused. Late in the game they also buy one-wave specials, among them All or Nothing, a bet of all Talents in hand on the next wave. The Armory's bank pays out interest on every wave cleared; deposited again, the interest earns interest too.
@@ -221,9 +221,10 @@ Weapons can be bought in the Armory, then upgraded there in 9 levels. Levels 1â€
 
 **Hardcore** opens once everything is maxed: every Armory upgrade, every weapon at level 9, and a full purse and bank (9,999 each). It opens with its own fanfare and a banner, and it stays open after **Reset progress**.
 - From then on, every new game asks **Normal** or **Hardcore**.
-- Hardcore is one life and no shield: the first hit ends the run.
+- Hardcore is one life and no shield: the first hit ends the run, and so does a wrong quiz answer.
   - No shield or Grace pickups fall.
   - Blessings that would bring a life or a shield bring manna.
+- In return, a wave's Talents count Ã—2. Bank interest, All or Nothing and the quiz's blessing are not multiplied.
 - Upgrades still count, except Breastplate (lives) and Shield of Faith.
 - It has its own best score and its own highscore list.
 - Standard mode only; arcade keeps its own rules.

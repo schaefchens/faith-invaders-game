@@ -50,6 +50,8 @@ From then on, every new game (Play without a run in progress, Play again) asks *
 - `refreshStats` sets `lives: 1, maxShield: 0` whatever the Armory says.
 - No shield or Grace pickups fall. One already falling gives points.
 - Blessings bring manna where they would bring a life or a shield.
+- **A wrong quiz answer ends the run** (a broken shield would mean nothing there). The quiz card warns of it; the run is gone from the save the moment the answer is given, and Game Over follows when the card is closed.
+- **More Talents:** at the end of a wave, the Talents it brought (coins, the clear reward, the Golden Calf's) count **×2** (`HARDCORE_TALENTS`). One flat rate: the first hit ends a Hardcore run, so every wave cleared there is perfect anyway. Bank interest, All or Nothing and the quiz's blessing are not multiplied. The tally shows the extra as "Hardcore ×2"; beyond a full purse it turns into score like any Talents.
 - Every other upgrade, the weapons and the specials work as usual.
 - The HUD shows **HARDCORE** next to the score.
 - A Hardcore run is kept like any run (`SavedRun.hardcore`): Play reads **"Continue · Hardcore · Wave N"**.
@@ -332,6 +334,7 @@ When the wave is cleared, a **quiz** with 4 shuffled answers appears before the 
 - **Right answer:** a blessing (see Blessings above): a free **permanent +1 level** of a random Armory upgrade (never a weapon level), a free special for the next wave, or Talents, 1 in 3 each.
 - **Rarely, an offer instead** (`FREE_ALL_IN_CHANCE`, 10 % of right answers, only with no special waiting, at least `FREE_ALL_IN_MIN` = 100 Talents in hand, and the next wave above All or Nothing's last one): a **free round of All or Nothing** for the next wave, announced by a little tune (`allInOffer`). The card shows the stake and two buttons, *No, thanks* and *Accept*; the player must choose before going on. Accepted, every Talent in hand is staked, with no fee and without raising the fee (the Armory card reads "no fee"; swapping it refunds the stake). Declined, an ordinary blessing comes instead.
 - **Wrong answer:** the correct answer and its reference are shown, and **the next wave is played without any shield**. It starts at 0 and shield pickups don't restore it, so the first hit costs a life. A red banner hint announces it, and the tally shows the outcome.
+- **Wrong answer in Hardcore:** the run ends (see Hardcore). The quiz card says so before the answer.
 
 The game sends `{ type: 'quizAnswered', correct, question, timedOut }` to the host app. Questions live in `src/game/core/quiz.ts`.
 

@@ -1244,6 +1244,14 @@ h1 .l2 {
   color: var(--muted);
 }
 
+/* Hardcore: a wrong answer ends the run (shown on short screens too, unlike the intro) */
+.quiz-hc {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffb3bf;
+}
+
 .quiz-q {
   margin: 2px 0;
   font: 650 18px/1.35 var(--ui);
