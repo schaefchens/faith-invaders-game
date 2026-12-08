@@ -270,6 +270,7 @@ export class Game {
     this.stats = computeStats(save.data.upgrades);
     this.player = new Player(this.stats);
     this.player.levelOf = (w) => this.save.weaponLevel(w);
+    input.specialReady = () => this.specialReady;
     this.cloud = new CloudSync(save);
     // everything maxed: Hardcore opens, with a fanfare
     save.onHardcoreUnlock = () => {
@@ -1282,14 +1283,23 @@ export class Game {
   // -------------------------------------------------------------------------
 
   /**
+   * A special can be fired now: one is bought for this wave with a charge left, and the wave is on.
+   * Only then does the stick gesture (both tapped at once) count (Input.specialReady).
+   */
+  get specialReady(): boolean {
+    const id = this.special;
+    if (!id || id === 'allin' || this.specialLeft <= 0 || !this.player.visible) return false; // All or Nothing works by itself
+    return this.phase === 'intro' || this.phase === 'combat';
+  }
+
+  /**
    * Fires one charge of the special bought for this wave. A timed one fired while it still runs
    * adds its full time to what is left, so no charge is wasted.
    */
   useSpecial(): void {
     const id = this.special;
     const p = this.player;
-    if (!id || id === 'allin' || this.specialLeft <= 0 || !p.visible) return; // All or Nothing works by itself
-    if (this.phase !== 'intro' && this.phase !== 'combat') return;
+    if (!id || !this.specialReady) return;
     this.specialLeft--;
     const def = specialDef(id);
     const time = (p.special?.id === id ? p.special.t : 0) + def.dur;

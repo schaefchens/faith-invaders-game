@@ -29,14 +29,20 @@ export class FireStick {
 }
 
 const DEADZONE = 0.07;
-/** Both sticks tapped within this many ms (each from rest) fire the special. */
-const SPECIAL_WINDOW = 180;
+/**
+ * Both sticks tapped within this many ms (each from rest) fire the special. Two thumbs tapped on
+ * purpose land well inside it; ordinary play (thumbs landing one after the other, a fire tap just
+ * after starting to steer) mostly falls outside.
+ */
+const SPECIAL_WINDOW = 100;
 
 export class Input {
   readonly move = new MoveStick();
   readonly fire = new FireStick();
   /** Only gameplay listens to the sticks. */
   enabled = false;
+  /** A special can fire right now. Only then do both sticks tapped at once count as the gesture. */
+  specialReady: () => boolean = () => false;
   onFirstGesture: (() => void) | null = null;
   onPauseKey: (() => void) | null = null;
 
@@ -160,20 +166,24 @@ export class Input {
   }
 
   /**
-   * A stick was just touched. If the other stick is held and was itself touched from rest (both
-   * sticks free) a moment ago, the two taps together fire the special. The fire tap that belongs
-   * to it doesn't shoot (when it came second) and never charges.
+   * A stick was just touched. If a special is ready, and the other stick is held and was itself
+   * touched from rest (both sticks free) a moment ago, the two taps together fire the special.
+   * A fire tap that comes second belongs to the special: it neither shoots nor charges. A fire
+   * touch that came first has already shot and stays a normal fire touch (hold it and it charges).
+   * With no special ready the sticks never swallow a touch.
    */
   private touched(which: 'move' | 'fire', now: number): void {
     const other = which === 'move' ? 'fire' : 'move';
     const otherDown = other === 'move' ? this.move.active : this.fire.down;
     this.downAt[which] = now;
     this.fromRest[which] = !otherDown;
-    if (otherDown && this.fromRest[other] && now - this.downAt[other] <= SPECIAL_WINDOW) {
-      this.specials++;
-      this.fromRest.move = this.fromRest.fire = false;
+    if (!otherDown || !this.fromRest[other] || now - this.downAt[other] > SPECIAL_WINDOW) return;
+    if (!this.specialReady()) return;
+    this.specials++;
+    this.fromRest.move = this.fromRest.fire = false;
+    if (which === 'fire') {
       this.fire.special = true;
-      if (which === 'fire') this.presses = Math.max(0, this.presses - 1);
+      this.presses = Math.max(0, this.presses - 1);
     }
   }
 

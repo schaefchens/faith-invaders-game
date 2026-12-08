@@ -166,7 +166,7 @@ The world is 360 units wide and at least 440 tall (landscape: exactly 440), so t
 | **Left (move)** | Horizontal analog stick. Target velocity = deflection × max speed. Acceleration also scales with deflection, so a light push eases the Dove forward and a full push accelerates hard. Releasing brakes. *Agility* scales top speed and acceleration. |
 | **Right (fire)** | Reacts to pushes (touch-down anywhere in the right zone). **Tap** fires one shot. **Hold** (after ~0.2 s) charges a **power shot**. Releasing fires it. |
 
-**Both sticks at once** fires the bought [special](#specials): let go of both, then tap them together (within 0.18 s). Holding one stick and tapping the other does nothing.
+**Both sticks at once** fires the bought [special](#specials): let go of both, then tap them together (within 0.1 s). Holding one stick and tapping the other does nothing. The gesture only counts while a special is ready (bought for this wave, a charge left); otherwise the sticks never swallow a touch. A fire tap that comes second belongs to the special (no shot, no charge); a fire touch that came first has already shot and charges as usual if held.
 
 Keyboard (desktop testing): ←/→ or A/D to move, Space or K to fire (hold to charge), Shift, E, S or ↓ for the special, P or Esc to pause.
 
