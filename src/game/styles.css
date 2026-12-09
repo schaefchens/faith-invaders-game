@@ -252,6 +252,13 @@ button {
   height: 22px;
 }
 
+.toggle.wide {
+  flex-direction: row;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 4px;
+}
+
 .toggle.off {
   opacity: 0.45;
   border-color: rgba(255, 255, 255, 0.12);

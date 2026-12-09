@@ -339,9 +339,15 @@ export function drawControls(ctx: Ctx, g: Game): void {
       ctx.fillRect(p.x, p.y, p.w, p.h);
     }
   }
-  drawMoveStick(ctx, g);
-  drawFireStick(ctx, g);
-  drawDash(ctx, g, L.dash);
+  if (g.input.oneHand) {
+    // the one stick floats under the thumb, so it goes over the dashboard
+    drawDash(ctx, g, L.dash);
+    drawBowStick(ctx, g);
+  } else {
+    drawMoveStick(ctx, g);
+    drawFireStick(ctx, g);
+    drawDash(ctx, g, L.dash);
+  }
   drawHints(ctx, g);
   drawSpecialHint(ctx, g);
 }
@@ -353,7 +359,8 @@ function drawSpecialHint(ctx: Ctx, g: Game): void {
   if (!early || (g.tutorial.active && g.wave === 1)) return;
   const L = g.L;
   const name = T.specials[g.special].name + (g.specialLeft > 1 ? ` ×${g.specialLeft}` : '');
-  const text = `${name} · ${g.special === 'allin' ? T.allInHint(fmt(g.stake)) : T.specialHint}`;
+  const how = g.input.oneHand ? T.specialHintOneHand : T.specialHint;
+  const text = `${name} · ${g.special === 'allin' ? T.allInHint(fmt(g.stake)) : how}`;
   ctx.font = `700 12px ${FONT_UI}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -402,6 +409,31 @@ function stickBase(ctx: Ctx, cx: number, cy: number, r: number, warm: boolean, a
   ctx.stroke();
 }
 
+/** The move stick's ◀ ▶ chevrons, lit by the move value, and the deflection arc (how hard you accelerate). */
+function drawSteer(ctx: Ctx, cx: number, cy: number, r: number, v: number): void {
+  ctx.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    const on = Math.sign(v) === s ? Math.abs(v) : 0;
+    ctx.strokeStyle = `rgba(255,${226 - on * 30},${170 - on * 80},${0.25 + on * 0.75})`;
+    ctx.lineWidth = 2.2;
+    const x = cx + s * r * 0.84;
+    ctx.beginPath();
+    ctx.moveTo(x - s * 4, cy - 6);
+    ctx.lineTo(x + s * 1, cy);
+    ctx.lineTo(x - s * 4, cy + 6);
+    ctx.stroke();
+  }
+  if (Math.abs(v) > 0.02) {
+    const a0 = v > 0 ? 0 : Math.PI;
+    const span = Math.abs(v) * 1.2;
+    ctx.strokeStyle = 'rgba(255,214,120,0.9)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 4, a0 - span / 2, a0 + span / 2);
+    ctx.stroke();
+  }
+}
+
 function drawMoveStick(ctx: Ctx, g: Game): void {
   const { cx, cy, r } = g.L.move;
   const m = g.input.move;
@@ -415,28 +447,7 @@ function drawMoveStick(ctx: Ctx, g: Game): void {
   ctx.moveTo(cx - r * 0.62, cy);
   ctx.lineTo(cx + r * 0.62, cy);
   ctx.stroke();
-  // chevrons
-  for (const s of [-1, 1]) {
-    const on = Math.sign(v) === s ? Math.abs(v) : 0;
-    ctx.strokeStyle = `rgba(255,${226 - on * 30},${170 - on * 80},${0.25 + on * 0.75})`;
-    ctx.lineWidth = 2.2;
-    const x = cx + s * r * 0.84;
-    ctx.beginPath();
-    ctx.moveTo(x - s * 4, cy - 6);
-    ctx.lineTo(x + s * 1, cy);
-    ctx.lineTo(x - s * 4, cy + 6);
-    ctx.stroke();
-  }
-  // deflection arc (how hard you accelerate)
-  if (Math.abs(v) > 0.02) {
-    const a0 = v > 0 ? 0 : Math.PI;
-    const span = Math.abs(v) * 1.2;
-    ctx.strokeStyle = 'rgba(255,214,120,0.9)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r + 4, a0 - span / 2, a0 + span / 2);
-    ctx.stroke();
-  }
+  drawSteer(ctx, cx, cy, r, v);
   // knob
   const kx = cx + m.knobX;
   const ky = cy + m.knobY;
@@ -474,9 +485,61 @@ function drawMoveStick(ctx: Ctx, g: Game): void {
 function drawFireStick(ctx: Ctx, g: Game): void {
   const { cx, cy, r } = g.L.fire;
   const f = g.input.fire;
+  stickBase(ctx, cx, cy, r, true, g.input.fireHeld);
+  drawFireParts(ctx, g, cx, cy, r, cx + f.knobX, cy + f.knobY);
+}
+
+/**
+ * One hand: a single stick drawn as a bow. Its centre sits under the thumb (Input.bow); the knob
+ * slides sideways to steer, and pulled down it draws the string back. The shot pips, charge ring and
+ * weapon knob are the fire stick's.
+ */
+function drawBowStick(ctx: Ctx, g: Game): void {
+  const b = g.input.bow;
+  const r = g.L.fire.r;
+  const { cx, cy } = b;
+  const active = g.input.move.active;
+  const drawn = g.input.fireHeld;
+  const kx = cx + b.knobX;
+  const ky = cy + b.knobY;
+  const pull = clamp(b.knobY / (r * 0.5), 0, 1);
+  stickBase(ctx, cx, cy, r, true, active);
+  drawSteer(ctx, cx, cy, r, g.input.moveValue);
+  // pull-down hint below the knob's rest, lit as the string comes back
+  ctx.strokeStyle = `rgba(255,226,160,${drawn ? 0.9 : 0.22 + pull * 0.5})`;
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - 6, cy + r * 0.7 - 4);
+  ctx.lineTo(cx, cy + r * 0.7 + 1);
+  ctx.lineTo(cx + 6, cy + r * 0.7 - 4);
+  ctx.stroke();
+  // the bow: a golden arc over the top, its string from tip to tip through the knob
+  const br = r * 0.8;
+  const tip = 0.32;
+  const lx = cx - Math.cos(tip) * br;
+  const rx = cx + Math.cos(tip) * br;
+  const ty = cy - Math.sin(tip) * br;
+  ctx.strokeStyle = drawn ? '#ffe7a8' : 'rgba(226,190,110,0.8)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, br, Math.PI + tip, -tip);
+  ctx.stroke();
+  ctx.strokeStyle = drawn ? 'rgba(255,246,216,0.95)' : 'rgba(255,240,200,0.45)';
+  ctx.lineWidth = drawn ? 1.6 : 1.2;
+  ctx.beginPath();
+  ctx.moveTo(lx, ty);
+  ctx.lineTo(kx, ky);
+  ctx.lineTo(rx, ty);
+  ctx.stroke();
+  drawFireParts(ctx, g, cx, cy, r, kx, ky);
+}
+
+/** The fire stick's shot pips, charge and beam rings around (cx, cy), and the weapon knob at (kx, ky). */
+function drawFireParts(ctx: Ctx, g: Game, cx: number, cy: number, r: number, kx: number, ky: number): void {
+  const f = g.input.fire;
   const p = g.player;
   const held = g.input.fireHeld;
-  stickBase(ctx, cx, cy, r, true, held);
 
   // consecutive-shot pips along the top arc
   const n = p.maxBurst;
@@ -537,8 +600,6 @@ function drawFireStick(ctx: Ctx, g: Game): void {
   // knob
   const press = f.pressAnim < 0.12 ? 1 - f.pressAnim / 0.12 : 0;
   const kr = r * 0.5 * (held ? 0.9 : 1) * (1 - press * 0.06);
-  const kx = cx + f.knobX;
-  const ky = cy + f.knobY;
   const kg = ctx.createRadialGradient(kx - kr * 0.35, ky - kr * 0.4, kr * 0.1, kx, ky, kr);
   kg.addColorStop(0, '#fffaf0');
   kg.addColorStop(0.5, '#f2c14e');
@@ -581,6 +642,7 @@ function drawFireStick(ctx: Ctx, g: Game): void {
 
 function drawDash(ctx: Ctx, g: Game, d: Rect): void {
   const p = g.player;
+  g.specialHit = null;
   const narrow = d.w < 110;
   const rowH = narrow ? 18 : 20;
   const contentH = 26 + rowH * 3;
@@ -674,6 +736,8 @@ function drawDash(ctx: Ctx, g: Game, d: Rect): void {
   if (sp || (g.special && g.specialLeft > 0)) {
     const id = sp ? sp.id : g.special!;
     const wait = !sp && id !== 'allin';
+    // a tap on it fires the special (a generous target: the icon is small)
+    if (g.specialReady) g.specialHit = { x: bx - 22, y: y - 20, w: 44, h: 40 };
     icon(ctx, id, bx, y, 17, wait ? 0.75 + 0.25 * Math.sin(g.t * 3) : 1);
     ctx.strokeStyle = wait ? 'rgba(255,214,120,0.7)' : 'rgba(255,236,170,0.95)';
     ctx.lineWidth = wait ? 1.2 : 1.8;
@@ -736,22 +800,28 @@ function drawHints(ctx: Ctx, g: Game): void {
     ctx.fillStyle = '#fff4d6';
     ctx.fillText(text, x, y + 0.5);
   };
+  const one = g.input.oneHand;
+  const b = g.input.bow;
   const m = g.L.move;
   const f = g.L.fire;
+  // one hand: both hints over the one stick (it follows the thumb)
+  const mx = one ? b.cx : m.cx;
+  const fx = one ? b.cx : f.cx;
+  const fy = one ? b.cy : f.cy;
   // float the hints above the Rocks of Refuge so they don't cover them
   const rockTop = g.bunkers.top;
   const yAbove = Number.isFinite(rockTop) ? g.L.play.y + (rockTop - 28) * g.L.scale : g.L.play.y + g.L.play.h - 70;
   const y = Math.min(m.cy - m.r - 30, yAbove);
   const both = g.tutorial.moved < 0.6 && g.firedCount < 3;
   if (g.tutorial.moved < 0.6) {
-    label(`◀  ${T.moveHint}  ▶`, m.cx, y - (both ? 30 : 0));
+    label(`◀  ${T.moveHint}  ▶`, mx, y - (both ? 30 : 0));
   }
   if (g.firedCount < 3) {
-    label(T.fireHint, f.cx, y);
+    label(one ? T.fireHintOneHand : T.fireHint, fx, y);
     ctx.strokeStyle = `rgba(255,214,120,${0.6 * pulse})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(f.cx, f.cy, f.r + 16 + pulse * 4, 0, TAU);
+    ctx.arc(fx, fy, f.r + 16 + pulse * 4, 0, TAU);
     ctx.stroke();
   }
 }

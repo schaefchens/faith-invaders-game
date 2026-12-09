@@ -133,6 +133,8 @@ export interface Strings {
   music: string;
   haptics: string;
   flashes: string;
+  /** Setting: one-hand controls (one stick: slide to move, pull down to shoot). */
+  oneHand: string;
   resume: string;
   restart: string;
   toTitle: string;
@@ -184,13 +186,17 @@ export interface Strings {
   tabSpecials: string;
   specials: Record<SpecialId, NamedDesc & { ref: string }>;
   specialsNote: string;
+  /** Armory, after specialsNote: how to fire a special (two sticks / one hand). */
+  specialsFire: string;
+  specialsFireOneHand: string;
   specialReady: string;
   specialLasts: (seconds: number) => string;
   specialInstant: string;
   /** Armory: charges of the armed special, e.g. "Charges 2/3". */
   specialCharges: (n: number, max: number) => string;
-  /** In-game reminder while a bought special waits to be used. */
+  /** In-game reminder while a bought special waits to be used (two sticks / one hand). */
   specialHint: string;
+  specialHintOneHand: string;
   /** All or Nothing: buy button, the stake (Armory), the in-game reminder, the outcome. */
   allInBuy: string;
   allInStake: (talents: string, fee: string) => string;
@@ -218,6 +224,8 @@ export interface Strings {
   combo: (n: number) => string;
   moveHint: string;
   fireHint: string;
+  /** Tutorial, one-hand controls: under moveHint. */
+  fireHintOneHand: string;
   light: string;
   /** Boss name, intro/fallen verses and the titles of phases II, III, … */
   bosses: Record<BossKind, { name: string; intro: Verse; fallen: Verse; phases: string[] }>;
@@ -457,6 +465,7 @@ const en: Strings = {
   music: 'Music',
   haptics: 'Vibration',
   flashes: 'Flashes',
+  oneHand: 'One-hand controls',
   resume: 'Resume',
   restart: 'Restart wave',
   toTitle: 'Main menu',
@@ -535,12 +544,15 @@ const en: Strings = {
       ref: 'Mark 12:44',
     },
   },
-  specialsNote: 'One special per wave, bought for the next wave only: up to 2 charges of the same one. Unused charges are gone when the wave ends. To fire one: let go of both sticks, then tap both at once.',
+  specialsNote: 'One special per wave, bought for the next wave only: up to 2 charges of the same one. Unused charges are gone when the wave ends.',
+  specialsFire: 'To fire one: let go of both sticks, then tap both at once, or tap its icon in the panel.',
+  specialsFireOneHand: 'To fire one: tap its icon in the panel.',
   specialReady: 'READY',
   specialLasts: (s) => `Lasts ${s} s`,
   specialInstant: 'Instant',
   specialCharges: (n, max) => `Charges ${n}/${max}`,
   specialHint: 'Tap both sticks at once',
+  specialHintOneHand: 'Tap its icon in the panel',
   allInBuy: 'All',
   allInStake: (n, fee) => `Stake: ${n} Talents · fee ${fee}`,
   allInHint: (n) => `${n} Talents at stake`,
@@ -579,6 +591,7 @@ const en: Strings = {
   combo: (n) => `COMBO ×${n}`,
   moveHint: 'Slide to move',
   fireHint: 'Tap to shoot · hold to charge',
+  fireHintOneHand: 'Pull down to shoot · hold to charge',
   light: 'LIGHT',
   bosses: {
     goliath: {
@@ -880,6 +893,7 @@ const de: Strings = {
   music: 'Musik',
   haptics: 'Vibration',
   flashes: 'Blitze',
+  oneHand: 'Einhändig spielen',
   resume: 'Weiter',
   restart: 'Welle neu starten',
   toTitle: 'Hauptmenü',
@@ -955,12 +969,15 @@ const de: Strings = {
       ref: 'Mk 12,44',
     },
   },
-  specialsNote: 'Ein Special pro Welle, gekauft nur für die nächste Welle: bis zu 2 Ladungen desselben. Unbenutzte Ladungen verfallen am Ende der Welle. So löst du eine aus: beide Sticks loslassen, dann beide gleichzeitig antippen.',
+  specialsNote: 'Ein Special pro Welle, gekauft nur für die nächste Welle: bis zu 2 Ladungen desselben. Unbenutzte Ladungen verfallen am Ende der Welle.',
+  specialsFire: 'So löst du eine aus: beide Sticks loslassen, dann beide gleichzeitig antippen, oder sein Symbol im Panel antippen.',
+  specialsFireOneHand: 'So löst du eine aus: sein Symbol im Panel antippen.',
   specialReady: 'BEREIT',
   specialLasts: (s) => `Dauer ${s} s`,
   specialInstant: 'Sofort',
   specialCharges: (n, max) => `Ladungen ${n}/${max}`,
   specialHint: 'Beide Sticks gleichzeitig antippen',
+  specialHintOneHand: 'Sein Symbol im Panel antippen',
   allInBuy: 'Alles',
   allInStake: (n, fee) => `Einsatz: ${n} Talente · Gebühr ${fee}`,
   allInHint: (n) => `${n} Talente im Einsatz`,
@@ -999,6 +1016,7 @@ const de: Strings = {
   combo: (n) => `KOMBO ×${n}`,
   moveHint: 'Zum Bewegen schieben',
   fireHint: 'Tippen: schießen · Halten: laden',
+  fireHintOneHand: 'Runterziehen: schießen · Halten: laden',
   light: 'LICHT',
   bosses: {
     goliath: {

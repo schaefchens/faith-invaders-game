@@ -45,6 +45,8 @@ export interface GameSettings {
   haptics: boolean;
   /** Screen flashes (a boss's final blow, Sinai lightning). Off for light-sensitive players. */
   flashes: boolean;
+  /** One-hand controls: a single stick under the thumb (slide to move, pull down to shoot). */
+  oneHand: boolean;
 }
 
 /** A run in progress, kept until it ends at Game Over: Play continues it at `wave`. */

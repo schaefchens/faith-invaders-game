@@ -151,7 +151,7 @@ There are none for single waves or for the other upgrades.
 
 ## Controls
 
-Two virtual joysticks in a control panel at the bottom of the screen (on landscape screens they sit in the side margins).
+Two virtual joysticks in a control panel at the bottom of the screen (on landscape screens they sit in the side margins). A setting switches to [one-hand controls](#one-hand-controls): a single stick for the thumb of the hand that holds the phone.
 
 ### Screen and zoom
 
@@ -167,6 +167,19 @@ The world is 360 units wide and at least 440 tall (landscape: exactly 440), so t
 | **Right (fire)** | Reacts to pushes (touch-down anywhere in the right zone). **Tap** fires one shot. **Hold** (after ~0.2 s) charges a **power shot**. Releasing fires it. |
 
 **Both sticks at once** fires the bought [special](#specials): let go of both, then tap them together (within 0.1 s). Holding one stick and tapping the other does nothing. The gesture only counts while a special is ready (bought for this wave, a charge left); otherwise the sticks never swallow a touch. A fire tap that comes second belongs to the special (no shot, no charge); a fire touch that came first has already shot and charges as usual if held.
+
+**Tapping the special's icon** in the dash fires it too, in both control modes (a 44 × 40 px target around the icon, only while a special is ready; `Game.specialHit`, set by the HUD each frame).
+
+### One-hand controls
+
+The setting *One-hand controls* (`GameSettings.oneHand`, off by default) replaces the two sticks with one stick drawn as a bow (`core/input.ts`: `BowStick`, `setBow`). It feeds the same move value and fire presses / releases as the two sticks, so the Dove plays exactly the same.
+
+- **Where:** the stick appears wherever the thumb comes down in the panel (either half, so either hand). When the thumb lifts it glides back to rest at the left or right stick's place, on the side the thumb last used (right by default). A second finger is ignored.
+- **Slide sideways to move:** measured from where the thumb came down, with the move stick's deadzone and curve (full speed at 0.85 × radius). Past full deflection the centre follows the thumb, so turning round is quick.
+- **Pull down to shoot:** pulling down 22 px draws the bow, which counts as a fire press (one shot). Holding it charges, as with the fire stick. Coming back up to within 8 px of the centre, or lifting the thumb, lets go (the power shot). A quick flick down and up is a single shot.
+- **Only deliberate pulls shoot:** until the bow is drawn, the centre follows the thumb upward and down along mostly sideways slides. The pull needed grows by 0.3 px per px of sideways push, so a thumb sweeping in an arc while steering doesn't shoot. A pull deeper than 56 px drags the centre down along, so letting go is never far.
+- **Special:** tap its icon in the dash. The reminder label and the Armory note say so.
+- The tutorial labels sit over the one stick ("Pull down to shoot · hold to charge").
 
 Keyboard (desktop testing): ←/→ or A/D to move, Space or K to fire (hold to charge), Shift, E, S or ↓ for the special, P or Esc to pause.
 
@@ -276,7 +289,7 @@ These upgrades support different play styles: *tanky* (Shield + Breastplate), *s
 
 ## Specials
 
-Late-game content, bought in the Armory's third tab. A special is bought **for the next wave**: it is armed when that wave starts and lost when it ends, used or not. Only one kind at a time, but **up to 2 charges** of it (`SPECIAL_MAX_CHARGES`), each at full price: buying the armed one again adds a charge. Buying another kind swaps it and refunds every bought charge in full. A blessing may bring one charge for free (no refund for that charge when swapped). Fire one charge by tapping both sticks at once (see Controls). A timed special fired while it still runs adds its full time to what is left, so no charge is wasted. All or Nothing is always a single charge. A reminder label sits above the sticks during the intro and the first 4 s of the wave ("×2" with two charges); the dash shows the special's icon with a dashed ring while it waits and a countdown ring while it runs, and a small number for the charges still to fire.
+Late-game content, bought in the Armory's third tab. A special is bought **for the next wave**: it is armed when that wave starts and lost when it ends, used or not. Only one kind at a time, but **up to 2 charges** of it (`SPECIAL_MAX_CHARGES`), each at full price: buying the armed one again adds a charge. Buying another kind swaps it and refunds every bought charge in full. A blessing may bring one charge for free (no refund for that charge when swapped). Fire one charge by tapping both sticks at once, or by tapping its icon in the dash (see Controls). A timed special fired while it still runs adds its full time to what is left, so no charge is wasted. All or Nothing is always a single charge. A reminder label sits above the sticks during the intro and the first 4 s of the wave ("×2" with two charges); the dash shows the special's icon with a dashed ring while it waits and a countdown ring while it runs, and a small number for the charges still to fire.
 
 | Special | Cost | Effect |
 |---|---|---|

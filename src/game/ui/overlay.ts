@@ -106,6 +106,8 @@ const SVG = {
     '<svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="wave" d="M4.5 8v8M19.5 8v8M2 10v4M22 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   flashes:
     '<svg viewBox="0 0 24 24"><path d="M13.5 2.5 5.5 13.5h5.5l-1.5 8 8-11h-5.5z" fill="currentColor"/><path class="wave" d="M19 3.5l1.6-1.4M20.5 7.5h2.2M3.5 17.5l-1.6 1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  oneHand:
+    '<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="11" r="2.4" fill="currentColor"/><path class="wave" d="M9.5 15.2l2.5 2.3 2.5-2.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
@@ -268,9 +270,10 @@ export class Overlay {
 
   private toggles(): string {
     const s = this.g.save.data.settings;
-    const t = (key: keyof GameSettings, label: string): string =>
-      `<button class="toggle ${s[key] ? 'on' : 'off'}" data-act="toggle" data-key="${key}" aria-pressed="${s[key]}">${SVG[key]}<span>${label}</span></button>`;
-    return `<div class="toggles">${t('sound', T.sound)}${t('music', T.music)}${t('haptics', T.haptics)}${t('flashes', T.flashes)}</div>`;
+    const t = (key: keyof GameSettings, label: string, wide = false): string =>
+      `<button class="toggle ${wide ? 'wide ' : ''}${s[key] ? 'on' : 'off'}" data-act="toggle" data-key="${key}" aria-pressed="${s[key]}">${SVG[key]}<span>${label}</span></button>`;
+    return `<div class="toggles">${t('sound', T.sound)}${t('music', T.music)}${t('haptics', T.haptics)}${t('flashes', T.flashes)}</div>
+      <div class="toggles">${t('oneHand', T.oneHand, true)}</div>`;
   }
 
   private exitBtn(): string {
@@ -1479,7 +1482,8 @@ export class Overlay {
     } else if (this.armoryTab === 'specials') {
       // bought for the next wave only, one kind per wave with up to two charges; a different one
       // can be swapped in (bought charges refunded in full, none for a blessing's free charge)
-      cards += `<p class="tab-note">${esc(T.specialsNote)}</p>`;
+      const how = this.g.save.data.settings.oneHand ? T.specialsFireOneHand : T.specialsFire;
+      cards += `<p class="tab-note">${esc(`${T.specialsNote} ${how}`)}</p>`;
       const refund = specialRefund(d);
       for (const s of SPECIALS) {
         const tr = T.specials[s.id];

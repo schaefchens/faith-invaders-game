@@ -8,8 +8,9 @@ An embeddable, faith-themed arcade shooter in the spirit of Space Invaders, buil
 - **Two thumb joysticks**:
   - Left stick: analog movement. Acceleration follows how far you push.
   - Right stick: tap to shoot, hold to charge a power shot.
+  - Or **one-hand controls** (a setting): one stick under the thumb. Slide sideways to move, pull down like a bowstring to shoot, hold to charge, let go for the power shot.
 - **Haptics** through the React Native bridge: expo-haptics, react-native-haptic-feedback, or RN `Vibration`. In browsers it uses `navigator.vibrate`.
-- **Settings** on the title and pause screens: sound, music, vibration and **flashes**. The only full-screen flash is a boss's final blow; turning Flashes off removes it and the Sinai lightning glow (it starts off when the system asks to reduce motion).
+- **Settings** on the title and pause screens: sound, music, vibration, **flashes** and one-hand controls. The only full-screen flash is a boss's final blow; turning Flashes off removes it and the Sinai lightning glow (it starts off when the system asks to reduce motion).
 - **Two modes**:
   - Standard (default): pickups from the sky last until the end of the wave; permanent progress comes from the Armory, the Golden Calf and the quiz.
   - Arcade (`?mode=arcade`): classic rules, pickups persist.
@@ -210,7 +211,7 @@ The cleanup never removes `.env`, `.deploy/`, the shipped builds (`dist/faith-in
 
 Weapons can be bought in the Armory, then upgraded there in 9 levels. Levels 1–4 bring a fresh weapon to full strength; levels 5–9 are late-game power with a perk at levels 5, 7 and 9 (piercing and triple bolts with an exploding Glory Orb, exploding, splitting seeds, a stronger and wider Ray, faster, double and then triple doves). Weapon capsules that fall during play let you try them, at least at your equipped weapon's level.
 
-**Specials** (late game, Armory): bought for the next wave, up to 2 charges of one special, lost when the wave ends. Tap both sticks at once to fire a charge. All or Nothing needs no tap: for a fee (100, rising by 100 with every play) it stakes all other Talents in hand on the next wave (+50 % if you clear it, +100 % if perfect, gone if you fall; the fee is gone either way).
+**Specials** (late game, Armory): bought for the next wave, up to 2 charges of one special, lost when the wave ends. Tap both sticks at once, or the special's icon in the panel, to fire a charge. All or Nothing needs no tap: for a fee (100, rising by 100 with every play) it stakes all other Talents in hand on the next wave (+50 % if you clear it, +100 % if perfect, gone if you fall; the fee is gone either way).
 - Widow's Oil: your Light is full again (the cheap one).
 - Strong Tower: 3 s of no damage at all.
 - Fire from Heaven: clears every enemy shot, then fire rains on every enemy on screen (not bosses), burning most of them up and leaving the rest at 0–10 % health.

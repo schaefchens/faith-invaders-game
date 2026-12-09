@@ -30,7 +30,7 @@ import {
 } from './core/balance';
 import { T } from './core/i18n';
 import type { Input } from './core/input';
-import type { Layout } from './core/layout';
+import { inRect, type Layout, type Rect } from './core/layout';
 import { chance, clamp, pick, rand, randInt } from './core/math';
 import { CHEAT_MAX_WAVE, CHEAT_RICH, CHEAT_TAPS, NO_CHEATS, TapAlong, type CheatOptions } from './core/cheats';
 import { bossAchievement, describe as describeAchievement } from './core/achievements';
@@ -255,6 +255,8 @@ export class Game {
   private brimHintShown = false;
 
   private shakeMag = 0;
+  /** Where the special's icon sits in the panel while it can be fired (the HUD sets it each frame); a tap there fires it. */
+  specialHit: Rect | null = null;
   flash = 0;
   flashColor = '255,255,255';
   private hitstop = 0;
@@ -271,6 +273,7 @@ export class Game {
     this.player = new Player(this.stats);
     this.player.levelOf = (w) => this.save.weaponLevel(w);
     input.specialReady = () => this.specialReady;
+    input.specialAt = (x, y) => !!this.specialHit && inRect(this.specialHit, x, y);
     this.cloud = new CloudSync(save);
     // everything maxed: Hardcore opens, with a fanfare
     save.onHardcoreUnlock = () => {
@@ -372,6 +375,7 @@ export class Game {
     setHapticsEnabled(st.haptics);
     this.bg.flashes = st.flashes;
     if (!st.flashes) this.flash = 0;
+    this.input.oneHand = st.oneHand;
   }
 
   refreshStats(): void {
