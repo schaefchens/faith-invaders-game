@@ -323,8 +323,11 @@ export class Input {
       return;
     }
     if (this.oneHandOn) {
-      // one stick: anywhere in the panel, wherever the thumb comes down (a second finger is ignored)
-      if (this.move.active || !(inRect(L.move.zone, x, y) || inRect(L.fire.zone, x, y))) return;
+      // One stick, wherever the thumb comes down: anywhere in the lower half of the screen (some
+      // players hold the phone lower and reach higher) or in the panel (landscape: the side margins
+      // reach higher). A second finger is ignored.
+      const inZone = y >= L.ch / 2 || inRect(L.move.zone, x, y) || inRect(L.fire.zone, x, y);
+      if (this.move.active || !inZone) return;
       const b = this.bow;
       this.move.active = true;
       this.move.pointerId = e.pointerId;
