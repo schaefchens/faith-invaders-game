@@ -10,7 +10,7 @@
     "primaryColor": "#f2c14e",
     "ios": {
       "bundleIdentifier": "de.schaefchens.games.faithinvaders",
-      "buildNumber": "9",
+      "buildNumber": "10",
       "appleTeamId": "VC3XZYH73G",
       "supportsTablet": true,
       "requireFullScreen": true,
@@ -23,7 +23,7 @@
     },
     "android": {
       "package": "de.schaefchens.games.faithinvaders",
-      "versionCode": 9,
+      "versionCode": 10,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#05060f"
