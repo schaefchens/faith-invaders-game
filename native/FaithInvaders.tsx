@@ -96,6 +96,12 @@ export interface FaithInvadersProps {
    */
   leaderboardUrl?: string | null;
   /**
+   * Your app's version, shown on the title screen instead of the game's (e.g. "v1.0.0 (10)"). With
+   * `updateUrl` (the website's app-version.json) the game offers a newer APK when there is one: pass
+   * it only for an Android app installed from that APK, not from a store. Read at boot.
+   */
+  app?: GameConfig['app'];
+  /**
    * Called when the player taps a link in the game (the privacy notice). Default: `Linking.openURL`.
    * Use it to open an in-app browser instead.
    */
@@ -351,6 +357,7 @@ export const FaithInvaders = forwardRef<FaithInvadersHandle, FaithInvadersProps>
     };
     if (p.privacyUrl !== undefined) config.privacyUrl = p.privacyUrl;
     if (p.leaderboardUrl !== undefined) config.leaderboardUrl = p.leaderboardUrl;
+    if (p.app) config.app = p.app;
     return `window.${CONFIG_GLOBAL} = ${toJsLiteral(config)}; true;`;
     // Boot config is captured per (re)boot; later prop changes are sent as messages.
   }, [boot]);

@@ -65,17 +65,50 @@ const PWA_HEAD = `<script>window.__installPromptEvent=null;addEventListener('bef
 // Service workers need https (or localhost). Registered after load so it never competes with the game.
 const PWA_BODY = `<script>if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>`;
 
+/**
+ * The Android APK offered for download on the website (served as /faith-invaders.apk): the newest
+ * app/build/faith-invaders-<version>-<versionCode>.apk. scripts/deploy.sh uploads it when it changed
+ * (dist/apk.txt names the file); it is not copied into dist/web, so the normal upload stays small.
+ */
+const APK_NAME = 'faith-invaders.apk';
+function newestApk() {
+  const dir = r('app/build');
+  if (!fs.existsSync(dir)) return null;
+  let best = null;
+  for (const f of fs.readdirSync(dir)) {
+    const m = /^faith-invaders-(.+)-(\d+)\.apk$/.exec(f);
+    if (!m) continue;
+    const code = Number(m[2]);
+    if (!best || code > best.code) best = { file: path.join(dir, f), version: m[1], code };
+  }
+  if (!best) return null;
+  return { ...best, mb: Math.round(fs.statSync(best.file).size / 1048576) };
+}
+
+/**
+ * The website (dist/web) only: what the "get the app" card offers phone visitors (src/game/core/appPromo.ts).
+ * The single-file build and the app itself never show it.
+ */
+function appPromoHead(apk) {
+  const info = {
+    play: pub.googlePlay?.url || null,
+    appStore: pub.appStore?.url || null,
+    apk: apk ? { url: APK_NAME, version: `${apk.version} (${apk.code})`, mb: apk.mb } : null,
+  };
+  return `<script>window.__FI_APPS=${JSON.stringify(info).replace(/</g, '\\u003c')}</script>`;
+}
+
 /** Files the service worker caches for offline play (relative to the web root). */
 const PWA_SHELL = ['./', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
-async function assemble(js, { dev, pwa = false }) {
+async function assemble(js, { dev, pwa = false, apps = '' }) {
   const cssSrc = fs.readFileSync(r('src/game/styles.css'), 'utf8');
   const css = (await esbuild.transform(cssSrc, { loader: 'css', minify: !dev, target: TARGETS })).code;
   let html = fs.readFileSync(r('src/game/index.html'), 'utf8');
   // function replacers: never interpret `$` patterns inside the bundle
   html = html.replace('/*__CSS__*/', () => fontFace() + css);
   html = html.replace('/*__JS__*/', () => js.replace(/<\/script/gi, '<\\/script'));
-  html = html.replace('<!--__PWA_HEAD__-->', () => (pwa ? PWA_HEAD : ''));
+  html = html.replace('<!--__PWA_HEAD__-->', () => (pwa ? PWA_HEAD + apps : ''));
   html = html.replace('<!--__PWA_BODY__-->', () => (pwa ? PWA_BODY : ''));
   if (dev && serve) {
     html = html.replace('</body>', () => `<script>new EventSource('/__reload').onmessage=()=>location.reload()</script></body>`);
@@ -184,9 +217,16 @@ if (debugHtml) {
   writeNative(html);
   console.log(`✓ dist/faith-invaders.html  ${kb(Buffer.byteLength(html))}`);
   console.log('✓ native/gameHtml.ts');
-  const web = await assemble(res.outputFiles[0].text, { dev: false, pwa: true });
+  const apk = newestApk();
+  const web = await assemble(res.outputFiles[0].text, { dev: false, pwa: true, apps: appPromoHead(apk) });
   const hash = writeWeb(web);
   console.log(`✓ dist/web/ (PWA, cache ${pkg.version}-${hash})`);
+  // for scripts/deploy.sh: the APK the page offers (empty: none)
+  fs.writeFileSync(r('dist/apk.txt'), apk ? `${path.relative(root, apk.file)}\n` : '');
+  // what an app installed from that APK checks for updates (GameConfig.app.updateUrl)
+  const latest = apk ? { version: apk.version, versionCode: apk.code, url: APK_NAME, mb: apk.mb } : null;
+  fs.writeFileSync(r('dist/web/app-version.json'), `${JSON.stringify({ android: latest }, null, 2)}\n`);
+  console.log(apk ? `✓ dist/apk.txt → ${path.relative(root, apk.file)} (${apk.mb} MB, deployed as /${APK_NAME})` : '! no APK in app/build: the website offers no APK download');
   writeStoreTexts(pub, { quiet: true });
   console.log('✓ store/texts/en.md, de.md');
   reportPublisher();

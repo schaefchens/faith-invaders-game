@@ -108,6 +108,13 @@ On the web, progress is saved in `localStorage`.
 - The title screen shows the running build (`v0.1.0 · 2026-12-01 15:30 UTC`). The code is in `src/game/core/pwaUpdate.ts`.
 - Icons from `src/pwa/icons/`. To change the artwork, edit `scripts/gen-icons.mjs` and run `npm run icons`.
 
+**Get the app:** phone visitors of the website see a **Get the app** card on start (`src/game/core/appPromo.ts`), unless they ticked **Don't show this again** (kept in the browser).
+- Android: **Google Play** once `googlePlay.url` is set in `publisher.config.mjs` (leave it empty while the app is only in closed testing), and **Download APK**: the newest `app/build/faith-invaders-<version>-<code>.apk`, served as `/faith-invaders.apk` with its version and size.
+- iPhone / iPad: **App Store** once `appStore.url` is set; until then, how to add the web game to the home screen.
+- Only the website build (`dist/web`) shows it: never the single-file build, the apps, or the installed PWA.
+- **APK updates:** the build also writes `app-version.json` (the APK's versionCode). The Android app, when it was installed from that APK (not from Google Play, which updates it itself and whose signature an APK can't replace), checks it at start and offers **Update available**. The app's title screen shows its version, e.g. `v1.0.0 (10)`.
+- The APK is signed with the upload key: someone who installed it must uninstall it before installing the app from Google Play (and the other way round).
+
 **Install link:** `https://your-site/?install=1` opens an **Install the game** card. Use it for QR codes and newsletter links.
 - In Chrome, Edge and Android, the card shows **Install now**, which opens the browser's install dialog.
 - On iPhone, iPad, Firefox and desktop Safari, which have no install API, it shows short step-by-step instructions.
@@ -120,14 +127,16 @@ Deploy to your web space over SFTP. Credentials live in **`.env`** (gitignored);
 ```sh
 brew install sshpass      # once
 npm run deploy:dry        # build and show what would be uploaded
-npm run deploy            # build, upload (icons → page → sw.js last), then verify over HTTP
+npm run deploy            # build, upload (APK if changed → icons → page → sw.js last), then verify over HTTP
 npm run deploy:verify     # only the HTTP checks
 bash scripts/deploy.sh --verify-only --url http://…   # check over plain http, e.g. while the TLS certificate is pending
 ```
 
 **`publisher.config.mjs`** is the one place for publisher details and store facts: name, address and contact email, copyright, website, support and privacy URLs, hosting provider, store categories and age ratings. Every `npm run build` picks it up for the privacy notice, the in-game **Privacy** link and the submission details in `store/texts/*.md`, and lists the fields still empty.
 
-The server config (`.htaccess`: no caching for the app shell, gzip, manifest MIME type, dotfiles denied) is a template in `deploy/htaccess` and is uploaded with every deploy.
+The APK (~70 MB) is uploaded only when it changed: `.deploy/apk-uploaded` keeps the checksum of the last upload, `bash scripts/deploy.sh --apk` forces it. Build the APK first (`cd app && npm run build:android`) so the website offers the newest one.
+
+The server config (`.htaccess`: no caching for the app shell and the APK, gzip, manifest and APK MIME types, CORS for `app-version.json`, dotfiles denied) is a template in `deploy/htaccess` and is uploaded with every deploy.
 
 ### Online: highscore list, player ID and backup
 

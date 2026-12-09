@@ -8,6 +8,7 @@ import { SaveStore } from './core/save';
 import { Game } from './game';
 import { Overlay } from './ui/overlay';
 import { INSTALL_REQUESTED, isStandalone } from './core/pwaInstall';
+import { appCardOff, mobileOS, newerApk, webApps } from './core/appPromo';
 import { initPwaUpdates } from './core/pwaUpdate';
 
 declare const __DEV__: boolean;
@@ -155,6 +156,17 @@ function boot(): void {
   if (INSTALL_REQUESTED && !isStandalone() && config.bridge !== 'react-native') {
     if (game.scene === 'play') game.pause();
     ui.showInstall();
+  }
+  // phones on the website: "get the app" (store apps, the APK), unless the player turned it off
+  const apps = webApps();
+  const os = mobileOS();
+  if (apps && os && !INSTALL_REQUESTED && !isStandalone() && !config.autoStart && !appCardOff()) ui.showAppCard(os, apps);
+  // an Android app installed from the website's APK: offer a newer APK when there is one
+  const app = config.app;
+  if (app?.updateUrl) {
+    void newerApk(app.updateUrl, app.build).then((apk) => {
+      if (apk) ui.offerAppUpdate(apk);
+    });
   }
   requestAnimationFrame(frame);
   if (typeof __DEV__ !== 'undefined' && __DEV__) {

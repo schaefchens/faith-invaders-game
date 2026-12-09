@@ -1198,6 +1198,28 @@ h1 .l2 {
   color: rgba(255, 255, 255, 0.85);
 }
 
+.app-card a.btn {
+  text-decoration: none;
+  box-sizing: border-box;
+  justify-content: center;
+}
+
+.app-card .never {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.app-card .never input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #e2be6e;
+}
+
 .install-card .hint {
   margin: 0;
   font-size: 12px;

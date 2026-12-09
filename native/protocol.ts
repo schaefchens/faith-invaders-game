@@ -47,6 +47,11 @@ export interface GameSettings {
   flashes: boolean;
   /** One-hand controls: a single stick under the thumb (slide to move, pull down to shoot). */
   oneHand: boolean;
+  /**
+   * The player has answered "two thumbs or one hand?" (asked once, at the first Play on a touch
+   * screen) or switched the controls in the settings. Pass `true` to never ask.
+   */
+  controlsAsked: boolean;
 }
 
 /** A run in progress, kept until it ends at Game Over: Play continues it at `wave`. */
@@ -218,6 +223,18 @@ export interface GameConfig {
   leaderboardUrl?: string | null;
   /** Who receives messages. Auto-detected when omitted. */
   bridge?: 'react-native' | 'web';
+  /**
+   * The app hosting the game. Its version is shown on the title screen instead of the game's own
+   * (e.g. "v1.0.0 (10)"). With `updateUrl` (the website's app-version.json), the game checks it at
+   * start and offers a newer APK: only for an Android app installed from the website's APK, as a
+   * store install updates through its store (and Android refuses an APK signed by another key).
+   */
+  app?: {
+    version: string;
+    /** Android versionCode / iOS buildNumber. */
+    build: number;
+    updateUrl?: string;
+  };
 }
 
 export type GameMode = 'standard' | 'arcade';

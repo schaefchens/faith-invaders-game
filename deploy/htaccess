@@ -9,6 +9,7 @@ Options -Indexes
 AddType application/manifest+json .webmanifest
 AddType text/javascript .js
 AddType image/svg+xml .svg
+AddType application/vnd.android.package-archive .apk
 AddCharset utf-8 .html .js .webmanifest .svg
 
 <IfModule mod_deflate.c>
@@ -24,6 +25,16 @@ AddCharset utf-8 .html .js .webmanifest .svg
   <FilesMatch "(\.html|^sw\.js|^manifest\.webmanifest)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
+  # The Android APK keeps its name across versions: always revalidate, and download it as a file.
+  <FilesMatch "\.apk$">
+    Header set Cache-Control "no-cache, must-revalidate"
+    Header set Content-Disposition "attachment; filename=\"faith-invaders.apk\""
+  </FilesMatch>
+  # The apps' update check (an Android app installed from the APK asks from its WebView).
+  <Files "app-version.json">
+    Header set Cache-Control "no-cache, must-revalidate"
+    Header set Access-Control-Allow-Origin "*"
+  </Files>
   # Icons change rarely; a week is plenty.
   <FilesMatch "\.(png|svg)$">
     Header set Cache-Control "public, max-age=604800"

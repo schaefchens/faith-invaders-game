@@ -57,7 +57,7 @@ A runnable Expo app is in [`example/`](../example). Run `cd example && npm insta
 | `storage` | `{ getItem, setItem }` | — | AsyncStorage-compatible. Loads the save before booting and writes every save (debounced 250 ms). |
 | `storageKey` | `string` | `faith-invaders:save:v1` | |
 | `initialSave` | `SaveData \| null` | — | Boot from this save instead of loading from `storage`. `null` starts fresh. |
-| `settings` | `Partial<{ sound, music, haptics, flashes }>` | — | Overrides the player's settings. Later changes are forwarded live. |
+| `settings` | `Partial<{ sound, music, haptics, flashes, oneHand, controlsAsked }>` | — | Overrides the player's settings. Later changes are forwarded live. `oneHand`: one-hand controls. `controlsAsked: true` skips the "two thumbs or one hand?" question at the first Play. |
 | `safeAreaInsets` | `Partial<{ top, right, bottom, left }>` | — | Safe-area padding in px, e.g. from `useSafeAreaInsets()`. Forwarded live. |
 | `onSave` | `(save: SaveData) => void` | — | Called every time the game persists progress. Use this if you store saves yourself, e.g. in a backend. |
 | `onReady` | `(version: string) => void` | — | The game has booted. |
@@ -73,6 +73,7 @@ A runnable Expo app is in [`example/`](../example). Run `cd example && npm insta
 | `showResetButton` | `boolean` | `true` | Shows the **Reset progress** link (with confirmation) on the title screen. Set `false` if your app offers its own reset via `ref.resetProgress()`. |
 | `privacyUrl` | `string \| null` | the game's own notice | The **Privacy** link on the title screen. Default: the notice built from `publisher.config.mjs`, in the player's language (no link until that config names the publisher). Pass your app's policy URL instead, or `null` to hide the link. Read at boot. |
 | `leaderboardUrl` | `string \| null` | the game's own server | The online API (`server/api/scores.php`): the **Highscores** button, the name entry at Game Over and **Player ID & backup**. Pass `null` to turn it all off (nothing is sent anywhere), or your own deployment's URL. Read at boot. |
+| `app` | `{ version, build, updateUrl? }` | — | Your app's version, shown on the title screen instead of the game's (`v1.0.0 (10)`). With `updateUrl` (the website's `app-version.json`) the game checks it at start and offers a newer APK (**Update available** → **Download update** opens it via `onOpenUrl`). Pass `updateUrl` only for an Android app installed from that APK, not from a store. Read at boot. |
 | `onOpenUrl` | `(url: string) => void` | `Linking.openURL` | Called when the player taps a link in the game. The WebView never navigates away from the game. |
 | `hapticsEnabled` | `boolean` | `true` | Host-side master switch. Players can also turn vibration off in the game settings. |
 | `onHaptic` | `(style: HapticStyle) => void` | RN `Vibration` adapter | Custom haptics; see below. |

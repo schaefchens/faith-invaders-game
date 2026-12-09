@@ -23,7 +23,7 @@ export function defaultSave(): SaveData {
     bestWave: 0,
     upgrades: {},
     weapons: { owned: ['bolt'], equipped: 'bolt', levels: {} },
-    settings: { sound: true, music: true, haptics: true, flashes: !reducedMotion(), oneHand: false },
+    settings: { sound: true, music: true, haptics: true, flashes: !reducedMotion(), oneHand: false, controlsAsked: false },
     special: null,
     stats: { gamesPlayed: 0, redeemed: 0 },
     tutorialDone: false,
@@ -158,6 +158,7 @@ export function sanitizeSave(raw: unknown): SaveData {
       haptics: bool(sIn.haptics, true),
       flashes: bool(sIn.flashes, d.settings.flashes),
       oneHand: bool(sIn.oneHand, false),
+      controlsAsked: bool(sIn.controlsAsked, false),
     },
     special: SPECIALS.some((s) => s.id === r.special) ? (r.special as SpecialId) : null,
     specialCharges: !SPECIALS.some((s) => s.id === r.special)

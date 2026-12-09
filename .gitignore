@@ -11,6 +11,8 @@ example/android/
 dist/web/
 dist/faith-invaders.dev.html
 dist/faith-invaders.debug.html
+# the APK the website build offers, for scripts/deploy.sh
+dist/apk.txt
 store/.raw/
 
 # deploy: credentials and the deploy-only known_hosts file — never commit

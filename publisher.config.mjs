@@ -45,6 +45,9 @@ export default {
   privacyDate: '2026-12-07',
 
   appStore: {
+    // The App Store page, once the app is live there. While empty, the "get the app" card on the
+    // website shows iPhone / iPad visitors how to add the web game to their home screen instead.
+    url: '',
     category: 'Games › Arcade, Trivia', // no Family/Kids: the app is not directed at children
     ageRating: '9+', // the result of the age-rating questionnaire in App Store Connect
     // optional: the online highscore list (name + score, public) and the progress backup, both under a random player ID
@@ -53,6 +56,11 @@ export default {
   },
 
   googlePlay: {
+    // The Play Store page, once the app is in production (in closed testing the public link shows
+    // "not found" to everyone but the testers). While empty, the "get the app" card on the website
+    // offers Android visitors only the APK download.
+    //   url: 'https://play.google.com/store/apps/details?id=de.schaefchens.games.faithinvaders',
+    url: '',
     category: 'Game › Arcade',
     tags: ['Arcade', 'Shooter', 'Casual', 'Trivia'],
     contentRating: 'PEGI 7 · USK 6', // the result of the IARC questionnaire in the Play Console

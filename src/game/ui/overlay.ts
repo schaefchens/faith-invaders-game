@@ -53,6 +53,7 @@ import { waveSpec } from '../world/enemies';
 import type { Layout } from '../core/layout';
 import { iconCanvas } from '../render/sprites';
 import type { QuizRound } from '../core/quiz';
+import { type ApkInfo, type MobileOS, type WebApps, setAppCardOff } from '../core/appPromo';
 import {
   clearInstallRequest,
   detectPlatform,
@@ -74,6 +75,7 @@ type Screen =
   | 'quiz'
   | 'cheats'
   | 'update'
+  | 'controls'
   | 'newgame'
   | 'scores'
   | 'online'
@@ -106,6 +108,8 @@ const SVG = {
     '<svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="wave" d="M4.5 8v8M19.5 8v8M2 10v4M22 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   flashes:
     '<svg viewBox="0 0 24 24"><path d="M13.5 2.5 5.5 13.5h5.5l-1.5 8 8-11h-5.5z" fill="currentColor"/><path class="wave" d="M19 3.5l1.6-1.4M20.5 7.5h2.2M3.5 17.5l-1.6 1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  twoThumbs:
+    '<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9.4" cy="15.5" r="2.1" fill="currentColor"/><circle cx="14.6" cy="15.5" r="2.1" fill="currentColor"/></svg>',
   oneHand:
     '<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="11" r="2.4" fill="currentColor"/><path class="wave" d="M9.5 15.2l2.5 2.3 2.5-2.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
@@ -168,6 +172,13 @@ export class Overlay {
   private installEl: HTMLElement | null = null;
   private installState: 'idle' | 'checking' | 'ready' | 'manual' | 'prompting' | 'done' = 'idle';
   private installCleanup: (() => void) | null = null;
+  /** The "get the app" card (website) or the APK update offer (app), above whatever screen shows. */
+  private appEl: HTMLElement | null = null;
+  private appUpdate: ApkInfo | null = null;
+  /** What Play does once the player has said how they want to play (askControls). */
+  private controlsThen: (() => void) | null = null;
+  /** An APK update found while a run was on: offered on the next title screen. */
+  private pendingAppUpdate: ApkInfo | null = null;
   private lastGameOver: GameOverInfo | null = null;
   /** Game Over: entering the score in the online list. */
   private submit: { state: 'idle' | 'sending' | 'done' | 'error'; msg?: string; result?: SubmitResult } = { state: 'idle' };
@@ -270,7 +281,7 @@ export class Overlay {
 
   private toggles(): string {
     const s = this.g.save.data.settings;
-    const t = (key: keyof GameSettings, label: string, wide = false): string =>
+    const t = (key: 'sound' | 'music' | 'haptics' | 'flashes' | 'oneHand', label: string, wide = false): string =>
       `<button class="toggle ${wide ? 'wide ' : ''}${s[key] ? 'on' : 'off'}" data-act="toggle" data-key="${key}" aria-pressed="${s[key]}">${SVG[key]}<span>${label}</span></button>`;
     return `<div class="toggles">${t('sound', T.sound)}${t('music', T.music)}${t('haptics', T.haptics)}${t('flashes', T.flashes)}</div>
       <div class="toggles">${t('oneHand', T.oneHand, true)}</div>`;
@@ -324,6 +335,32 @@ export class Overlay {
    * once, with "Update now" (the run is kept in the save) or "Later" (goes on with `then`).
    * Returns true when the prompt is showing instead.
    */
+  /**
+   * The first Play on a touch screen asks once: two thumbs or one hand. The settings toggle can
+   * change it any time (and toggling it counts as an answer).
+   */
+  private askControls(then: () => void): boolean {
+    const g = this.g;
+    const touch = navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)')?.matches === true;
+    if (g.save.data.settings.controlsAsked || !touch) return false;
+    this.controlsThen = then;
+    g.audio.play('uiOpen');
+    const C = T.controls;
+    this.set(
+      'controls',
+      `<div class="card newgame-card controls-card">
+        <h2>${esc(C.title)}</h2>
+        <button class="btn primary big" data-act="controls" data-one="0">${SVG.twoThumbs}<span>${esc(C.two)}</span></button>
+        <p class="body">${esc(C.twoText)}</p>
+        <button class="btn primary big" data-act="controls" data-one="1">${SVG.oneHand}<span>${esc(C.one)}</span></button>
+        <p class="body">${esc(C.oneText)}</p>
+        <p class="sub">${esc(C.later)}</p>
+      </div>`,
+      'center dim',
+    );
+    return true;
+  }
+
   private askUpdate(then: () => void): boolean {
     if (!this.updateReady || this.updateAsked || !this.onApplyUpdate) return false;
     this.updateAsked = true;
@@ -347,6 +384,11 @@ export class Overlay {
   }
 
   showTitle(): void {
+    if (this.pendingAppUpdate) {
+      const apk = this.pendingAppUpdate;
+      this.pendingAppUpdate = null;
+      setTimeout(() => this.offerAppUpdate(apk), 0); // once the title screen is up
+    }
     if (this.updateReady && this.onApplyUpdate) {
       // back on the title screen: nothing to lose — load the new version now
       this.onApplyUpdate();
@@ -397,7 +439,7 @@ export class Overlay {
               : ''
         }
         <p class="imprint">${T.imprint.split(' · ').map((l) => `<span>${esc(l)}</span>`).join('')}</p>
-        <div class="build-stamp">v${esc(VERSION)}${BUILD ? ` · ${esc(BUILD)} UTC` : ''}${
+        <div class="build-stamp">v${esc(config.app ? `${config.app.version} (${config.app.build})` : VERSION)}${BUILD ? ` · ${esc(BUILD)} UTC` : ''}${
           privacyUrl(T.locale) ? ` · <button class="stamp-link" data-act="privacy">${esc(T.privacy)}</button>` : ''
         }</div>
       </div>`,
@@ -544,6 +586,82 @@ export class Overlay {
       box.innerHTML = `<b>${esc(T.quizRight)}</b><span class="reward">${reward}</span>${ref ? `<em>${esc(ref)}</em>` : ''}`;
     }
     this.showQuizButton('[data-act="quiz-continue"]');
+  }
+
+  // -------------------------------------------------------------------------
+  // "Get the app" (phones on the website) and the APK update offer (an app installed from the APK)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Android: Google Play (once configured) and the APK download. iPhone / iPad: the App Store (once
+   * configured), until then how to add the web game to the home screen. "Don't show this again"
+   * sticks whichever way the card is left.
+   */
+  showAppCard(os: MobileOS, apps: WebApps): void {
+    if (this.appEl || this.installState !== 'idle') return;
+    const A = T.apps;
+    let title = A.title;
+    let body = '';
+    let actions = '';
+    const link = (href: string, label: string, primary: boolean, download: boolean): string =>
+      `<a class="btn ${primary ? 'primary big' : ''}" data-act="app-link" href="${esc(href)}" ${
+        download ? 'download' : 'target="_blank" rel="noopener"'
+      }><span>${esc(label)}</span></a>`;
+    if (os === 'android') {
+      if (!apps.play && !apps.apk) return;
+      body = A.android;
+      if (apps.play) actions += link(apps.play, A.play, true, false);
+      if (apps.apk) {
+        actions += link(apps.apk.url, A.apk, !apps.play, true);
+        actions += `<p class="hint">${esc(A.apkNote(apps.apk.version, apps.apk.mb))}</p>`;
+      }
+    } else if (apps.appStore) {
+      body = A.ios;
+      actions = link(apps.appStore, A.appStore, true, false);
+    } else {
+      title = T.install.manualTitle;
+      body = T.install.manual.ios;
+    }
+    this.openAppLayer(`<div class="card install-card app-card enter" role="dialog" aria-label="${esc(title)}">
+        ${this.icon('dove', 56)}
+        <h2>${esc(title)}</h2>
+        <p class="body">${esc(body)}</p>
+        ${actions}
+        <button class="btn${actions ? '' : ' primary big'}" data-act="app-close"><span>${esc(A.browser)}</span></button>
+        <label class="never"><input type="checkbox" data-never> <span>${esc(A.never)}</span></label>
+      </div>`);
+  }
+
+  /** A newer APK than this app: offered on the title screen, or on the next one if a run is on. */
+  offerAppUpdate(apk: ApkInfo): void {
+    if (this.appEl) return;
+    if (this.g.scene !== 'title' || !this.onTitleScreen) {
+      this.pendingAppUpdate = apk;
+      return;
+    }
+    this.appUpdate = apk;
+    const A = T.apps;
+    this.openAppLayer(`<div class="card install-card app-card enter" role="dialog" aria-label="${esc(A.updateTitle)}">
+        ${this.icon('dove', 56)}
+        <h2>${esc(A.updateTitle)}</h2>
+        <p class="body">${esc(A.updateText(apk.version, apk.mb))}</p>
+        <button class="btn primary big" data-act="app-update"><span>${esc(A.updateButton)}</span></button>
+        <button class="link-btn" data-act="app-close">${esc(A.later)}</button>
+      </div>`);
+  }
+
+  private openAppLayer(html: string): void {
+    this.appEl = document.createElement('div');
+    this.appEl.className = 'install-layer';
+    this.appEl.innerHTML = html;
+    this.root.appendChild(this.appEl);
+  }
+
+  private closeAppCard(): void {
+    if ((this.appEl?.querySelector('[data-never]') as HTMLInputElement | null)?.checked) setAppCardOff();
+    this.appEl?.remove();
+    this.appEl = null;
+    this.appUpdate = null;
   }
 
   // -------------------------------------------------------------------------
@@ -1649,8 +1767,17 @@ export class Overlay {
       case 'play': {
         g.audio.unlock();
         const from: MenuReturn = this.screen === 'gameover' ? 'gameover' : 'title';
-        if (this.askUpdate(() => this.newGame(from))) break;
-        this.newGame(from);
+        const go = (): void => {
+          if (!this.askUpdate(() => this.newGame(from))) this.newGame(from);
+        };
+        if (!this.askControls(go)) go();
+        break;
+      }
+      case 'controls': {
+        g.applySettings({ oneHand: el.dataset.one === '1', controlsAsked: true });
+        const then = this.controlsThen;
+        this.controlsThen = null;
+        then?.();
         break;
       }
       case 'play-normal':
@@ -1788,6 +1915,17 @@ export class Overlay {
       case 'install-close':
         this.closeInstall();
         break;
+      case 'app-link':
+        // the store page or the APK download opens as usual; the card goes
+        this.closeAppCard();
+        break;
+      case 'app-update':
+        if (this.appUpdate) openUrl(this.appUpdate.url);
+        this.closeAppCard();
+        break;
+      case 'app-close':
+        this.closeAppCard();
+        break;
       case 'quiz-answer':
         this.answerQuiz(Number(el.dataset.i));
         break;
@@ -1892,7 +2030,8 @@ export class Overlay {
       case 'toggle': {
         const key = el.dataset.key as keyof GameSettings;
         const on = !g.save.data.settings[key];
-        g.applySettings({ [key]: on });
+        // switching the controls answers "two thumbs or one hand?" too
+        g.applySettings(key === 'oneHand' ? { oneHand: on, controlsAsked: true } : { [key]: on });
         el.classList.toggle('on', on);
         el.classList.toggle('off', !on);
         el.setAttribute('aria-pressed', String(on));

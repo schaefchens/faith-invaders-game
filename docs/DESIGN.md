@@ -172,6 +172,8 @@ The world is 360 units wide and at least 440 tall (landscape: exactly 440), so t
 
 ### One-hand controls
 
+The first Play on a touch screen asks once **How do you want to play?** (*Two thumbs* / *One hand*, each with a line on how it works, and a note that the settings can change it). The answer sets `oneHand` and `controlsAsked`; switching the setting counts as an answer too. Desktop browsers (no touch) are never asked.
+
 The setting *One-hand controls* (`GameSettings.oneHand`, off by default) replaces the two sticks with one stick drawn as a bow (`core/input.ts`: `BowStick`, `setBow`). It feeds the same move value and fire presses / releases as the two sticks, so the Dove plays exactly the same.
 
 - **Where:** the stick appears wherever the thumb comes down in the panel (either half, so either hand). When the thumb lifts it glides back to rest at the left or right stick's place, on the side the thumb last used (right by default). A second finger is ignored.

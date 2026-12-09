@@ -321,6 +321,31 @@ export interface Strings {
     successText: string;
     successButton: string;
   };
+  /** Asked once at the first Play on a touch screen. */
+  controls: {
+    title: string;
+    two: string;
+    twoText: string;
+    one: string;
+    oneText: string;
+    later: string;
+  };
+  /** "Get the app" card on the website (phones) and the APK update offer in the app. */
+  apps: {
+    title: string;
+    android: string;
+    ios: string;
+    play: string;
+    appStore: string;
+    apk: string;
+    apkNote: (version: string, mb: number) => string;
+    browser: string;
+    never: string;
+    updateTitle: string;
+    updateText: (version: string, mb: number) => string;
+    updateButton: string;
+    later: string;
+  };
   stages: Record<StageId, { name: string; verse: Verse }>;
   resetTitle: string;
   resetBody: string;
@@ -742,6 +767,29 @@ const en: Strings = {
     successTitle: 'Welcome home!',
     successText: 'The game is on your home screen now. Enjoy playing, and God bless!',
     successButton: 'Let’s go',
+  },
+  controls: {
+    title: 'How do you want to play?',
+    two: 'Two thumbs',
+    twoText: 'Hold your phone with both hands: the left thumb moves, the right thumb shoots.',
+    one: 'One hand',
+    oneText: 'Hold your phone in one hand and let one thumb do it all: slide to move, pull down to shoot.',
+    later: 'You can change this any time in the settings (“One-hand controls”).',
+  },
+  apps: {
+    title: 'Get the app',
+    android: 'Faith Invaders is also an app for Android. Install it and play full screen, right from your home screen.',
+    ios: 'Faith Invaders is also an app for iPhone and iPad. Install it and play full screen, right from your home screen.',
+    play: 'Google Play',
+    appStore: 'App Store',
+    apk: 'Download APK',
+    apkNote: (v, mb) => `Version ${v} · ${mb} MB. Open the downloaded file to install it. Android asks once whether your browser may install apps.`,
+    browser: 'Play in the browser',
+    never: 'Don’t show this again',
+    updateTitle: 'Update available',
+    updateText: (v, mb) => `Version ${v} of the app is ready (${mb} MB). Download it and open the file to install it. Your progress stays.`,
+    updateButton: 'Download update',
+    later: 'Later',
   },
   stages: {
     bethlehem: { name: 'Night of Bethlehem', verse: { t: 'When they saw the star, they rejoiced with exceeding great joy.', r: 'Matthew 2:10' } },
@@ -1167,6 +1215,29 @@ const de: Strings = {
     successTitle: 'Willkommen daheim!',
     successText: 'Das Spiel liegt jetzt auf deinem Startbildschirm. Viel Freude beim Spielen und Gottes Segen!',
     successButton: 'Los geht’s',
+  },
+  controls: {
+    title: 'Wie möchtest du spielen?',
+    two: 'Mit zwei Daumen',
+    twoText: 'Halte dein Handy mit beiden Händen: Der linke Daumen bewegt, der rechte schießt.',
+    one: 'Mit einer Hand',
+    oneText: 'Halte dein Handy in einer Hand, ein Daumen macht alles: zur Seite schieben zum Bewegen, nach unten ziehen zum Schießen.',
+    later: 'Das kannst du jederzeit in den Einstellungen ändern („Einhändig spielen“).',
+  },
+  apps: {
+    title: 'Hol dir die App',
+    android: 'Faith Invaders gibt es auch als App für Android. Installiere sie und spiel im Vollbild, direkt vom Startbildschirm.',
+    ios: 'Faith Invaders gibt es auch als App für iPhone und iPad. Installiere sie und spiel im Vollbild, direkt vom Home-Bildschirm.',
+    play: 'Google Play',
+    appStore: 'App Store',
+    apk: 'APK herunterladen',
+    apkNote: (v, mb) => `Version ${v} · ${mb} MB. Öffne die heruntergeladene Datei, um sie zu installieren. Android fragt einmal, ob dein Browser Apps installieren darf.`,
+    browser: 'Im Browser spielen',
+    never: 'Nicht mehr anzeigen',
+    updateTitle: 'Update verfügbar',
+    updateText: (v, mb) => `Version ${v} der App ist da (${mb} MB). Lade sie herunter und öffne die Datei, um sie zu installieren. Dein Fortschritt bleibt erhalten.`,
+    updateButton: 'Update laden',
+    later: 'Später',
   },
   stages: {
     bethlehem: { name: 'Nacht von Bethlehem', verse: { t: 'Da sie den Stern sahen, wurden sie hoch erfreut.', r: 'Matthäus 2,10' } },

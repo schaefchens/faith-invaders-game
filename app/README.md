@@ -96,6 +96,11 @@ and use Product → Archive.
   (`expo-navigation-bar`: `enforceContrast: false`, `style: light`); the status bar is hidden.
 - **Disk space.** Gradle (`.gradle-home/`), Xcode (`ios/build/`) and the generated projects take several
   GB; `npm run clean:all` in the parent folder removes them (the next build re-downloads).
+- **Version and APK updates.** `App.tsx` passes the version from `app.json` to the game (shown on the
+  title screen). On Android, the local module `modules/install-source` (Kotlin, autolinked from
+  `modules/`) tells which app installed this one: anything but Google Play (`com.android.vending`)
+  means the APK from the website, and the game then checks `<website>/app-version.json` at start
+  and offers a newer APK.
 - **Testing.** iOS: unzip the simulator build and drag `FaithInvaders.app` onto a booted Simulator
   (or `xcrun simctl install booted FaithInvaders.app`). Android: `adb install -r build/*.apk`.
 
